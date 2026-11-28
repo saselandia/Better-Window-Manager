@@ -14,9 +14,10 @@ class NestedInput {
 public:
     ~NestedInput();
     bool open(const QString &layout = {});
-    bool shortcut(const QString &symbol, bool shift = false);
+    bool shortcut(const QString &symbol, bool shift = false, const QString &modifier = "SUPER");
     void key(uint32_t code);
     void move(uint32_t x,uint32_t y,uint32_t width,uint32_t height);
+    void click();
     QString error;
 private:
     wl_display *display=nullptr;

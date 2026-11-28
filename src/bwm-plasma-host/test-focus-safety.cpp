@@ -133,6 +133,17 @@ private Q_SLOTS:
         app.requestActivate();QTRY_VERIFY(app.isActive());QTest::qWait(650);
         QVERIFY(app.isActive());
     }
+    void hidingAnotherPanelKeepsPopupInput() {
+        QQuickWindow panel,other;
+        for(auto *p:{&panel,&other}) {p->resize(500,48);BwmSurface::configurePanel(p,Qt::BottomEdge);p->show();}
+        QTRY_VERIFY(panel.isExposed() && other.isExposed());
+        QQuickWindow popup;popupRole(popup);popup.show();QTRY_VERIFY(popup.isExposed());
+        FocusGrab grab;QVERIFY(grab.start({&popup,&panel}));
+        QTRY_COMPARE(QGuiApplication::focusWindow(),&popup);
+        other.hide();QTest::qWait(100);
+        QVERIFY(grab.active());QCOMPARE(QGuiApplication::focusWindow(),&popup);
+        panel.hide();QVERIFY(!grab.active());
+    }
 };
 QTEST_MAIN(FocusSafetyTest)
 #include "test-focus-safety.moc"

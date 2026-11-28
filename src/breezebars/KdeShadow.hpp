@@ -4,3 +4,6 @@
 void initKdeShadows();
 void finishKdeShadows();
 void insertKdeShadows();
+// The client publishes its own org_kde_kwin_shadow for this surface (and it is applied).
+class CWLSurfaceResource;
+bool hasKdeShadow(CWLSurfaceResource* surface);

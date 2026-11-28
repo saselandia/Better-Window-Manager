@@ -720,7 +720,9 @@ def build_dispatcher_call(action_type: str, exec_cmd: Optional[str], dispatcher:
     elif action_type == "dispatcher":
         d = dispatcher.strip() if dispatcher else ""
         if d == "window.close":
-            return "(is_plasma and close_window_target or hl.dsp.window.close)()"
+            # A dispatcher is built at registration; pointer selection must happen on
+            # the keypress. Returning a dispatcher from a Lua callback does not run it.
+            return "(is_plasma and function() return hl.dispatch(close_window_target()) end or hl.dsp.window.close())"
         elif d == "window.fullscreen":
             return 'hl.dsp.window.fullscreen({ mode = fullscreen_mode, action = "toggle" })'
         elif d == "window.drag":
@@ -773,14 +775,16 @@ def generate_lua(binds: List[Dict[str, Any]]) -> str:
         "        local c = hl.get_cursor_pos()",
         "        local m = hl.get_monitor_at_cursor()",
         "        local ws = m and (hl.get_active_special_workspace(m) or m.active_workspace)",
-        "        local best = nil",
+        "        local best, best_priority = nil, -1",
         "        if c and m then",
+        "            -- get_windows is bottom-to-top stacking order, not focus history.",
         "            for _, w in ipairs(hl.get_windows()) do",
         "                if w.mapped and not w.hidden and (w.pinned or (ws and w.workspace and w.workspace.id == ws.id)) then",
         "                    local b = (hl.plugin and hl.plugin.breezebars and hl.plugin.breezebars.decoration and hl.plugin.breezebars.decoration(w.address, w.pid)) or nil",
         "                    local ext = (b and b.visible and b.borders) or {}",
         "                    if c.x >= w.at.x - (ext.left or 0) and c.x <= w.at.x + w.size.x + (ext.right or 0) and c.y >= w.at.y - (ext.top or 0) and c.y <= w.at.y + w.size.y + (ext.bottom or 0) then",
-        "                        if not best or (w.focus_history_id or 999999) < (best.focus_history_id or 999999) then best = w end",
+        "                        local priority = w.pinned and 2 or (w.floating and 1 or 0)",
+        "                        if priority >= best_priority then best, best_priority = w, priority end",
         "                    end",
         "                end",
         "            end",
@@ -814,6 +818,11 @@ def generate_lua(binds: List[Dict[str, Any]]) -> str:
         )
         if not dsp_call:
             continue
+        # Plasma's standard close shortcut follows keyboard focus. BWM's Alt+X
+        # retains its pointer-target policy; don't change Alt+F4 along with it.
+        if (b.get("action_type") == "dispatcher" and b.get("id") == "breeze_close"
+                and b.get("dispatcher") == "window.close"):
+            dsp_call = "hl.dsp.window.close()"
 
         opts = []
         desc = b.get("description", "").strip()

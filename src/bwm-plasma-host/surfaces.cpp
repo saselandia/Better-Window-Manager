@@ -395,7 +395,8 @@ void PopupAnchor::tryFocusGrab(int attempt,quint64 generation) {
     if(!m_popup->property("hideOnWindowDeactivate").toBool())return;
     // The panel stays whitelisted so its launcher can toggle the popup closed itself, like a
     // click on a Plasma panel (it never takes focus). Only mapped companion Dialogs
-    // belonging to this panel may join; another output/package must remain outside.
+    // belonging to this panel may join. FocusGrab also admits the other panels
+    // as optional companions, so their applets can open on the first click.
     // A layer desktop is not whitelisted: a click on the desktop closes the popup, as the
     // desktop view taking focus does under KWin.
     QList<QWindow*> windows{m_popup.data()},transient;

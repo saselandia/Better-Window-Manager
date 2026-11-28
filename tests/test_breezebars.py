@@ -69,7 +69,10 @@ struct Shadow { BwmDeco::SExtents padding; };
 struct CHyprBar {
     bool active=false;
     struct { std::optional<Geometry> geometry; std::optional<Shadow> shadow; } m_remote;
+    bool shadowOnly=false;
     bool remoteActive() { return active; }
+    bool shadowReady() { return m_remote.shadow && (active || (shadowOnly && m_remote.geometry)); }
+    BwmDeco::SExtents shadowFrameBorders() { return active ? m_remote.geometry->borders : BwmDeco::SExtents{}; }
 };
 struct CBreezeShadow {
     CWeakPointer<CHyprBar> m_bar;
@@ -90,6 +93,12 @@ int main() {
     assert(frame.desiredExtents.topLeft.x==9 && frame.desiredExtents.topLeft.y==39);
     assert(frame.desiredExtents.bottomRight.x==12 && frame.desiredExtents.bottomRight.y==14);
     assert(shadow.m_positioned && shadow.m_positioned->top==9);
+    // Client-side window: no title bar, the shadow wraps the content only
+    owner->active=false;
+    owner->shadowOnly=true;
+    auto csd=shadow.getPositioningInfo();
+    assert(csd.desiredExtents.topLeft.x==8 && csd.desiredExtents.topLeft.y==9);
+    assert(csd.desiredExtents.bottomRight.x==10 && csd.desiredExtents.bottomRight.y==11);
     owner = CUniquePointer<CHyprBar>{};
     auto expired=shadow.getPositioningInfo();
     assert(expired.desiredExtents.topLeft.y==0 && !shadow.m_positioned);

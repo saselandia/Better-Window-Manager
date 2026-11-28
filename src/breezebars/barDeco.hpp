@@ -56,6 +56,9 @@ class CHyprBar : public IHyprWindowDecoration {
 
     WP<CHyprBar>                       m_self;
     bool                               m_hidden = false;
+    // BWM: a client-side decorated window keeps no title bar but gets the shadow of the active
+    // KDecoration (KWin draws none there; the client may). See wantsShadowOnly() in barDeco.cpp.
+    bool                               m_shadowOnly = false;
     // no_blur this plugin set at layout priority: -1 none, 0 blur allowed, 1 no blur
     int                                m_blurOverride = -1;
     bool                               inputIsValid();
@@ -66,6 +69,13 @@ class CHyprBar : public IHyprWindowDecoration {
         return m_remote.id;
     }
     bool                               remoteActive();
+    // The remote shadow can be drawn: full decoration, or shadow-only for a client-side window
+    bool                               shadowReady();
+    // Frame the shadow wraps: decoration borders, or none in shadow-only mode
+    BwmDeco::SExtents                  shadowFrameBorders();
+    // KWin's activeWindow: the focused window loses it while a layer (launcher, popup) or the
+    // lock screen holds the keyboard, as plasmashell popups take activation in Plasma.
+    bool                               keyboardActive();
     void                               onRemoteReady();
     void                               onRemoteLost();
     void                               onRemoteReconfigured();

@@ -17,6 +17,8 @@
 #include <hyprland/src/desktop/state/ViewHitTester.hpp>
 #include <hyprland/src/desktop/state/ViewState.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
+#include <hyprland/src/desktop/view/Popup.hpp>
+#include <hyprland/src/desktop/view/WLSurface.hpp>
 #include <hyprland/src/desktop/view/Window.hpp>
 #include <hyprland/src/layout/LayoutManager.hpp>
 #include <hyprland/src/layout/target/Target.hpp>
@@ -76,6 +78,41 @@ static CBox monitorLocal(const CBox& global, PHLMONITOR pMonitor) {
 bool CHyprBar::remoteActive() {
     return !m_hidden && g_pGlobalState->config.enabled->value() && g_pDecoClient && g_pDecoClient->ready() && m_remote.created && m_remote.geometry &&
         m_remote.hasFrame && m_remote.width > 0 && m_remote.height > 0;
+}
+
+bool CHyprBar::shadowReady() {
+    if (!m_remote.shadow)
+        return false;
+    if (remoteActive())
+        return true;
+    return m_hidden && m_shadowOnly && g_pGlobalState->config.enabled->value() && g_pDecoClient && g_pDecoClient->ready() && m_remote.created &&
+        m_remote.geometry;
+}
+
+BwmDeco::SExtents CHyprBar::shadowFrameBorders() {
+    return remoteActive() ? m_remote.geometry->borders : BwmDeco::SExtents{};
+}
+
+bool CHyprBar::keyboardActive() {
+    const auto PW = m_pWindow.lock();
+    if (!PW || PW != Desktop::focusState()->window())
+        return false;
+    const auto surface = Desktop::focusState()->surface();
+    if (!surface)
+        return true;
+    const auto wl   = Desktop::View::CWLSurface::fromResource(surface);
+    auto       view = wl ? wl->view() : nullptr;
+    if (!view)
+        return true;
+    if (view->type() == Desktop::View::VIEW_TYPE_POPUP) {
+        const auto popup = Desktop::View::CPopup::fromView(view);
+        const auto owner = popup ? popup->getT1Owner() : nullptr;
+        view             = owner ? owner->view() : nullptr;
+        if (!view)
+            return true;
+    }
+    // Keyboard on a layer surface (launcher, panel popup, KRunner) or on the lock screen
+    return view->type() != Desktop::View::VIEW_TYPE_LAYER_SURFACE && view->type() != Desktop::View::VIEW_TYPE_LOCK_SCREEN;
 }
 
 void CHyprBar::releaseRemoteBuffers() {
@@ -140,11 +177,17 @@ SWindowState CHyprBar::currentRemoteState() {
     const auto size = PW->size(Desktop::View::IGeometric::GEOMETRIC_GOAL);
     s.width         = std::max(1.0, size.x);
     s.height        = std::max(1.0, size.y);
+    if (m_hidden) {
+        // Shadow-only: the KDecoration shadow does not depend on the window size, and the frame
+        // the helper paints is never shown, so keep it small and stop re-rendering on resize.
+        s.width  = 320;
+        s.height = 200;
+    }
     const auto MON  = PW->m_monitor.lock();
     s.scale         = MON ? MON->m_scale : 1.0;
 
     uint32_t flags = Closeable | Maximizeable | Minimizeable | Moveable | Resizeable;
-    if (PW == Desktop::focusState()->window())
+    if (keyboardActive())
         flags |= Active;
     // Modo de maximizado de kwin-window.py (F8), en etiquetas de la ventana; el de Hyprland cuenta como completo
     const bool FS   = Fullscreen::controller()->isFullscreen(PW);
@@ -160,7 +203,7 @@ SWindowState CHyprBar::currentRemoteState() {
     s.flags = flags;
 
     // Bordes de la pantalla junto a la ventana (Breeze quita bordes o esquinas ahí)
-    if (MON && m_remote.geometry) {
+    if (MON && m_remote.geometry && !m_hidden) {
         const auto& b    = m_remote.geometry->borders;
         const auto  pos  = PW->position(Desktop::View::IGeometric::GEOMETRIC_GOAL);
         const CBox  area = MON->m_reservedArea.apply(CBox{MON->m_position, MON->m_size});
@@ -185,7 +228,7 @@ SWindowState CHyprBar::currentRemoteState() {
 void CHyprBar::syncRemote() {
     if (!g_pDecoClient)
         return;
-    if (m_hidden || !g_pGlobalState->config.enabled->value()) {
+    if ((m_hidden && !m_shadowOnly) || !g_pGlobalState->config.enabled->value()) {
         if (m_remote.created || m_remote.geometry)
             destroyRemote();
         return;
@@ -341,7 +384,7 @@ std::optional<CBox> CHyprBar::contentBoxGlobal(bool forRender) {
 
 std::optional<CBox> CHyprBar::frameBoxGlobal(bool forRender) {
     auto content = contentBoxGlobal(forRender);
-    if (!content || !m_remote.geometry)
+    if (!content || !m_remote.geometry || m_hidden)
         return content;
     const auto& b = m_remote.geometry->borders;
     return CBox{content->x - b.left, content->y - b.top, content->w + b.left + b.right, content->h + b.top + b.bottom};
@@ -704,9 +747,9 @@ SDecorationPositioningInfo CBreezeShadow::getPositioningInfo() {
     m_positioned.reset();
     // Hyprland owns CHyprBar with a UniquePtr: its weak references cannot be locked.
     // Keep a checked weak reference, as the global bars list does (single event thread).
-    if (auto bar = m_bar; bar && bar->remoteActive() && bar->m_remote.shadow) {
+    if (auto bar = m_bar; bar && bar->shadowReady()) {
         // Las extensiones se cuentan desde el contenido: bordes del marco + relleno de la sombra
-        const auto& b = bar->m_remote.geometry->borders;
+        const auto  b = bar->shadowFrameBorders();
         const auto& p = bar->m_remote.shadow->padding;
         info.desiredExtents = {{b.left + p.left, b.top + p.top}, {b.right + p.right, b.bottom + p.bottom}};
         m_positioned        = BwmDeco::SExtents{p.left, p.top, p.right, p.bottom};
@@ -718,7 +761,7 @@ void CBreezeShadow::onPositioningReply(const SDecorationPositioningReply&) {}
 
 std::optional<CBox> CBreezeShadow::outerBox() {
     auto bar = m_bar;
-    if (!bar || !bar->remoteActive() || !bar->m_remote.shadow)
+    if (!bar || !bar->shadowReady())
         return std::nullopt;
     auto frame = bar->frameBoxGlobal(true);
     if (!frame)
@@ -730,7 +773,7 @@ std::optional<CBox> CBreezeShadow::outerBox() {
 void CBreezeShadow::draw(PHLMONITOR, float const& a) {
     auto bar = m_bar;
     auto PW  = m_window.lock();
-    if (!bar || !Desktop::View::validMapped(PW) || !bar->remoteActive() || !bar->m_remote.shadow)
+    if (!bar || !Desktop::View::validMapped(PW) || !bar->shadowReady())
         return;
     if (!PW->m_ruleApplicator->decorate().valueOrDefault() || PW->m_ruleApplicator->noShadow().valueOrDefault())
         return;

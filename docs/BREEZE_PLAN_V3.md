@@ -93,6 +93,11 @@ otro `qs -c ii`, pruebas en compositor anidado y ventanas desechables, informe p
 | T8 | Vista general y esquinas activas — **implementada**, aceptación física pendiente (§395; BREEZE_T8_RESULTS.md) | **high** | T5 | No (sin cambios en `breezebars`) |
 | T9 | Respaldo sin duplicados y aceptación final — **implementada**, regresión completa en verde, aceptación física final pendiente (§396; BREEZE_T9_RESULTS.md) | **high** | T8 | No (binarios finales ya cargados) |
 
+Revisión posterior de interacción (2026-11-28, §398): corregidos el destino de Alt+X
+al pulsar y el clic consumido al cambiar de panel; regresión y despliegue verificados.
+Informe: [BREEZE_REVIEW_V3.md](BREEZE_REVIEW_V3.md). Conserva la distinción entre cierre
+técnico y aceptación física de los recorridos pendientes de T4–T8.
+
 T1, T3 y T5 tocan piezas distintas; aun así se ejecutan en orden para no tener dos sesiones
 trabajando sobre el host a la vez.
 

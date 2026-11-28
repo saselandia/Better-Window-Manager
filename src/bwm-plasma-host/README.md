@@ -41,21 +41,30 @@ Wayland; la primera debe aceptar teclado. Nunca se captura sólo el panel porque
 todavía no está listo. Ocultar/destruir cualquier miembro libera la captura, también al
 recrear una superficie; `cleared` del compositor deja el objeto inactivo. Los reintentos de
 `PopupAnchor` pertenecen a una generación y no sobreviven al cierre/cambio de propietario.
-Los acompañantes pasivos se restringen al mismo panel. El panel no se activa al mostrarse
+Los tooltips pertenecen al panel del popup; los demás paneles visibles se admiten como
+acompañantes opcionales para que un clic abra sus applets aunque haya otro desplegable
+abierto (§398). Ocultarlos no libera la captura. Apps y escritorios quedan fuera.
+El panel no se activa al mostrarse
 y abandona `AcceptingInputStatus` al perder foco, ocultarse o pulsar Escape.
 
 Prueba explícita sobre un Hyprland nuevo en una salida anfitriona headless temporal:
 
 ```bash
-cmake --build build/bwm-plasma-host --target test-focus-safety -j4
+cmake --build build/bwm-plasma-host-tests --target test-focus-safety test-plasma-interactions -j4
 python3 src/bwm-plasma-host/check-focus-safety.py \
-  --binary build/bwm-plasma-host/test-focus-safety \
-  --report build/bwm-plasma-host/focus-safety-results.json
+  --binary build/bwm-plasma-host-tests/test-focus-safety \
+  --report build/bwm-plasma-host-tests/focus-safety-results.json
+python3 src/bwm-plasma-host/check-focus-safety.py \
+  --binary build/bwm-plasma-host-tests/test-plasma-interactions --client-timeout 100 \
+  --report build/bwm-plasma-host-tests/interactions-results.json
 ```
 
 El runner no arranca el host diario, carga plugins ni usa dispositivos físicos. Mantiene
 intacta la configuración de las pantallas físicas y retira el compositor/salida de ensayo.
 No equivale a validar una sesión completa del host ni el caso del usuario escribiendo en Firefox.
+`test-plasma-interactions` pulsa el Alt+X generado por el gestor (también con ventanas
+solapadas y en las otras skins) y hace clics Wayland sobre Kickoff y relojes originales,
+con/sin tooltip y al alternar paneles; comprueba mapeo, teclado, Escape y clic fuera.
 
 Para comprobar además PanelConfiguration → WidgetExplorer → añadir un reloj → cerrar con Escape
 y el modo edición del escritorio, usar el mismo runner con `--edit-mode` y el binario

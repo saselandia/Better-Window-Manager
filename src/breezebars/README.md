@@ -59,6 +59,19 @@ compositores privados (piezas, diálogo original, desenfoque); resultados en el 
 ventana con decoración del servidor; el contorno se pasa a `renderBorder` en unidades lógicas
 (Hyprland ya aplica la escala del monitor).
 
+Sombra en ventanas con marco propio (2026-11-28, extensión de BWM, no de KWin): una ventana Wayland
+que negoció CSD no lleva barra, pero el auxiliar crea para ella una decoración de tamaño fijo cuya
+imagen no se muestra y sólo se usa su sombra (`m_shadowOnly`, la sombra del tema activo envuelve el
+contenido). Excluidas, como en KWin: sin borde/`decorate=false`, `no_bar`, pantalla completa, X11
+(Motif sin marco, `_GTK_FRAME_EXTENTS`) y ventanas que ya pintan su sombra (geometría xdg desplazada
+dentro de la superficie: GTK/Chromium CSD) o publican `org_kde_kwin_shadow`. `no_shadow` del usuario
+manda. Activa como `activeWindow` de KWin (`keyboardActive()`): la ventana con foco deja de estar
+activa mientras una capa (lanzador, desplegable del panel, KRunner) o el bloqueo tienen el teclado,
+así Breeze pinta marco y sombra inactivos (sombra al 50 %). Hyprland ya desactiva el estado
+`activated` del cliente en ese caso; no se atenúa el contenido (Atenuar inactivas de KWin viene
+apagado). `hyprctl -j breezebars-csd` añade `shadow` (`kde`/`shadow-only`/`none`) y `active`.
+Ensayo `check-shadow-activation.py` en Hyprland anidado con el auxiliar real.
+
 `hyprctl breezebars-interactive move|resize <dirección>` (F9, «Mover»/«Redimensionar» del menú de la
 ventana): la ventana sigue al puntero hasta el siguiente clic, como KWin. La etiqueta `bwm-no-border`
 («Sin barra de título ni marco») quita la barra.

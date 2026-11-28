@@ -45,6 +45,7 @@ struct SGlobalState {
     CHyprSignalListener       pPreReloadListener;
     CHyprSignalListener       pReloadedListener;
     CHyprSignalListener       pActiveListener;
+    CHyprSignalListener       pKeyboardFocusListener;
     CHyprSignalListener       pTitleListener;
     SP<SHyprCtlCommand>       csdCommand;
     SP<SHyprCtlCommand>       breezeCsdCommand;

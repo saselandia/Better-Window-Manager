@@ -306,6 +306,9 @@ siendo el nombre del escritorio original que imita Breeze.
   `weak.lock()` sobre él (aborta). No llamar a `xcb_connect` al cargar el plugin: bloquea el XWayland
   a demanda. Con layer-shell, Qt informa la posición (0,0): usar la geometría del anclaje.
   `PanelShadows::removeWindow` debe olvidar también la observación de destrucción.
+  Ventana activa = `keyboardActive()` (foco de Hyprland y teclado no en una capa/bloqueo), no
+  `focusState()->window()`: así la decoración y la sombra pasan a inactivas al abrir el lanzador,
+  como en KWin. Las ventanas CSD reciben sólo la sombra de la decoración (`m_shadowOnly`, §399).
 - **inotify (límite 128 instancias por usuario, por defecto en casi todas las distros)**: cada `FileView` con `watchChanges: true` (y cada `QFileSystemWatcher`) gasta una instancia, también si el archivo no existe. Llegar a 128 rompe otras apps (Obsidian: «EMFILE: too many open files, watch»). No crees un vigilante por elemento de una lista: uno sobre un archivo-marca que reescribe el productor (p. ej. `agents/usage/.updated`). Mide con `find /proc/<pid>/fd -lname 'anon_inode:inotify' | wc -l`.
 - **swww/awww**: GURU publica swww con su nombre nuevo, `awww` (mismo uso). Los scripts usan el que exista.
 - **Luz nocturna**: dos motores (servicio `Hyprsunset.qml` en default (end-4)/Plasma, `nightlight.py` en Retro) con un
@@ -322,6 +325,9 @@ siendo el nombre del escritorio original que imita Breeze.
 - **Objetos keybind de Lua (Hyprland 0.56.2):** `:remove()`/`:set_enabled()` sobre un bind ya retirado tumba Hyprland (`LuaKeybind.cpp` comprueba un `std::optional<SP>` siempre lleno y desreferencia el puntero nulo). Quitar un bind quita todos los de la misma tecla (pulsación y liberación). Retirar con `hl.unbind("MODS + tecla")` y, antes de llamar a un método, comprobar `tostring(b) ~= "HL.Keybind(expired)"`. Pasó con bwm-kglobalaccel (§391): sesión en modo seguro. Todo Lua generado que se evalúe en caliente se prueba antes con un Hyprland desechable, no con un `hyprctl` falso.
 - **Hyprland 0.55 Lua**: `hyprctl dispatch 'hl.dsp.…'`; inyectar atajos con
   `hyprctl eval 'return hl.dispatch(hl.dsp.send_shortcut({…}))'`.
+  Un dispatcher se construye al registrar el bind: elegir una ventana por el cursor exige
+  un callback que consulte al pulsar y ejecute `hl.dispatch(...)`, no una función llamada
+  al generar el bind. Para ventanas solapadas usar apilado, no historial de foco (§398).
 - `pkill -f <patrón>` mata tu propia shell si el patrón está en el comando: mata por PID. Lo mismo `pgrep -f` en un
   bucle de espera (no termina nunca): usa `ps -eo args | grep "[b]wm_omarchy.py restart"`.
 - Un demonio lanzado desde una terminal o una sesión de IA queda en su cgroup y puede morir con ella (pasó con la
@@ -663,6 +669,13 @@ siendo el nombre del escritorio original que imita Breeze.
   sólo las quita de la captura (Kickoff las oculta al abrirse; soltar la captura lo cerraba, §386).
   `FocusGrab` confirma primero sólo el popup y luego el panel: Hyprland da el teclado a
   cualquier superficie de la lista y, si es el panel, libplasma oculta el popup (§383).
+  Un menú Qt hijo (xdg_popup con grab: «Sesión»/«Energía» de Kickoff, menús contextuales de
+  elementos o de la bandeja) sustituye la captura y Hyprland envía `cleared` (`CSeatManager::setGrab`):
+  `FocusGrab` lo trata como suspensión, no como clic fuera, y recupera la captura al cerrarse
+  el menú (§400). Mientras está suspendida cuenta como activa: no iniciar otra captura encima.
+  Los demás paneles visibles del host entran como acompañantes opcionales (§398): sin ellos,
+  el primer clic en otro lanzador/applet sólo cierra la captura anterior. Ocultar un panel
+  ajeno no debe liberar el popup; las apps y el escritorio siguen fuera de la captura.
   El ensayo `--edit-mode` incluye teclado/puntero virtuales sólo tras verificar el PID/UID
   del peer y su configuración temporal (§370); nunca inyectar entrada en el compositor diario.
   Esperar la activación que devuelve el compositor tras Escape antes de enviar la siguiente

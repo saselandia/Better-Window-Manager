@@ -2,6 +2,7 @@
 #include "barDeco.hpp"
 #include "CSDDetect.hpp"
 #include "KWinSnap.hpp"
+#include "KdeShadow.hpp"
 
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/state/ViewState.hpp>
@@ -64,9 +65,31 @@ static CHyprColor configColor(Config::INTEGER color) {
 
 // La ventana trae sus propios botones: no se le dibuja barra (pero se sigue
 // gestionando su arrastre CSD para el snapping).
-static bool shouldHideBar(PHLWINDOW window) {
-    // F10: the skin maps no-border to native decorate=false, so later user rules still win.
-    return detectDecorations(window).clientDraws;
+// The bar hides when the client draws its own decorations (detectDecorations().clientDraws).
+// F10: the skin maps no-border to native decorate=false, so later user rules still win.
+
+// BWM extension (not KWin): a Wayland window that negotiated client-side decorations keeps no
+// title bar but gets the shadow of the active KDecoration, so every normal window casts the same
+// theme shadow (active at full strength, inactive at half, as Breeze does). Excluded, as in KWin:
+// no-border/decorate=false, no_bar overrides, fullscreen and X11 windows (Motif decorations=0,
+// _GTK_FRAME_EXTENTS). Also excluded: clients that already draw a shadow, i.e. whose xdg window
+// geometry is inset in the surface (GTK/Chromium CSD), or that publish an org_kde_kwin_shadow.
+static bool wantsShadowOnly(PHLWINDOW window, const SDecoDetection& d) {
+    if (!d.clientDraws || !d.ready)
+        return false;
+    const auto& i = d.observed;
+    if (i.noBar || !i.decorate || i.fullscreen || i.x11)
+        return false;
+    if (window->m_isX11 || !window->m_isMapped)
+        return false;
+    if (auto xdg = window->m_xdgSurface.lock()) {
+        const auto& g = xdg->m_current.geometry;
+        if (g.x > 0 || g.y > 0)
+            return false;
+    }
+    if (auto surface = window->resource(); surface && hasKdeShadow(surface.get()))
+        return false;
+    return true;
 }
 
 // Iconos de la decoración Breeze (KDE Plasma), con la misma geometría que
@@ -125,7 +148,11 @@ CHyprColor CHyprBar::currentTextColor() {
 
 CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
     m_pWindow = pWindow;
-    m_hidden  = shouldHideBar(pWindow);
+    {
+        const auto detection = detectDecorations(pWindow);
+        m_hidden             = detection.clientDraws;
+        m_shadowOnly         = wantsShadowOnly(pWindow, detection);
+    }
     if(auto surface=pWindow->resource())m_pDecorationCommit=surface->m_events.commit.listen([this]{updateRules();});
 
     const auto PMONITOR         = pWindow->m_monitor.lock();
@@ -906,7 +933,7 @@ void CHyprBar::renderPass(PHLMONITOR pMonitor, const float& a) {
 
     (void)INACTIVECOLOR;
     {
-        bool currentWindowFocus = PWINDOW == Desktop::focusState()->window();
+        bool currentWindowFocus = keyboardActive();
         if (currentWindowFocus != m_bWindowHasFocus) {
             m_bWindowHasFocus    = currentWindowFocus;
             m_bButtonsDirty      = true;
@@ -1116,7 +1143,14 @@ void CHyprBar::updateRules() {
 
     m_bForcedBarColor   = std::nullopt;
     m_bForcedTitleColor = std::nullopt;
-    m_hidden            = shouldHideBar(PWINDOW);
+    auto       prevShadowOnly       = m_shadowOnly;
+    {
+        const auto detection = detectDecorations(PWINDOW);
+        m_hidden             = detection.clientDraws;
+        m_shadowOnly         = wantsShadowOnly(PWINDOW, detection);
+    }
+    if (prevShadowOnly != m_shadowOnly)
+        damageEntire();
 
     if (PWINDOW->m_ruleApplicator) {
         if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(g_pGlobalState->barColorRuleIdx))

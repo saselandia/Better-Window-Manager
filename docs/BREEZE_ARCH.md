@@ -715,4 +715,21 @@ sólo permanecen las piezas activas con el host (`theme`, `runtime`, `lock`, `os
 `skinPicker`, `tiling`, `session`, `menus` de ventana y `settings`/`plasmaSettings.qml` para
 páginas exclusivas de BWM). Informe `docs/BREEZE_T9_RESULTS.md`.
 
+## 24. Selección al pulsar y cambio directo entre paneles (§398)
+
+El bind de cierre de Breeze es un callback: el destino bajo el cursor se resuelve
+al pulsar y se despacha en ese momento. El orden de `hl.get_windows()` es apilado;
+el historial de foco no sirve para elegir entre ventanas solapadas. El cierre de
+default y Retro conserva su dispatcher por foco.
+Alt+F4 (`breeze_close`) también conserva el cierre por foco de KDE; sólo la política
+de cierre de BWM sigue al cursor.
+
+`FocusGrab` confirma el popup solo antes de añadir acompañantes. Además del panel
+propietario, admite los otros paneles visibles del mismo host como acompañantes
+opcionales; así Hyprland entrega al nuevo lanzador/applet el clic que antes sólo
+soltaba la captura anterior. Apps y escritorios permanecen fuera; la retirada de un
+panel ajeno sólo lo quita de la captura. Los paquetes y las reglas de interacción de
+Plasma, incluidos sus manejadores de edición, siguen siendo originales. Pruebas y
+límites en `docs/BREEZE_REVIEW_V3.md`.
+
 

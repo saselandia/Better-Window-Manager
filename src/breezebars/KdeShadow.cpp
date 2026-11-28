@@ -283,6 +283,10 @@ void finishKdeShadows(){
     if(server){auto *p=server.get();while(!p->records.empty())wl_resource_destroy(p->records.begin()->first);server.reset();}
     if(commitHook)HyprlandAPI::removeFunctionHook(PHANDLE,commitHook);commitHook=nullptr;
 }
+bool hasKdeShadow(CWLSurfaceResource* surface){
+    if(!server || !surface)return false;
+    auto it=server->nodes.find(surface);return it!=server->nodes.end() && it->second->image;
+}
 void insertKdeShadows(){
     if(!server || !g_pGlobalState || !g_pHyprRenderer)return;
     const bool enabled=g_pGlobalState->config.enabled->value();

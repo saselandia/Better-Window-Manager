@@ -2,6 +2,10 @@
 
 Fecha: 2026-11-28. Plan: [BREEZE_PLAN_V3.md](BREEZE_PLAN_V3.md).
 
+Revisión posterior: [BREEZE_REVIEW_V3.md](BREEZE_REVIEW_V3.md), con los fallos de
+Alt+X y primer clic entre paneles corregidos, pruebas reales de entrada en Hyprland
+anidado y binario final aplicado en la sesión (§398).
+
 ## 1. Retirada del respaldo duplicado en Quickshell
 
 Acordado con el usuario: retirar el port QML duplicado que sólo existía como respaldo de

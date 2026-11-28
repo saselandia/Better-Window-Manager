@@ -103,6 +103,8 @@ struct SFrameSnapshot {
     bool visible=false;
     double left=0,top=0,right=0,bottom=0;
     std::string kind="none";
+    std::string shadow="none"; // "kde" (decoration), "shadow-only" (CSD window), "none"
+    bool active=false;         // KWin activeWindow (keyboard on a layer/lock deactivates)
 };
 static SFrameSnapshot frameSnapshot(PHLWINDOW w) {
     SFrameSnapshot s;s.detection=detectDecorations(w);
@@ -115,6 +117,8 @@ static SFrameSnapshot frameSnapshot(PHLWINDOW w) {
             s.right=info.desiredExtents.bottomRight.x;s.bottom=info.desiredExtents.bottomRight.y;
             s.kind=b->remoteActive()?"kde":"flat";
         }
+        if(b->shadowReady())s.shadow=b->remoteActive()?"kde":"shadow-only";
+        s.active=b->keyboardActive();
         break;
     }
     return s;
@@ -151,8 +155,8 @@ static std::string csdReport(eHyprCtlOutputFormat format,std::string) {
         auto reason=!g_pGlobalState->config.enabled->value()?"skin inactive: breezebars disabled":d.reason;
         if(json) {
             if(!first)out+=",";first=false;
-            out+=std::format(R"({{"address":"{}","pid":{},"class":"{}","title":"{}","visible":{},"ready":{},"reason":"{}","kind":"{}","xdgRequested":{},"kdeRequested":{},"sent":{},"applied":{},"observed":{{"x11":{},"xdg":{},"kde":{},"kdeExplicit":{},"gtkFrameExtents":{},"motifNoBorder":{},"special":{},"noBar":{},"decorate":{},"fullscreen":{}}},"borders":{{"left":{},"top":{},"right":{},"bottom":{}}}}})",
-                address,w->getPID(),escapeJSONStrings(w->m_class),escapeJSONStrings(w->m_title),s.visible,d.ready,escapeJSONStrings(reason),s.kind,d.xdgRequested,d.kdeRequested,d.sent,d.applied,d.observed.x11,d.observed.xdg,d.observed.kde,d.observed.kdeExplicit,d.observed.gtkFrameExtents,d.observed.motifNoBorder,d.observed.overrideRedirect||d.observed.x11Special,d.observed.noBar,d.observed.decorate,d.observed.fullscreen,s.left,s.top,s.right,s.bottom);
+            out+=std::format(R"({{"address":"{}","pid":{},"class":"{}","title":"{}","visible":{},"ready":{},"reason":"{}","kind":"{}","shadow":"{}","active":{},"xdgRequested":{},"kdeRequested":{},"sent":{},"applied":{},"observed":{{"x11":{},"xdg":{},"kde":{},"kdeExplicit":{},"gtkFrameExtents":{},"motifNoBorder":{},"special":{},"noBar":{},"decorate":{},"fullscreen":{}}},"borders":{{"left":{},"top":{},"right":{},"bottom":{}}}}})",
+                address,w->getPID(),escapeJSONStrings(w->m_class),escapeJSONStrings(w->m_title),s.visible,d.ready,escapeJSONStrings(reason),s.kind,s.shadow,s.active,d.xdgRequested,d.kdeRequested,d.sent,d.applied,d.observed.x11,d.observed.xdg,d.observed.kde,d.observed.kdeExplicit,d.observed.gtkFrameExtents,d.observed.motifNoBorder,d.observed.overrideRedirect||d.observed.x11Special,d.observed.noBar,d.observed.decorate,d.observed.fullscreen,s.left,s.top,s.right,s.bottom);
             out.pop_back();out+=",\"kdeMetadata\":"+kdeMetadata(w)+"}";
         } else out+=std::format("{} | {} | barra={} ({}) | address={} pid={} | xdg={} kde={} sent={} applied={} | {}\n",w->m_class,w->m_title.substr(0,40),s.visible?"si":"no",s.kind,address,w->getPID(),d.xdgRequested,d.kdeRequested,d.sent,d.applied,reason);
     }
@@ -760,6 +764,16 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
             if (b)
                 b->damageEntire();
     });
+    // The keyboard moving to a layer (launcher, panel popup) or back deactivates/activates the
+    // focused window like KWin: repaint its decoration and shadow, which follow keyboardActive().
+    g_pGlobalState->pKeyboardFocusListener = Event::bus()->m_events.input.keyboard.focus.listen([](SP<CWLSurfaceResource>) {
+        for (auto& b : g_pGlobalState->bars)
+            if (b) {
+                b->damageEntire();
+                if (auto w = b->getOwner())
+                    g_pHyprRenderer->damageWindow(w);
+            }
+    });
     g_pGlobalState->pTitleListener = Event::bus()->m_events.window.title.listen([](PHLWINDOW w) {
         for (auto& b : g_pGlobalState->bars)
             if (b && b->getOwner() == w)
@@ -850,6 +864,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
         g_pGlobalState->pPreReloadListener.reset();
         g_pGlobalState->pReloadedListener.reset();
         g_pGlobalState->pActiveListener.reset();
+        g_pGlobalState->pKeyboardFocusListener.reset();
         g_pGlobalState->pTitleListener.reset();
         if (g_pGlobalState->csdCommand)
             HyprlandAPI::unregisterHyprCtlCommand(PHANDLE, g_pGlobalState->csdCommand);

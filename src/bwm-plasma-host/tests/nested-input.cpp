@@ -86,8 +86,8 @@ bool NestedInput::open(const QString &layout) {
     if(wl_display_roundtrip(display)<0){error="Input fixture setup failed";return false;}
     return true;
 }
-bool NestedInput::shortcut(const QString &symbol,bool shift) {
-    if(!keymap)return false;
+bool NestedInput::shortcut(const QString &symbol,bool shift,const QString &modifier) {
+    if(!keymap || (modifier!="SUPER" && modifier!="ALT"))return false;
     const auto wanted=xkb_keysym_from_name(symbol.toUtf8().constData(),XKB_KEYSYM_NO_FLAGS);
     xkb_keycode_t found=0;
     for(auto code=xkb_keymap_min_keycode(keymap);code<=xkb_keymap_max_keycode(keymap);++code) {
@@ -96,14 +96,15 @@ bool NestedInput::shortcut(const QString &symbol,bool shift) {
         if(count==1 && syms[0]==wanted){found=code;break;}
     }
     if(found<8)return false;
-    const auto logo=xkb_keymap_mod_get_index(keymap,XKB_MOD_NAME_LOGO);
+    const auto mod=xkb_keymap_mod_get_index(keymap,modifier=="ALT"?XKB_MOD_NAME_ALT:XKB_MOD_NAME_LOGO);
     const auto shifted=xkb_keymap_mod_get_index(keymap,XKB_MOD_NAME_SHIFT);
-    zwp_virtual_keyboard_v1_key(keyboard,++timestamp,125,WL_KEYBOARD_KEY_STATE_PRESSED);
+    const uint32_t modifierKey=modifier=="ALT"?56:125;
+    zwp_virtual_keyboard_v1_key(keyboard,++timestamp,modifierKey,WL_KEYBOARD_KEY_STATE_PRESSED);
     if(shift)zwp_virtual_keyboard_v1_key(keyboard,++timestamp,42,WL_KEYBOARD_KEY_STATE_PRESSED);
-    zwp_virtual_keyboard_v1_modifiers(keyboard,(1u<<logo)|(shift?(1u<<shifted):0),0,0,0);
+    zwp_virtual_keyboard_v1_modifiers(keyboard,(1u<<mod)|(shift?(1u<<shifted):0),0,0,0);
     key(found-8);
     if(shift)zwp_virtual_keyboard_v1_key(keyboard,++timestamp,42,WL_KEYBOARD_KEY_STATE_RELEASED);
-    zwp_virtual_keyboard_v1_key(keyboard,++timestamp,125,WL_KEYBOARD_KEY_STATE_RELEASED);
+    zwp_virtual_keyboard_v1_key(keyboard,++timestamp,modifierKey,WL_KEYBOARD_KEY_STATE_RELEASED);
     zwp_virtual_keyboard_v1_modifiers(keyboard,0,0,0,0);wl_display_roundtrip(display);
     return true;
 }
@@ -114,5 +115,11 @@ void NestedInput::key(uint32_t code) {
 }
 void NestedInput::move(uint32_t x,uint32_t y,uint32_t width,uint32_t height) {
     zwlr_virtual_pointer_v1_motion_absolute(pointer,++timestamp,x,y,width,height);
+    zwlr_virtual_pointer_v1_frame(pointer);wl_display_roundtrip(display);
+}
+void NestedInput::click() {
+    zwlr_virtual_pointer_v1_button(pointer,++timestamp,0x110,WL_POINTER_BUTTON_STATE_PRESSED);
+    zwlr_virtual_pointer_v1_frame(pointer);
+    zwlr_virtual_pointer_v1_button(pointer,++timestamp,0x110,WL_POINTER_BUTTON_STATE_RELEASED);
     zwlr_virtual_pointer_v1_frame(pointer);wl_display_roundtrip(display);
 }

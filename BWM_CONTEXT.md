@@ -106,6 +106,25 @@ end-4/illogical-impulse), con tres estilos que cambian todo el escritorio y las 
 
 ### 2.4 Breeze (Kde plasma): port sobre Hyprland
 
+* **Menús dentro de desplegables (§400):** abrir el menú «Sesión» de Kickoff (o cualquier menú
+  Qt de un desplegable del host) ya no cierra el lanzador; Escape cierra sólo el menú y un clic
+  fuera sigue cerrando el desplegable. Host instalado y reiniciado.
+
+* **Sombras y ventana activa como KWin (§399):** las apps con marco propio (Firefox, Electron)
+  reciben la sombra del tema activo vía `bwm-decorator` sin barra; la ventana activa la pinta
+  completa y las inactivas al 50 % (Breeze). Al abrir el lanzador u otra capa con teclado, la
+  ventana con foco pasa a inactiva (marco y sombra), sin atenuar el contenido. Plugin instalado,
+  efecto en el próximo inicio de sesión.
+
+* **Revisión de interacción tras Breeze III (§398):** el cierre por cursor se calcula al
+  pulsar (callback + `hl.dispatch`, apilado real en vez de MRU). `FocusGrab` admite los demás
+  paneles del host como acompañantes opcionales: cambiar de lanzador/applet entre paneles
+  funciona con un clic. Paquetes KDE y edición nativa conservados. Entrada real anidada:
+  interacción 8/8 (53 aperturas/cambios), foco 13/13, edición 6/6; Python 154 sin fallos,
+  CTest host 17/17, atajos 2/2 y KCM 3/3. Binario aplicado, atajos regenerados y sesión
+  comprobada sin ventanas movidas/perdidas ni cambios de fondos/reservas. Aceptación física
+  general T4–T8 sigue diferenciada; informe `docs/BREEZE_REVIEW_V3.md`.
+
 * **Respaldo sin duplicados y regresión final (T9, §396):** retirados `modules/plasma/{applets,kickoff,panel,tray}`, `menus/DesktopCatcher.qml` (~15 090 líneas, 180 archivos) y 5 pruebas obsoletas; sin host nativo (`nativeHost=false`), Breeze cae a `Bar` y `NotificationPopup` comunes de BWM. Conservados `theme`, `runtime`, `lock`, `osd`, `switcher`, `skinPicker`, `tiling`, `session`, `menus` de ventana y `settings`/`plasmaSettings.qml` (páginas sólo-BWM). Regresión completa en verde: 149 tests Python (0 fallos), CTest host 17/17, `bwm-kglobalaccel` 2/2, `bwm-systemsettings` 3/3. Informe `docs/BREEZE_T9_RESULTS.md`.
 
 * **Vista general y esquinas activas (T8, §395):** `OverviewHost` + `ExpoLayout` de KWin 6.7.5 +
@@ -7540,4 +7559,96 @@ git status; git log --oneline -5; git push origin main
 
 
 
+
+### 398. Revisión de Breeze III: Alt+X al pulsar y primer clic entre paneles (2026-11-28)
+
+* **Alt+X:** `close_window_target()` se llamaba al registrar el bind: retenía la ventana de
+  ese instante o caía al cierre de la activa. Ahora un callback consulta y ejecuta
+  `hl.dispatch` al pulsar. Ventanas solapadas por apilado y prioridad fijada/flotante, no MRU;
+  se conserva la extensión de `breezebars`, workspace visible y exclusión de ocultas.
+  default/Retro mantienen el cierre por foco. Regenerado `user_binds.lua` por el gestor.
+  Alt+F4 (`breeze_close`) conserva expresamente el cierre de la activa de KDE, separado
+  del cierre por cursor de BWM; cubierto con la pulsación Wayland completa.
+* **Clic consumido:** reproducido con Kickoff en dos paneles nativos: el clic en el otro
+  panel se entregaba a la superficie previa antes de soltar el grab. `FocusGrab` añade los
+  otros paneles visibles como acompañantes opcionales; ocultarlos no cierra el popup.
+  Apps/escritorios fuera, teclado primero en el popup y tooltips retirables por separado.
+  Compartido por los consumidores del grab, sin modificar paquetes KDE ni sus manejadores
+  de edición. El ensayo respeta que en edición se configura el widget, no se abre su applet.
+* **Pruebas:** nuevo `test-plasma-interactions` con entrada Wayland y peer PID/UID/config
+  verificados: 8/8 PASS (36,14 s), Alt+X español con cursor movido tras registrar, apilado
+  cambiado sin foco y otras skins; 53 aperturas/cambios de applets originales con un clic,
+  con/sin tooltip, dos paneles, Escape, clic fuera y escritura en cliente separado. Kickoff
+  expuesto y activo en 142 ms en frío, 57–63 ms al reabrir en el ensayo. Foco 13/13 y edición
+  nativa 6/6 PASS, limpieza/pantallas intactas en los tres. Python 154 tests, 0 fallos,
+  16 omitidos; CTest host 17/17 (94,66 s), kglobalaccel 2/2 y systemsettings 3/3.
+  Tras separar Alt+F4, regresión Python de atajos/T6/T8/Retro 27/27 y precedencia de
+  un comando personalizado comprobadas, además de la pulsación real de los 8 casos.
+  `bwm check --skin plasma` completo y `git diff --check` limpio.
+* **Despliegue:** compilación de producción OFF; instalación atómica por supervisor,
+  SHA256 `45603acd…`, host 151772 ready, hash en marcha coincidente. Reinicio automático de
+  Quickshell por relevo de notificaciones, instancia única final 151861; notificaciones del
+  host y atajos KDE de 3544. Dos paneles/escritorios/sensores, configerrors vacío. Antes/después:
+  8 ventanas conservadas, 0 movidas/cambiadas de workspace, fondos/pantallas/reservas idénticos.
+  Sin carga/descarga de plugins del compositor ni entrada sintética en la sesión diaria.
+* **Documentación y límites:** `docs/BREEZE_REVIEW_V3.md`, plan/T9/arquitectura y AGENTS/CLAUDE
+  actualizados. La aceptación física general T4–T8 sigue pendiente donde ya constaba; dos
+  paneles en una salida anidada no certifican otros monitores/escalas. Cambios previos y
+  generados conservados. Sin commit/push.
+
+
+### 399. Breeze: sombras en ventanas con marco propio y activación al abrir el lanzador (2026-11-28)
+
+* **Petición:** con capturas de Plasma 6, las ventanas tienen sombra y la activa «se ilumina»;
+  al abrir el lanzador deja de estarlo. En BWM no había sombra; investigar si Plasma oscurece las
+  inactivas (no se quiere bajar el brillo de un vídeo).
+* **Investigado:** en la sesión sólo las ventanas con decoración del servidor (virt-manager…)
+  tenían sombra KDE; las CSD (Firefox, Claude, Vesktop, Steam) ninguna y la sombra nativa de
+  Hyprland está apagada. Breeze 6.7.5 (`breezedecoration.cpp`) crea la sombra activa con
+  intensidad 1,0 y la inactiva con 0,5, animada al cambiar. El efecto «Atenuar inactivas» de KWin
+  viene apagado (`EnabledByDefault: false`); el resaltado azul de Dolphin/Preferencias es del
+  propio cliente (`[ColorEffects:Inactive] ChangeSelectionColor`). En KWin el popup del lanzador
+  pasa a ser la ventana activa. Hyprland 0.56.2 (`FocusState.cpp`) ya quita `activated` al
+  cliente cuando una capa toma el teclado, pero `breezebars` usaba `focusState()->window()`, que no
+  cambia: marco y sombra seguían activos.
+* **Hecho (`src/breezebars`):** `keyboardActive()` decide el estado activo (teclado en capa o
+  bloqueo → inactiva) y un oyente de foco de teclado repinta. Ventanas CSD Wayland: `m_shadowOnly`
+  crea una decoración remota fija de 320×200 cuya imagen no se dibuja y usa su sombra alrededor
+  del contenido, con el radio de la decoración (antes 12 global en CSD). Excluidas X11, sin borde,
+  `no_bar`, pantalla completa, las que ya pintan sombra (geometría xdg desplazada) y las que
+  publican `org_kde_kwin_shadow`. Diagnóstico `shadow`/`active` en `hyprctl -j breezebars-csd`.
+* **Comprobado:** `check-shadow-activation.py` (Hyprland anidado + `bwm-decorator` real, kitty con
+  y sin barra, rofi como capa con teclado): 8/8; oscurecimiento bajo la ventana activa 67,6 e
+  inactiva 34,6 (exactamente la mitad), ambas a 34,6 con la capa abierta y recuperadas al cerrarla;
+  `no_shadow` del usuario gana. `check-exit-unload.py` sin caídas, `test_breezebars` y política de
+  sombras 7/7. Instalado con `make install` (`3bc7e1de…`, 0 UNIQUE).
+* **Pendiente:** entra al volver a iniciar sesión; sin comprobación visual en la sesión diaria
+  (Firefox, Electron, Steam X11 sin sombra como en KWin). No se activa ninguna atenuación.
+
+
+### 400. Kickoff se cerraba al abrir el menú de salir (2026-11-28)
+
+* **Petición:** en el lanzador nativo (Super), pulsar el botón de sesión para desplegar el menú y
+  cerrar sesión cerraba el lanzador; que no pase con nada más.
+* **Causa (Hyprland 0.56.2, `SeatManager.cpp`/`XDGShell.cpp`/`FocusGrab.cpp`):** el botón de
+  `LeaveButtons.qml` abre un `PlasmaExtras.Menu` (QMenu), que en Wayland es un `xdg_popup` con
+  `grab`. `CSeatManager::setGrab` sustituye la captura `hyprland_focus_grab_v1` del desplegable y
+  llama a su `onEnd`, que envía `cleared`; `PopupAnchor` lo tomaba como clic fuera y ocultaba el
+  lanzador. Afecta igual a los menús contextuales de Kickoff (`ActionMenu.qml`), a los de la
+  bandeja dentro de su desplegable y a cualquier QMenu abierto desde el explorador de widgets,
+  el panel lateral o las alternativas: todos comparten `FocusGrab`.
+* **Hecho (`src/bwm-plasma-host/focusgrab.*`):** al recibir `cleared` con una ventana Qt `Popup`
+  visible del propio proceso (preferentemente hija de los miembros de la captura), la captura
+  queda suspendida (`active()` sigue siendo cierta para que nadie inicie otra encima); al
+  ocultarse el menú (y sus submenús) se vuelve a iniciar con las mismas ventanas, con reintento
+  acotado si aún no están expuestas. Si el desplegable se cierra mientras tanto (acción del menú),
+  no se recupera nada. Sin menú hijo, `cleared` sigue siendo «clic fuera».
+* **Comprobado:** caso nuevo `childMenuKeepsLauncherOpen` en `test-plasma-interactions`
+  (Kickoff original, clic real en «Session» en Hyprland anidado, 4 rondas): falla con el
+  comportamiento anterior en la ronda 0 y pasa con la corrección; Escape cierra sólo el menú y un
+  clic fuera sigue cerrando el lanzador. `test-plasma-interactions` 9/9, foco 13/13, edición 6/6,
+  CTest 17/17, pantallas físicas intactas. Host instalado (`d4e4880e…`) y reiniciado: ready, dos
+  paneles y dos escritorios nativos, una instancia de Quickshell, configerrors vacío.
+* **Pendiente:** confirmación física del usuario (menú de sesión y menús contextuales de Kickoff
+  y de la bandeja). No se probó la acción real de cerrar sesión.
 
