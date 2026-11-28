@@ -22,6 +22,10 @@ ContentPage {
         { kind: "files", icon: "folder", title: Translation.tr("File manager"),
           hint: Translation.tr("Choose per-skin (Dolphin in default/Breeze, Nautilus in Retro) or fix a single file manager for every skin. Bookmarks stay synced between Dolphin and Nautilus.") },
         { kind: "editor", icon: "edit_note", title: Translation.tr("Text editor"), hint: "" },
+        { kind: "video", icon: "movie", title: Translation.tr("Videos"), hint: "" },
+        { kind: "audio", icon: "music_note", title: Translation.tr("Audio"), hint: "" },
+        { kind: "image", icon: "image", title: Translation.tr("Images"), hint: "" },
+        { kind: "pdf", icon: "picture_as_pdf", title: Translation.tr("PDF documents"), hint: "" },
         { kind: "taskmanager", icon: "monitoring", title: Translation.tr("Task manager"),
           hint: Translation.tr("Terminal programs (btop, htop) open in the default terminal") }
     ]

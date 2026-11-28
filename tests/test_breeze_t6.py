@@ -108,6 +108,16 @@ class PortalTest(unittest.TestCase):
         self.assertFalse(self.portal.DROPIN.exists())
         self.assertIn("custom;", self.source.read_text())
 
+    def test_profile_symlinks_user_mimeapps_for_openuri(self):
+        mimeapps = self.portal.CONFIG / "mimeapps.list"
+        mimeapps.write_text("[Default Applications]\nx-scheme-handler/https=firefox-bin.desktop\n")
+        self.portal.PROFILE.mkdir(parents=True, exist_ok=True)
+        (self.portal.PROFILE / "mimeapps.list").write_text("[Default Applications]\nx-scheme-handler/codex=chatgpt.desktop\n")
+        self.portal.apply("plasma")
+        dst = self.portal.PROFILE / "mimeapps.list"
+        self.assertTrue(dst.is_symlink())
+        self.assertEqual(dst.resolve(), mimeapps.resolve())
+
 class KeybindTest(unittest.TestCase):
     def test_skin_filters_survive_add_update_and_reload(self):
         manager = module("t6_keybinds", SCRIPTS / "keybinds-manager.py")

@@ -41,8 +41,47 @@ DOLPHIN_DESKTOP = "org.kde.dolphin.desktop"
 NAUTILUS_DESKTOP = "org.gnome.Nautilus.desktop"
 
 CATEGORY = {"terminal": "TerminalEmulator", "browser": "WebBrowser", "files": "FileManager", "editor": "TextEditor"}
-MIME = {"files": ["inode/directory"], "editor": ["text/plain"],
-        "browser": ["x-scheme-handler/http", "x-scheme-handler/https", "text/html"]}
+MIME = {
+    "files": ["inode/directory"],
+    "editor": ["text/plain", "text/markdown", "application/json", "text/x-shellscript"],
+    "browser": [
+        "x-scheme-handler/http",
+        "x-scheme-handler/https",
+        "text/html",
+        "application/xhtml+xml",
+        "x-scheme-handler/about",
+        "x-scheme-handler/unknown",
+    ],
+    "video": [
+        "video/mp4",
+        "video/x-matroska",
+        "video/webm",
+        "video/x-msvideo",
+        "video/quicktime",
+        "video/mpeg",
+        "video/ogg",
+    ],
+    "audio": [
+        "audio/mpeg",
+        "audio/flac",
+        "audio/ogg",
+        "audio/wav",
+        "audio/x-wav",
+        "audio/mp4",
+        "audio/aac",
+        "audio/opus",
+    ],
+    "image": [
+        "image/png",
+        "image/jpeg",
+        "image/webp",
+        "image/gif",
+        "image/bmp",
+        "image/svg+xml",
+        "image/avif",
+    ],
+    "pdf": ["application/pdf"],
+}
 # Task managers: terminal ones run in the default terminal
 TASK_MANAGERS = [
     ("btop", "btop", True), ("htop", "htop", True),
@@ -80,8 +119,8 @@ def data_dirs():
     return dirs
 
 
-def desktop_entries():
-    """id -> (name, categories, exec) of visible applications, first one found wins."""
+def _scan_desktop_files():
+    """id -> (name, categories, exec, mimetypes) of visible applications, first one found wins."""
     seen = {}
     for base in data_dirs():
         apps = base / "applications"
@@ -100,8 +139,19 @@ def desktop_entries():
             if e.get("NoDisplay", "false").lower() == "true" or e.get("Hidden", "false").lower() == "true":
                 seen[did] = None
                 continue
-            seen[did] = (e.get("Name", did), e.get("Categories", "").split(";"), e.get("Exec", ""))
+            mimes = [m.strip() for m in e.get("MimeType", "").split(";") if m.strip()]
+            seen[did] = (e.get("Name", did), e.get("Categories", "").split(";"), e.get("Exec", ""), mimes)
     return {k: v for k, v in seen.items() if v}
+
+
+def desktop_entries():
+    """id -> (name, categories, exec) of visible applications, first one found wins."""
+    return {k: v[:3] for k, v in _scan_desktop_files().items()}
+
+
+def desktop_mimetypes():
+    """id -> list of declared MIME types for visible applications."""
+    return {k: v[3] for k, v in _scan_desktop_files().items()}
 
 
 def load_state():
@@ -243,12 +293,24 @@ def current(kind, state, entries=None):
     return _query_xdg_mime(MIME[kind][0])
 
 
+def _mime_matches_kind(kind: str, app_mimes: list) -> bool:
+    if not app_mimes:
+        return False
+    targets = set(MIME.get(kind, []))
+    if any(m in targets for m in app_mimes):
+        return True
+    prefix = {"video": "video/", "audio": "audio/", "image": "image/"}.get(kind)
+    return bool(prefix and any(m.startswith(prefix) for m in app_mimes))
+
+
 def candidates(kind, entries):
     if kind == "taskmanager":
         return [{"id": b, "name": n + (" (terminal)" if term else "")} for b, n, term in TASK_MANAGERS if shutil.which(b)]
+    mimes_map = desktop_mimetypes() if kind not in CATEGORY else {}
     out = []
     for did, (name, cats, exe) in entries.items():
-        if CATEGORY[kind] in cats:
+        matched = (CATEGORY[kind] in cats) if kind in CATEGORY else _mime_matches_kind(kind, mimes_map.get(did, []))
+        if matched:
             item = {"id": did, "name": friendly_name(kind, did, name)}
             if kind == "terminal":   # terminals are stored by binary name (bwm-terminal maps the flags)
                 binary = terminal_binary(exe)
@@ -263,6 +325,115 @@ def candidates(kind, entries):
     if kind == "files":
         result.insert(0, {"id": FILES_PER_SKIN, "name": FILES_PER_SKIN_LABEL})
     return result
+
+
+def _parse_mimeapps(path: Path) -> dict:
+    sections = {"Default Applications": {}, "Added Associations": {}, "Removed Associations": {}}
+    if not path.exists():
+        return sections
+    current_sec = None
+    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            current_sec = line[1:-1].strip()
+            sections.setdefault(current_sec, {})
+            continue
+        if current_sec and "=" in line:
+            k, v = line.split("=", 1)
+            sections[current_sec][k.strip()] = v.strip()
+    return sections
+
+
+def _write_mimeapps(path: Path, sections: dict):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = []
+    order = ["Default Applications", "Added Associations", "Removed Associations"]
+    for sec in order + [s for s in sections if s not in order]:
+        data = sections.get(sec) or {}
+        if not data:
+            continue
+        lines.append(f"[{sec}]")
+        for k, v in data.items():
+            if v:
+                lines.append(f"{k}={v}")
+        lines.append("")
+    tmp = path.with_suffix(".list.tmp")
+    tmp.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _split_semicolon(val: str) -> list:
+    return [p.strip() for p in val.split(";") if p.strip()]
+
+
+def _join_semicolon(items: list) -> str:
+    dedup = []
+    for item in items:
+        if item and item not in dedup:
+            dedup.append(item)
+    return ";".join(dedup) + ";" if dedup else ""
+
+
+def _non_browser_http_hijackers(chosen_desktop: str) -> list:
+    """Return installed .desktop IDs claiming http/https without WebBrowser category (e.g. chatgpt/codex)."""
+    hijackers = []
+    for did, (_, cats, _, mimes) in _scan_desktop_files().items():
+        if did == chosen_desktop:
+            continue
+        if "WebBrowser" in cats:
+            continue
+        if "x-scheme-handler/http" in mimes or "x-scheme-handler/https" in mimes:
+            hijackers.append(did)
+    return sorted(hijackers)
+
+
+def _sync_mimeapps(desktop_id: str, mimes: list, remove_non_browsers: bool = False):
+    path = _config_home() / "mimeapps.list"
+    sections = _parse_mimeapps(path)
+    defaults = sections.setdefault("Default Applications", {})
+    added = sections.setdefault("Added Associations", {})
+    removed = sections.setdefault("Removed Associations", {})
+
+    hijackers = _non_browser_http_hijackers(desktop_id) if remove_non_browsers else []
+
+    for mime in mimes:
+        defaults[mime] = desktop_id
+        # Put chosen desktop first in Added Associations and clear any non-browser hijackers.
+        add_list = [x for x in _split_semicolon(added.get(mime, "")) if x != desktop_id and x not in hijackers]
+        added[mime] = _join_semicolon([desktop_id] + add_list)
+        # Ensure chosen desktop is not blocked in Removed Associations.
+        rem_list = [x for x in _split_semicolon(removed.get(mime, "")) if x != desktop_id]
+        if remove_non_browsers and mime in ("x-scheme-handler/http", "x-scheme-handler/https"):
+            rem_list.extend(hijackers)
+        if rem_list:
+            removed[mime] = _join_semicolon(rem_list)
+        else:
+            removed.pop(mime, None)
+
+    _write_mimeapps(path, sections)
+
+
+def _set_kde_browser(desktop_id: str):
+    """Sync [General] BrowserApplication in kdeglobals for KDE/Qt/KIO apps."""
+    if shutil.which("kwriteconfig6"):
+        try:
+            subprocess.run(
+                ["kwriteconfig6", "--file", str(_config_home() / "kdeglobals"),
+                 "--group", "General", "--key", "BrowserApplication", desktop_id],
+                check=False, timeout=5,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
+def _refresh_kde_sycoca():
+    if shutil.which("kbuildsycoca6"):
+        try:
+            subprocess.run(["kbuildsycoca6"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            pass
 
 
 def build_list(kinds):
@@ -314,6 +485,7 @@ def apply_skin_files(skin_id: str = None) -> dict:
         if existing != desktop:
             for mime in MIME["files"]:
                 _set_xdg_mime(desktop, mime)
+            _sync_mimeapps(desktop, MIME["files"])
             changed = True
     return {"mode": mode, "skin": skin, "desktop": desktop, "changed": changed}
 
@@ -362,19 +534,28 @@ def cmd_set(kind, value):
             if eff:
                 for mime in MIME["files"]:
                     _set_xdg_mime(eff, mime)
+                _sync_mimeapps(eff, MIME["files"])
+                _refresh_kde_sycoca()
         else:
             state["files_mode"] = "fixed"
             state["files"] = value
             save_state(state)
             for mime in MIME["files"]:
                 _set_xdg_mime(value, mime)
+            _sync_mimeapps(value, MIME["files"])
+            _refresh_kde_sycoca()
     elif kind == "browser":
         subprocess.run(["xdg-settings", "set", "default-web-browser", value], check=False)
         for mime in MIME["browser"]:
             _set_xdg_mime(value, mime)
+        _sync_mimeapps(value, MIME["browser"], remove_non_browsers=True)
+        _set_kde_browser(value)
+        _refresh_kde_sycoca()
     elif kind in MIME:
         for mime in MIME[kind]:
             _set_xdg_mime(value, mime)
+        _sync_mimeapps(value, MIME[kind])
+        _refresh_kde_sycoca()
     else:
         sys.exit(f"tipo desconocido: {kind}")
     import bwm_settings_hooks
@@ -383,7 +564,7 @@ def cmd_set(kind, value):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    kinds = ["terminal", "browser", "files", "editor", "taskmanager"]
+    kinds = ["terminal", "browser", "files", "editor", "video", "audio", "image", "pdf", "taskmanager"]
     if args[:1] == ["list"]:
         cmd_list(args[1:] or kinds)
     elif len(args) == 3 and args[0] == "set":

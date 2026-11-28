@@ -123,10 +123,12 @@ def page(category):
     elif category == 'apps':
         data = command('default-apps.py', 'list')
         for key, label in [('terminal', 'Terminal'), ('browser', 'Navegador'), ('files', 'Archivos'),
-                           ('editor', 'Editor'), ('taskmanager', 'Monitor del sistema')]:
+                           ('editor', 'Editor'), ('video', 'Vídeos'), ('audio', 'Audio'),
+                           ('image', 'Imágenes'), ('pdf', 'Documentos PDF'),
+                           ('taskmanager', 'Monitor del sistema')]:
             info = data[key]
             choices = [dict(label=o['name'], value=o['id']) for o in info['options']]
-            if info['current'] not in [c['value'] for c in choices]:
+            if info['current'] and info['current'] not in [c['value'] for c in choices]:
                 choices.append(dict(label=info['current'], value=info['current']))
             fields.append(field(key, label, info['current'], 'choice', choices=choices))
     elif category in ('screens', 'workspaces'):

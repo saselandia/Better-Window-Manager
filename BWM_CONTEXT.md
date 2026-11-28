@@ -7532,4 +7532,12 @@ git status; git log --oneline -5; git push origin main
 * **Documentación y pendiente:** creados/actualizados `docs/BREEZE_T9_RESULTS.md`, `docs/BREEZE_PLAN_V3.md`, `docs/BREEZE_ARCH.md` §23, `AGENTS.md`/`CLAUDE.md` y `BWM_CONTEXT.md`. Pendiente únicamente la aceptación física interactiva del usuario de T1–T8.
 
 
+### 397. Breeze: sensores transparentes, arreglo OpenURI/mimeapps en bwm_portals y categorías multimedia en default-apps (2026-11-28)
+
+* **Sensores de esquinas (`screenedges.cpp`):** `EdgeSensorWindow` pasa de `QWindow` sin pintar a `QRasterWindow` con `QSurfaceFormat` de 8 bits de alfa y `paintEvent` limpiando a `Qt::transparent`, evitando buffers negros en Wayland. Binario `bwm-plasma-host` recompilado, instalado atómicamente y reiniciado; `TopLeft → Overview` activo con 2 sensores exteriores.
+* **Portal OpenURI en Breeze (`bwm_portals.py`):** al cambiar `XDG_CONFIG_HOME` de `xdg-desktop-portal.service` a `$XDG_RUNTIME_DIR/bwm-portals`, el portal dejaba de leer `~/.config/mimeapps.list` y abría enlaces `http`/`https` con `chatgpt.desktop` (primero en `~/.local/share/applications/mimeinfo.cache`). Corregido enlazando simbólicamente `mimeapps.list` y `kdeglobals` reales dentro del perfil runtime en `_sync_user_symlinks()`; regresión `test_profile_symlinks_user_mimeapps_for_openuri` añadida en `tests/test_breeze_t6.py` (11/11 PASS). Confirmado en sesión por el usuario.
+* **Aplicaciones predeterminadas (`default-apps.py`, `native-settings.py`, `DefaultAppsConfig.qml`):** añadidas categorías `video`, `audio`, `image` y `pdf` (detectadas por `MimeType`), sincronización completa de `[Default Applications]` / `[Added Associations]` / `[Removed Associations]` en `~/.config/mimeapps.list` (bloqueando apps no-navegador que reclaman `http`/`https` como `chatgpt.desktop` y `codex.desktop`), escritura de `[General] BrowserApplication` en `~/.config/kdeglobals` y refresco de `kbuildsycoca6`. Pruebas `test_r3_native_settings.py` + `test_breeze_t8.py` (17/17 PASS) y CTest `bwm-systemsettings` (3/3 PASS).
+
+
+
 

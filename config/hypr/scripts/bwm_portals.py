@@ -32,6 +32,22 @@ def preferred_config():
                 return path
     return None
 
+def _sync_user_symlinks():
+    """Keep user's real mimeapps.list / kdeglobals visible to xdg-desktop-portal (OpenURI)."""
+    synced = False
+    for name in ("mimeapps.list", "kdeglobals"):
+        src = CONFIG / name
+        dst = PROFILE / name
+        if not src.exists():
+            continue
+        if dst.is_symlink() and dst.resolve() == src.resolve():
+            continue
+        if dst.exists() or dst.is_symlink():
+            dst.unlink()
+        dst.symlink_to(src)
+        synced = True
+    return synced
+
 def apply(skin_id, restart=True):
     overrides = bwm_skins.skin(skin_id).get("portals", {})
     config = configparser.ConfigParser(interpolation=None)
@@ -56,8 +72,10 @@ def apply(skin_id, restart=True):
         config.write(rendered, space_around_delimiters=False)
         target = PROFILE / "xdg-desktop-portal/portals.conf"
         dropin = "# BWM: scoped portal configuration; removed outside this skin.\n[Service]\nEnvironment=" + json.dumps("XDG_CONFIG_HOME=" + str(PROFILE)) + "\n"
+        PROFILE.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if _sync_user_symlinks():
+            changed = True
         if not target.exists() or target.read_text() != rendered.getvalue() or not DROPIN.exists() or DROPIN.read_text() != dropin:
-            PROFILE.mkdir(parents=True, exist_ok=True, mode=0o700)
             atomic_write(target, rendered.getvalue())
             atomic_write(DROPIN, dropin)
             changed = True

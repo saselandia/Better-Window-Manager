@@ -9,23 +9,35 @@
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QPainter>
 #include <QProcess>
+#include <QRasterWindow>
 #include <QScreen>
 #include <QStandardPaths>
+#include <QSurfaceFormat>
 #include <QWindow>
 
 namespace {
-class EdgeSensorWindow : public QWindow {
+class EdgeSensorWindow : public QRasterWindow {
 public:
     EdgeSensorWindow(ScreenEdges::Edge edge, QScreen *screen,
                      std::function<void(ScreenEdges::Edge, QScreen *)> onEnter,
                      std::function<void(ScreenEdges::Edge, QScreen *)> onLeave)
         : m_edge(edge), m_screen(screen), m_onEnter(std::move(onEnter)), m_onLeave(std::move(onLeave)) {
+        QSurfaceFormat fmt = format();
+        fmt.setAlphaBufferSize(8);
+        setFormat(fmt);
         setFlags(Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus | Qt::Tool);
         setScreen(screen);
     }
 
 protected:
+    void paintEvent(QPaintEvent *) override {
+        QPainter p(this);
+        p.setCompositionMode(QPainter::CompositionMode_Source);
+        p.fillRect(0, 0, width(), height(), Qt::transparent);
+    }
+
     bool event(QEvent *ev) override {
         if (ev->type() == QEvent::Enter) {
             if (m_onEnter) m_onEnter(m_edge, m_screen);
@@ -35,7 +47,7 @@ protected:
             if (m_onLeave) m_onLeave(m_edge, m_screen);
             return true;
         }
-        return QWindow::event(ev);
+        return QRasterWindow::event(ev);
     }
 
 private:
