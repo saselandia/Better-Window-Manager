@@ -13,7 +13,7 @@ class ManagerTest : public QObject {
 private Q_SLOTS:
     void discoveryAndFactory() {
         QCoreApplication::addLibraryPath(QString::fromLocal8Bit(BWM_TEST_PLUGIN_ROOT));
-        for (auto category : {"cursor", "screens", "workspaces", "apps", "startup", "shortcuts", "energy", "windows", "effects"}) {
+        for (auto category : {"cursor", "workspaces", "apps", "startup", "shortcuts", "energy", "windows", "effects"}) {
             const auto metadata = KPluginMetaData::findPluginById("plasma/kcms/systemsettings", QStringLiteral("kcm_bwm_") + category);
             QVERIFY(metadata.isValid());
             const auto result = KPluginFactory::instantiatePlugin<KCModule>(metadata, nullptr);

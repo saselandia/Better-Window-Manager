@@ -1021,3 +1021,15 @@ BWM **GPL-2.0-or-later**. La página `kcm_kwinscreenedges` se carga directamente
 instalado en el sistema, sin copiar ni modificar sus archivos.
 
 
+
+### Configuración de pantallas — kscreen 6.7.5 (KCM de Breeze, 2026-11-28)
+
+`src/bwm-systemsettings/screens/` incluye de kscreen 6.7.5 (KDE, tarball oficial de
+download.kde.org, SHA-256 `a1742210a0cf4ea76959f708c55180b2573648e9cd35cb4e38f349fe5694c9df`): `ui/*.qml` sin cambios, `output_model.{h,cpp}` sin cambios,
+`common/utils.{h,cpp}` sin cambios, y `kcm.{h,cpp}` y `config_handler.{h,cpp}` con cambios
+marcados `// BWM:` (lectura y guardado con `monitor-manager.py` en lugar del backend de libkscreen,
+sin archivos de control ni escala global X11). Licencias: GPL-2.0-or-later (Roman Gilg, Dan Vrátil,
+Kai Uwe Broulik, Oliver Beard y otros autores de KDE) y GPL-2.0-only OR GPL-3.0-only OR
+LicenseRef-KDE-Accepted-GPL para `common/utils`. `kcm_bwm_screens.json` conserva los nombres
+traducidos de `kcm_kscreen.json`. `bwmbackend.*` y `outputidentifier.*` son código propio de BWM
+(GPL-2.0-or-later).

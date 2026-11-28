@@ -106,6 +106,10 @@ end-4/illogical-impulse), con tres estilos que cambian todo el escritorio y las 
 
 ### 2.4 Breeze (Kde plasma): port sobre Hyprland
 
+* **Configuración de pantallas como Plasma (§401):** `kcm_bwm_screens` usa el QML y el modelo
+  originales de kscreen 6.7.5 (disposición arrastrable, escala, orientación, réplica, prioridad,
+  cuenta atrás para revertir) sobre `monitor-manager.py`, el gestor común de las tres skins.
+
 * **Menús dentro de desplegables (§400):** abrir el menú «Sesión» de Kickoff (o cualquier menú
   Qt de un desplegable del host) ya no cierra el lanzador; Escape cierra sólo el menú y un clic
   fuera sigue cerrando el desplegable. Host instalado y reiniciado.
@@ -7652,3 +7656,27 @@ git status; git log --oneline -5; git push origin main
 * **Pendiente:** confirmación física del usuario (menú de sesión y menús contextuales de Kickoff
   y de la bandeja). No se probó la acción real de cerrar sesión.
 
+
+
+### 401. Configuración de pantallas de Breeze como la de Plasma y conectada a las demás skins (2026-11-28)
+
+* **Petición:** que la página de pantallas de Breeze se parezca a la de KDE Plasma y concuerde con las
+  opciones de pantallas de las otras skins.
+* **Antes:** `kcm_bwm_screens` era un formulario genérico (escala, X, Y y giro 0–3 por pantalla).
+* **Hecho:** `src/bwm-systemsettings/screens/`: QML de `kscreen/kcm/ui` 6.7.5 sin cambios, `OutputModel`
+  sin cambios, `kcm`/`config_handler` adaptados (`// BWM:`) y `bwmbackend.*` propio: lee
+  `monitor-manager.py list` como `KScreen::Config` (prioridad 1 = principal, réplica por descripción,
+  transformaciones de Hyprland ↔ rotaciones de KScreen conservando el reflejo) y guarda con `apply`.
+  Al cambiar la principal se intercambian sus escritorios con los de la anterior, como `set-primary`.
+  Vigila el socket de eventos de Hyprland para recargar si otra skin cambia las pantallas.
+  «Identificar pantallas» con capas LayerShellQt (sin KWin). HDR, VRR, rango RGB, ICC, brillo DDC,
+  escala global X11 y tearing quedan ocultos. Sustituye a la página de formulario; `native-settings.py
+  screens` se conserva para sus pruebas.
+* **Comprobado:** CTest 5/5 de `bwm-systemsettings` (nuevas `screens-backend` y `screens-kcm`: la KCM
+  carga su QML, edita resolución/escala/giro y guarda contra un gestor falso; apagar todas las
+  pantallas se rechaza). Abierta con `kcmshell6` en la sesión: interfaz de Plasma con los dos monitores
+  reales leídos (captura revisada y borrada; durante unos segundos apareció en el workspace 1 porque la
+  regla temporal usaba otra clase). Instalada en el prefijo BWM; `settings-native.sh --list` la ve.
+* **No probado:** aplicar cambios reales a los monitores desde la página, la cuenta atrás de revertir,
+  «Identificar pantallas» ni arrastrar en la disposición. Sin traducciones si no está kscreen instalado
+  (la sesión está en inglés).

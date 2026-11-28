@@ -1,0 +1,11 @@
+[
+      {"id":0,"name":"DP-1","description":"LG Electronics LG ULTRAFINE 405NTVS2J655","model":"LG ULTRAFINE","make":"LG Electronics",
+       "width":3840,"height":2160,"refreshRate":60.0,"x":2560,"y":0,"scale":1.5,"transform":0,"disabled":false,"mirrorOf":"",
+       "is_primary":false,"workspaces":"10",
+       "availableModes":["3840x2160@60.00Hz","3840x2160@29.98Hz","2560x1440@59.95Hz","1920x1080@60.00Hz","1920x1080@60.00Hz"]},
+      {"id":1,"name":"DP-2","description":"Micro-Star Int'l Co. Ltd. MAG 274Q X24 0x01010101","model":"MAG 274Q X24","make":"Micro-Star",
+       "width":2560,"height":1440,"refreshRate":240.0,"x":0,"y":720,"scale":1,"transform":4,"disabled":false,"mirrorOf":"",
+       "is_primary":true,"workspaces":"1-9",
+       "availableModes":["2560x1440@239.97Hz","2560x1440@144.00Hz","1920x1080@60.00Hz"]},
+      {"id":2,"name":"HDMI-A-1","description":"","width":1920,"height":1080,"refreshRate":60.0,"availableModes":["1920x1080@60.00Hz"]}
+    ]

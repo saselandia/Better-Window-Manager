@@ -309,6 +309,7 @@
       "native_requires": "KScreen backend / KWin output-management protocol",
       "replacement": "monitor-manager.py",
       "kcm": "kcm_bwm_screens",
+      "ui": "kscreen 6.7.5 kcm/ui original (QML + OutputModel); monitor-manager.py en lugar del backend de libkscreen",
       "starts_service": false
     },
     {
