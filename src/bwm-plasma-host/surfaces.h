@@ -7,6 +7,7 @@
 #include <QQuickWindow>
 #include <LayerShellQt/Window>
 #include "focusgrab.h"
+class QGuiApplication;
 namespace BwmSurface {
 // All inputs/outputs are logical pixels in the same screen coordinate system.
 QRect placePopup(const QRect &available, const QRect &anchor, QSize wanted, Qt::Edge panelEdge, int gap=0);
@@ -52,8 +53,10 @@ void setPanelAcceptsInput(QQuickWindow *window, bool accepts);
 // Layer windows that anchor popups: native panels (bwmLayerPanel) and layer desktops
 // (bwmLayerDesktop, which publish bwmPanelRect = output and bwmAvailableRect).
 bool isPopupHost(const QWindow *window);
+void installHyprlandDragOffsetFix(QGuiApplication *app);
 void registerTypes();
 }
+class QGuiApplication;
 class QScreen;
 class PopupAnchor:public QObject {
     Q_OBJECT

@@ -7680,3 +7680,34 @@ git status; git log --oneline -5; git push origin main
 * **No probado:** aplicar cambios reales a los monitores desde la página, la cuenta atrás de revertir,
   «Identificar pantallas» ni arrastrar en la disposición. Sin traducciones si no está kscreen instalado
   (la sesión está en inglés).
+
+### 402. Breeze: popups flotantes con margen lateral, blur translúcido, foco de monitor y arrastre en escritorio (2026-11-28)
+
+* **Petición:** revisar redondeo/translucidez del panel flotante de Breeze, alinear los popups de applets
+  flotantes respetando los bordes laterales de pantalla, abrir los elementos del escritorio en el monitor
+  correspondiente y arreglar el desplazamiento al arrastrar iconos del escritorio.
+* **Hecho:**
+  - *Bordes del panel flotante:* verificado que `PanelViewHost` carga el `Panel.qml` y el
+    `widgets/panel-background.svgz` oficiales de Plasma 6.7.5 (curvatura de 6 px, opacidad 0.85); sin cambios
+    al SVG.
+  - *Popups flotantes (`src/bwm-plasma-host/surfaces.cpp`, `test-surfaces.cpp`):* `PopupAnchor::update()`
+    ahora encoge el área de colocación con `margin` de `PopupPlasmaWindow` (8 px en modo flotante) y lo usa
+    como separación mínima respecto al panel si no hay overhang flotante, evitando que Kickoff y los applets
+    de los extremos se peguen al borde de la pantalla.
+  - *Translucidez del panel (`config/hypr/skins/plasma/hypr/kwin.lua`, `config/hypr/modules/appearance.lua`,
+    `tests/test_kde_config_bridge.py`, `tests/test_plasma_shadow_policy.py`):* añadida modulación al blur de
+    Breeze (`contrast = 1.15`, `brightness = 1.35`, `vibrancy = 0.6`, `vibrancy_darkness = 0.35`) para
+    compensar la ausencia de `org_kde_kwin_contrast_manager` en Hyprland sobre superficies translúcidas, con
+    restauración de `vibrancy_darkness = 0` en `appearance.lua` para el resto de skins.
+  - *Abrir elementos del escritorio en su monitor (`src/bwm-plasma-host/desktopviewhost.{h,cpp}`):*
+    `DesktopViewHost::mousePressEvent()` enfoca el monitor de ese escritorio vía socket IPC de Hyprland
+    (`hl.dsp.focus({ monitor = ... })`, con `cursor:no_warps = true`) antes de procesar el clic/doble clic.
+  - *Arrastre de iconos del escritorio (`src/bwm-plasma-host/surfaces.{h,cpp}`, `main.cpp`):*
+    `BwmSurface::installHyprlandDragOffsetFix()` envía un commit sólo con `wl_surface_offset(-hotSpot)` tras
+    cada `attach(buf, 0, 0)` de `QShapedPixmapWindow`, sorteando que Hyprland 0.56.2 sobrescribe
+    `m_pending.offset = {0, 0}` en `setAttach` (Qt 6.11 envía `offset` antes de `attach`).
+* **Comprobado:** `ctest -R surface-geometry` (1/1 pasado), `python3 -m unittest
+  tests/test_kde_config_bridge.py tests/test_plasma_shadow_policy.py` (25/25 pasados), `hyprctl reload` sin
+  errores, `bwm-plasma-host` compilado, instalado y reiniciado (`ready: true`), y verificado por el usuario
+  en la sesión real.
+

@@ -32,6 +32,7 @@
 #include <QEvent>
 #include <QGuiApplication>
 #include <QKeyEvent>
+#include <QMouseEvent>
 #include <QPlatformSurfaceEvent>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -48,6 +49,11 @@
 #include <KLocalizedString>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <sys/un.h>
+#include <unistd.h>
 #include <utility>
 
 using namespace Qt::StringLiterals;
@@ -843,6 +849,57 @@ void DesktopViewHost::keyPressEvent(QKeyEvent *event)
             corona()->setEditMode(false);
         }
     }
+}
+
+void DesktopViewHost::focusCompositorMonitor()
+{
+    if (!m_layerShell)
+        return;
+    QScreen *s = screenToFollow();
+    if (!s || s->name().isEmpty())
+        return;
+    const QByteArray sig = qgetenv("HYPRLAND_INSTANCE_SIGNATURE");
+    if (sig.isEmpty())
+        return;
+    QByteArray runtime = qgetenv("BWM_R5_HYPR_RUNTIME");
+    if (runtime.isEmpty())
+        runtime = qgetenv("XDG_RUNTIME_DIR");
+    if (runtime.isEmpty())
+        return;
+    const QByteArray name = s->name().toUtf8();
+    for (const char c : name) {
+        const bool safe = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+            || c == '-' || c == '_' || c == '.' || c == ':';
+        if (!safe)
+            return;
+    }
+    const QByteArray path = runtime + "/hypr/" + sig + "/.socket.sock";
+    if (size_t(path.size()) >= sizeof(sockaddr_un::sun_path))
+        return;
+    const int fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0)
+        return;
+    const timeval tv{0, 50000};
+    ::setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+    ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    std::memcpy(addr.sun_path, path.constData(), size_t(path.size()));
+    if (::connect(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) == 0) {
+        const QByteArray cmd = "dispatch hl.dsp.focus({ monitor = \"" + name + "\" })";
+        const ssize_t written = ::send(fd, cmd.constData(), size_t(cmd.size()), MSG_NOSIGNAL);
+        if (written == cmd.size()) {
+            char reply[32];
+            (void)::recv(fd, reply, sizeof(reply), 0);
+        }
+    }
+    ::close(fd);
+}
+
+void DesktopViewHost::mousePressEvent(QMouseEvent *event)
+{
+    focusCompositorMonitor();
+    ContainmentView::mousePressEvent(event);
 }
 
 void DesktopViewHost::resizeEvent(QResizeEvent *event)

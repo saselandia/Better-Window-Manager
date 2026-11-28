@@ -110,13 +110,14 @@ class ShadowPolicyTest(unittest.TestCase):
                 load_skin("plasma")
                 local b = state.decoration.blur
                 assert(b.enabled == true and b.passes == 7 and b.size == 8)
-                assert(b.noise == 0 and b.contrast == 1 and b.brightness == 1 and b.vibrancy == 0)
+                assert(b.noise == 0 and math.abs(b.contrast - 1.15) < 1e-6 and math.abs(b.brightness - 1.35) < 1e-6)
+                assert(math.abs(b.vibrancy - 0.6) < 1e-6 and math.abs(b.vibrancy_darkness - 0.35) < 1e-6)
 
                 -- 2. Switch to default (end-4): every Breeze blur key must be restored
                 load_skin("default")
                 b = state.decoration.blur
                 assert(b.enabled == true and b.passes == 3 and b.size == 6)
-                assert(math.abs(b.vibrancy - 0.2) < 1e-6)
+                assert(math.abs(b.vibrancy - 0.2) < 1e-6 and b.vibrancy_darkness == 0)
                 assert(math.abs(b.noise - 0.0117) < 1e-6)
                 assert(math.abs(b.contrast - 0.8916) < 1e-6)
                 assert(b.brightness == 1)
@@ -125,7 +126,7 @@ class ShadowPolicyTest(unittest.TestCase):
                 load_skin("retro")
                 b = state.decoration.blur
                 assert(b.enabled == false and b.passes == 3 and b.size == 6)
-                assert(math.abs(b.noise - 0.0117) < 1e-6 and math.abs(b.contrast - 0.8916) < 1e-6)
+                assert(math.abs(b.noise - 0.0117) < 1e-6 and math.abs(b.contrast - 0.8916) < 1e-6 and b.vibrancy_darkness == 0)
             '''
             env = dict(os.environ, XDG_STATE_HOME=state_home)
             result = subprocess.run(["lua", "-"], input=script, env=env, text=True, capture_output=True)

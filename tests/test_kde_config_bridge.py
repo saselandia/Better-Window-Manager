@@ -322,12 +322,12 @@ class BridgeTest(unittest.TestCase):
         self.m.enter()
         self.assertEqual(self.m.kwin_settings()["blurStrength"], 15)
         out = subprocess.run([lua, "-e", harness], capture_output=True, text=True, check=True)
-        self.assertEqual(out.stdout.split(), ["true", "7", "8", "0", "0"])
+        self.assertEqual(out.stdout.split(), ["true", "7", "8", "0", "0.6"])
         # Strength 3 (2 iterations, offset 2.5) and the effect disabled in [Plugins]
         self.write(self.config / "kwinrc", "[Plugins]\nblurEnabled=false\n\n[Effect-blur]\nBlurStrength=3\n")
         self.m.reconcile()
         out = subprocess.run([lua, "-e", harness], capture_output=True, text=True, check=True)
-        self.assertEqual(out.stdout.split(), ["false", "5", "3", "0", "0"])
+        self.assertEqual(out.stdout.split(), ["false", "5", "3", "0", "0.6"])
         # Out of range strengths are clamped like the KCM slider
         self.write(self.config / "kwinrc", "[Effect-blur]\nBlurStrength=99\n")
         self.assertEqual(self.m.kwin_settings()["blurStrength"], 15)

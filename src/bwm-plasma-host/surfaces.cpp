@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "surfaces.h"
 #include <LayerShellQt/Window>
+#include <QDrag>
 #include <QScreen>
 #include <QGuiApplication>
+#include <QtGui/private/qdnd_p.h>
 #include <QtWaylandClient/private/qwaylanddisplay_p.h>
 #include <QtWaylandClient/private/qwaylandscreen_p.h>
+#include <QtWaylandClient/private/qwaylandwindow_p.h>
+#include <wayland-client.h>
 #include <qqml.h>
 #include <algorithm>
 #include <QDynamicPropertyChangeEvent>
@@ -16,6 +20,62 @@
 #include <QLoggingCategory>
 Q_LOGGING_CATEGORY(lcBwmAnchor,"bwm.r4.anchor",QtWarningMsg)
 namespace BwmSurface {
+namespace {
+class HyprlandDragOffsetFix final : public QObject {
+public:
+    explicit HyprlandDragOffsetFix(QObject *parent) : QObject(parent) {}
+    bool eventFilter(QObject *watched, QEvent *event) override {
+        const auto type = event->type();
+        if (type != QEvent::UpdateRequest && type != QEvent::Expose && type != QEvent::Show)
+            return false;
+        auto *window = qobject_cast<QWindow *>(watched);
+        if (!window || std::strcmp(window->metaObject()->className(), "QShapedPixmapWindow") != 0)
+            return false;
+        if (window->property("bwmDragOffsetQueued").toBool())
+            return false;
+        window->setProperty("bwmDragOffsetQueued", true);
+        QTimer::singleShot(0, window, [win = QPointer<QWindow>(window)] {
+            if (!win)
+                return;
+            win->setProperty("bwmDragOffsetQueued", false);
+            if (!win->isVisible())
+                return;
+            auto *manager = QDragManager::self();
+            QDrag *drag = manager ? manager->object().data() : nullptr;
+            if (!drag)
+                return;
+            const QPoint hotSpot = drag->hotSpot();
+            if (hotSpot.isNull())
+                return;
+            auto *ww = dynamic_cast<QtWaylandClient::QWaylandWindow *>(win->handle());
+            ::wl_surface *surf = ww ? ww->wlSurface() : nullptr;
+            if (!surf || wl_surface_get_version(surf) < WL_SURFACE_OFFSET_SINCE_VERSION)
+                return;
+            // Qt 6.11 sends wl_surface.offset(-hotSpot) BEFORE wl_surface.attach(buf, 0, 0).
+            // Hyprland 0.56.2's setAttach unconditionally overwrites m_pending.offset = {0, 0}.
+            // Commit an offset-only update right after Qt's attach so DataDevice::renderDND
+            // receives m_current.offset == -hotSpot.
+            wl_surface_offset(surf, -hotSpot.x(), -hotSpot.y());
+            wl_surface_commit(surf);
+            if (auto *disp = ww->display(); disp && disp->wl_display())
+                wl_display_flush(disp->wl_display());
+        });
+        return false;
+    }
+};
+} // namespace
+
+void installHyprlandDragOffsetFix(QGuiApplication *app) {
+    if (!app || app->property("bwmHyprlandDragOffsetFix").toBool())
+        return;
+    if (!QGuiApplication::platformName().startsWith(QStringLiteral("wayland")))
+        return;
+    if (qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE"))
+        return;
+    app->setProperty("bwmHyprlandDragOffsetFix", true);
+    app->installEventFilter(new HyprlandDragOffsetFix(app));
+}
+
 class EffectsCommit final:public QObject {
 public:
     explicit EffectsCommit(QQuickWindow *window):QObject(window),window(window){window->installEventFilter(this);}
@@ -537,7 +597,15 @@ void PopupAnchor::update() {
         wanted=QSize(std::max(wanted.width(),derived.width()),std::max(wanted.height(),derived.height()));
         wanted=QSize(std::max(1,wanted.width()),std::max(1,wanted.height()));
     }
-    QRect placed=BwmSurface::placePopup(area,anchor,wanted,edge);
+    const int popupMargin=std::max(0,m_popup->property("margin").toInt());
+    QRect placementArea=area;
+    if(popupMargin>0) {
+        // Like Plasma's PopupPlasmaWindow, a floating popup keeps its margin from screen edges.
+        const int mx=(area.width()-2*popupMargin>=wanted.width()) ? popupMargin : std::max(0,(area.width()-wanted.width())/2);
+        const int my=(area.height()-2*popupMargin>=wanted.height()) ? popupMargin : std::max(0,(area.height()-wanted.height())/2);
+        placementArea=area.adjusted(mx,my,-mx,-my);
+    }
+    QRect placed=BwmSurface::placePopup(placementArea,anchor,wanted,edge,useUsableZone ? 0 : popupMargin);
     if(m_requestedPosition && !placed.isEmpty()) {
         // A package position is honoured inside the available area, like
         // Dialog::repositionIfOffScreen, without covering the panel strip it was opened from
@@ -561,22 +629,24 @@ void PopupAnchor::update() {
             const int zone=m_panel->property("bwmExclusiveZoneRequested").toInt();
             const int overhangH=std::max(0,panel.width()-zone);
             const int overhangV=std::max(0,panel.height()-zone);
+            const int gapH=overhangH>0 ? overhangH : popupMargin;
+            const int gapV=overhangV>0 ? overhangV : popupMargin;
             switch(edge) {
             case Qt::BottomEdge:
                 popupAnchors=W::Anchors(W::AnchorBottom)|W::AnchorLeft;
-                popupMargins=QMargins(std::max(0,placed.left()-area.left()),0,0,overhangV);
+                popupMargins=QMargins(std::max(0,placed.left()-area.left()),0,0,gapV);
                 break;
             case Qt::TopEdge:
                 popupAnchors=W::Anchors(W::AnchorTop)|W::AnchorLeft;
-                popupMargins=QMargins(std::max(0,placed.left()-area.left()),overhangV,0,0);
+                popupMargins=QMargins(std::max(0,placed.left()-area.left()),gapV,0,0);
                 break;
             case Qt::LeftEdge:
                 popupAnchors=W::Anchors(W::AnchorLeft)|W::AnchorTop;
-                popupMargins=QMargins(overhangH,std::max(0,placed.top()-area.top()),0,0);
+                popupMargins=QMargins(gapH,std::max(0,placed.top()-area.top()),0,0);
                 break;
             case Qt::RightEdge:
                 popupAnchors=W::Anchors(W::AnchorRight)|W::AnchorTop;
-                popupMargins=QMargins(0,std::max(0,placed.top()-area.top()),overhangH,0);
+                popupMargins=QMargins(0,std::max(0,placed.top()-area.top()),gapH,0);
                 break;
             default:break;
             }

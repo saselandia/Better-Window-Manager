@@ -137,6 +137,7 @@ hl.config({
             noise             = 0.0117,
             contrast          = 0.8916,
             brightness        = 1,
+            vibrancy_darkness = 0,
         },
     },
 

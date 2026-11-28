@@ -82,11 +82,13 @@ Q_SIGNALS:
 protected:
     void showConfigurationInterface(Plasma::Applet *applet) override;
     void keyPressEvent(QKeyEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void configureLayerSurface();
+    void focusCompositorMonitor();
     void placeSidePanel(PlasmaQuick::Dialog *dialog);
     void updateSidePanelGrab();
     void placeAlternativesDialog(PlasmaQuick::Dialog *dialog, Plasma::Applet *applet);

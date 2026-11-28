@@ -142,6 +142,7 @@ int main(int argc, char **argv) {
         return status.value("passed").toBool()?0:2;
     }
     BwmSurface::registerTypes();
+    BwmSurface::installHyprlandDragOffsetFix(&app);
     PanelViewHost::registerTypes();
     app.setApplicationName("bwm-plasma-host");
     const auto args=app.arguments();

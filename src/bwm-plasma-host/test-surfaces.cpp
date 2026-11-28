@@ -54,9 +54,16 @@ private Q_SLOTS:
         QCOMPARE(popup.borders(),Qt::Edges(Qt::TopEdge|Qt::RightEdge));
         popup.setBorders(Qt::LeftEdge|Qt::RightEdge|Qt::TopEdge|Qt::BottomEdge); // libplasma's guess
         QTRY_COMPARE(popup.borders(),Qt::Edges(Qt::TopEdge|Qt::RightEdge));
-        // A floating panel margin keeps every border, as in Plasma.
+        // A floating panel margin keeps every border and stays inset from screen edges, as in Plasma.
         popup.setMargin(8);
         QTRY_COMPARE(popup.borders(),Qt::Edges(Qt::LeftEdge|Qt::RightEdge|Qt::TopEdge|Qt::BottomEdge));
+        QCOMPARE(popup.property("bwmPopupRect").toRect().left(),panel.screen()->geometry().left()+8);
+        QCOMPARE(LayerShellQt::Window::get(&popup)->margins().left(),8);
+        const QRect avail=panel.screen()->geometry();
+        panel.setProperty("bwmAvailableRect",avail);
+        panel.resize(avail.width(),64);
+        widget.setPosition({qreal(avail.width()-40),4});
+        QCOMPARE(popup.property("bwmPopupRect").toRect().right(),avail.right()-8);
         // No strategy (applet default): all borders.
         popup.setMargin(0);popup.setRemoveBorderStrategy({});
         QTRY_COMPARE(popup.borders(),Qt::Edges(Qt::LeftEdge|Qt::RightEdge|Qt::TopEdge|Qt::BottomEdge));
