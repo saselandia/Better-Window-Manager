@@ -17,9 +17,12 @@ KcmHost { module: "kcm_colors" }   // kcm, error, name, description, iconName, d
   No carga KCM ni Qt en Hyprland. Qt.quit() en un tema emite quitRequested, sin cerrar Quickshell.
   source, contextProperties, ready y error forman su interfaz; una raíz no Item se rechaza.
   El shell añade la ruta QML instalada preservando QML_IMPORT_PATH del usuario.
-- La instalación publica api-version=2; bwm check exige esta versión para detectar instalaciones anteriores.
+- `ThemeEffects` mantiene los selectores originales de KSvg según el efecto de desenfoque activo
+  de Breeze. Comparte implementación con el anfitrión nativo; sólo lo carga la skin Breeze.
+- La instalación publica api-version=3; bwm check exige esta versión para detectar instalaciones anteriores.
 - `mainUi()` antes de `load()`: `KQuickConfigModule::engine()` sólo existe después, y `kcm_fonts`
   (que añade su proveedor de imágenes en `load()`) tumbaba el proceso en el orden inverso.
 - Sólo KCM de QML (`KQuickConfigModule`); los de QWidget no se pueden incrustar en Qt Quick.
 
-Código propio de BWM, GPL-2.0-or-later. Requiere Qt 6 (Quick, Qml) y KF6 KCMUtils/KI18n.
+Código propio de BWM, GPL-2.0-or-later. Requiere Qt 6 (Quick, Qml), KF6
+KCMUtils/KI18n/KConfig/KWindowSystem/KSvg y libplasma.

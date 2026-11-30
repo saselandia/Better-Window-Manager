@@ -204,6 +204,14 @@ private Q_SLOTS:
         QTRY_COMPARE_WITH_TIMEOUT(tasks->rowCount(),1,3000);QTRY_VERIFY(view.autoHidden());
         client["at"]=QJsonArray{screen.left()+10,screen.top()+10};QVERIFY(save());
         QTRY_COMPARE_WITH_TIMEOUT(tasks->rowCount(),0,3000);QTRY_VERIFY(!view.touchingWindow());QTRY_VERIFY(!view.autoHidden());
+        QVERIFY2(view.applyViewSettings({{"floating",true},{"panelVisibility",0}}),qPrintable(view.error()));
+        QTRY_COMPARE(view.rootObject()->property("floatingness").toDouble(),1.0);
+        client["at"]=QJsonArray{panelRect.left()+10,panelRect.top()-20};QVERIFY(save());
+        QTRY_VERIFY_WITH_TIMEOUT(view.touchingWindow(),3000);
+        QTRY_COMPARE(view.rootObject()->property("floatingness").toDouble(),0.0);
+        client["at"]=QJsonArray{screen.left()+10,screen.top()+10};QVERIFY(save());
+        QTRY_VERIFY_WITH_TIMEOUT(!view.touchingWindow(),3000);
+        QTRY_COMPARE(view.rootObject()->property("floatingness").toDouble(),1.0);
         QTRY_VERIFY(BwmTaskBridge::suspendAll(true));
     }
     void pinnedLauncherAndDesktopActionsLeaveTheHost(){

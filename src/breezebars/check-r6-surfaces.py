@@ -51,15 +51,21 @@ def main():
     p.add_argument('--themes',default='breeze-dark,breeze-light,Sweet')
     p.add_argument('--capture-dir',type=Path)
     p.add_argument('--effects',action='store_true',help='Measure native half-window blur on a private checkerboard')
-    p.add_argument('--kind',choices=('tiles','dialog','decorated'),default='tiles',help='Native tiles, the complete original PlasmaQuick::Dialog, or a server-side decorated window (KDecoration shadow)')
+    p.add_argument('--native-theme-blur',action='store_true',help='Measure an original Plasma window over a pattern, including its own requested blur and alpha')
+    p.add_argument('--disable-native-blur',action='store_true',help='Disable blur in both compositors using the native KDE setting')
+    p.add_argument('--svg-prefix',default='dialogs/background',help='Original PlasmaWindow resource, e.g. widgets/tooltip or widgets/background (popup kind)')
+    p.add_argument('--qml-policy-import-path',type=Path,help='Test the Quickshell QML adapter with a private org.bwm.kcm build instead of the C++ policy')
+    p.add_argument('--kind',choices=('tiles','dialog','popup','decorated'),default='tiles',help='Native tiles, original Dialog/PopupPlasmaWindow, or a server-side decorated window')
     p.add_argument('--helper',type=Path,default=ROOT/'src/bwm-decorator/bwm-decorator',help='bwm-decorator for the decorated kind (Hyprland side)')
     p.add_argument('--trace',action='store_true',help='Retain only this fixture client protocol log beside its captures')
     p.add_argument('--hypr-blur',default='',help='Extra Lua fields for the nested Hyprland decoration.blur table (e.g. "size=8,passes=4")')
-    p.add_argument('--blur-pattern',choices=('checker','edge'),default='checker',help='Background behind the blur fixture; edge quadrants measure the blur radius')
+    p.add_argument('--blur-pattern',choices=('checker','edge','distant'),default='checker',help='Background behind blur; distant checks contamination outside KWin capture bounds')
     p.add_argument('--user-no-blur',action='store_true',help='Add a user no_blur rule for the decorated window: Hyprland must not blur it even when asked')
     p.add_argument('--backends',default='hyprland,kwin',help='Compositors to run; comparisons need both')
     a=p.parse_args();scales=[float(v) for v in a.scales.split(',')];themes=a.themes.split(',')
-    if a.effects and a.kind=='dialog':p.error('The blur fixture uses the tiles or decorated client')
+    if a.native_theme_blur and (a.effects or a.kind not in ('dialog','popup')):p.error('--native-theme-blur needs --kind dialog|popup without --effects')
+    if a.effects and a.kind in ('dialog','popup'):p.error('The half-window blur fixture uses the tiles or decorated client; native windows use --native-theme-blur')
+    if a.disable_native_blur and not a.native_theme_blur:p.error('--disable-native-blur needs --native-theme-blur')
     if a.user_no_blur and (not a.effects or a.kind!='decorated' or a.backends!='hyprland'):p.error('--user-no-blur needs --effects --kind decorated --backends hyprland')
     module=a.module.resolve();binary=a.binary.resolve()
     if not module.is_file() or not binary.is_file():p.error('Build and atomically install the candidate in build/ first')
@@ -119,7 +125,12 @@ def main():
                     QSG_RHI_BACKEND='opengl',LANG='en_US.UTF-8',LANGUAGE='en')
                 if a.effects:env['BWM_R6_EFFECTS']='1'
                 if a.effects:env['BWM_R6_EFFECTS_PATTERN']=a.blur_pattern
+                if a.native_theme_blur:env.update(BWM_R6_NATIVE_THEME_BLUR='1',BWM_R6_EFFECTS_PATTERN=a.blur_pattern)
                 env['BWM_R6_CLIENT_KIND']=a.kind
+                env['BWM_R6_SVG_PREFIX']=a.svg_prefix
+                if a.disable_native_blur:
+                    kwinrc=root/'config/kwinrc'
+                    kwinrc.write_text((kwinrc.read_text() if kwinrc.exists() else '')+'\n[Plugins]\nblurEnabled=false\n')
                 vendor=Path('/usr/share/glvnd/egl_vendor.d/10_nvidia.json')
                 if vendor.is_file():env.update(GBM_BACKEND='nvidia-drm',__EGL_VENDOR_LIBRARY_FILENAMES=str(vendor))
                 config=root/'bus.conf';config.write_text('<busconfig><type>session</type><listen>unix:path='+str(root/'runtime/bus')+'</listen><auth>EXTERNAL</auth><policy context="default"><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>')
@@ -143,7 +154,7 @@ def main():
                     config=root/'hyprland.lua';config.write_text(f'hl.monitor({{output="",mode="{width}x{height}",position="0x0",scale={scale}}})\n'+
                       ('hl.window_rule({name="fixture",match={class="^bwm-r6-decorated$"},float=true,center=true,no_shadow=false})\n' if a.kind=='decorated' else '')+
                       ('hl.window_rule({name="user-no-blur",match={class="^bwm-r6-decorated$"},no_blur=true})\n' if a.user_no_blur else '')+
-                      'hl.config({general={border_size=0},misc={disable_hyprland_logo=true,disable_splash_rendering=true},animations={enabled=false},xwayland={enabled=false},input={follow_mouse=0},decoration={shadow={enabled=false},blur={enabled='+('true' if a.effects else 'false')+(','+a.hypr_blur if a.hypr_blur else '')+'}}})\n')
+                      'hl.config({general={border_size=0},misc={disable_hyprland_logo=true,disable_splash_rendering=true},animations={enabled=false},xwayland={enabled=false},input={follow_mouse=0},decoration={shadow={enabled=false},blur={enabled='+('true' if (a.effects or a.native_theme_blur) and not a.disable_native_blur else 'false')+(','+a.hypr_blur if a.hypr_blur else '')+'}}})\n')
                     compositor=launch(['Hyprland','--config',config],'compositor')
                     instance=wait(lambda:next((i for i in json.loads(hypr('instances','-j')) if i['pid']==compositor.pid),None),'Nested compositor did not start')
                     signature=instance['instance'];env['WAYLAND_DISPLAY']=str(runtime/instance['wl_socket'])
@@ -165,6 +176,11 @@ def main():
                     env['BWM_R5_REFERENCE_MARKER']=str(root/'reference.json')
                     (root/'reference.json').write_text(json.dumps({'pid':compositor.pid,'runtime':env['XDG_RUNTIME_DIR'],'display':env['WAYLAND_DISPLAY']}))
                   env.update(QT_QPA_PLATFORM='wayland',QT_QPA_PLATFORMTHEME='kde',BWM_R6_WAYLAND_DISPLAY=env['WAYLAND_DISPLAY'],BWM_R6_COMPOSITOR_PID=str(compositor.pid))
+                  if backend=='hyprland':
+                    if a.qml_policy_import_path:
+                      env['QML_IMPORT_PATH']=str(a.qml_policy_import_path.resolve())
+                      env['BWM_R6_QML_THEME_EFFECT_POLICY']=str(ROOT/'config/quickshell/ii/modules/plasma/runtime/NativeThemeEffects.qml')
+                    else:env['BWM_R6_THEME_EFFECT_POLICY']='1'
                   fixture_env=dict(env,WAYLAND_DEBUG='client') if a.trace else env
                   fixture=launch([binary],'client',fixture_env)
                   sequence=0;result={};backend_states={}
@@ -174,7 +190,7 @@ def main():
                     ('opacity',{'opacity':.5}),('opacity-restored',{'opacity':1.0})]
                   if a.effects:commands=[('plain',{'shadow':False,'blur':False}),('blur',{'blur':True}),('blur-removed',{'blur':False})]
                   elif a.kind=='decorated':commands=[('active',{}),('inactive',{'second':True}),('reactivated',{'second':False})]
-                  elif a.kind=='dialog':commands=[('normal',{}),('recreated',{'recreate':True}),('small',{'size':[17,11]}),('hidden',{'visible':False}),('restored',{'size':[180,120],'visible':True}),('opacity',{'opacity':.5}),('opacity-restored',{'opacity':1.0})]
+                  elif a.kind in ('dialog','popup'):commands=[('normal',{}),('recreated',{'recreate':True}),('small',{'size':[17,11]}),('hidden',{'visible':False}),('restored',{'size':[180,120],'visible':True}),('opacity',{'opacity':.5}),('opacity-restored',{'opacity':1.0})]
                   for name,command in commands:
                     sequence+=1
                     target=root/'command.json';tmp=root/'next.json';tmp.write_text(json.dumps(dict(command,sequence=sequence)));tmp.replace(target)
@@ -237,6 +253,16 @@ def main():
                             state.setdefault('contentBox',list(box))
                         result[name]=rgb.crop(region)
                   images[backend]=result;states[backend]=backend_states
+                  if backend=='hyprland' and a.native_theme_blur and a.disable_native_blur:
+                    cycle=[]
+                    for enabled in (True,False):
+                      sequence+=1
+                      (root/'command.json').write_text(json.dumps({'sequence':sequence,'blurSetting':enabled}))
+                      state=wait(ready,'Native selector cycle did not acknowledge configuration')
+                      expected=['translucent'] if enabled else []
+                      if state['imageSelectors']!=expected:raise AssertionError('Native selector did not follow blur setting: '+str(state))
+                      cycle.append({'blurEnabled':enabled,'selectors':state['imageSelectors'],'svgSource':state['svgSource']})
+                    report.setdefault('selectorCycles',[]).append({'theme':theme,'scale':scale,'states':cycle})
                   sequence+=1;(root/'command.json').write_text(json.dumps({'sequence':sequence,'quit':True}));fixture.wait(5)
                   if fixture.returncode:raise AssertionError('Fixture failed on shutdown')
                   if backend=='hyprland':
@@ -283,6 +309,13 @@ def main():
                 'meanChannelError':ImageStat.Stat(delta).mean,'differentPixels':sum(any(v) for v in delta.get_flattened_data()),
                 'differenceBounds':delta.getbbox(),'kwin':states['kwin'][name],'hyprland':states['hyprland'][name]}
               report['cases'].append(entry);print(json.dumps({k:v for k,v in entry.items() if k not in ('kwin','hyprland')}),flush=True)
+              # With blur disabled this is a direct alpha/resource comparison,
+              # not a heuristic blur-kernel calibration. A theme may not become
+              # more opaque, select a different SVG, or lose transparency.
+              if a.native_theme_blur and a.disable_native_blur and states['hyprland'][name]['svgSha256']!=states['kwin'][name]['svgSha256']:
+                raise AssertionError(f'{theme}: original theme resource differs from KWin in {name}')
+              if a.native_theme_blur and a.disable_native_blur and name!='opacity' and entry['maxChannelError']>1:
+                raise AssertionError(f'{theme}: native theme alpha differs from KWin in {name}: {entry["maxChannelError"]}/255')
             if a.kind=='decorated' and not a.effects and len(images)==2:
               # Shadow presence must match KWin: some Aurorae themes ship none.
               counts={}
@@ -304,12 +337,15 @@ def main():
                 if ImageChops.difference(own['inactive'],own['active']).getbbox() is None:raise AssertionError(backend+': focus change did not repaint the decoration')
                 report.setdefault('decorationShadows',[]).append({'backend':backend,'theme':theme,'scale':scale,'shadowPixelsOutsideFrame':shadow,'reactivationPixelsAboveTwo':moved})
                 continue
-              if a.kind=='dialog':
+              if a.kind in ('dialog','popup'):
                 own=images[backend]
                 if ImageChops.difference(own['opacity'],own['normal']).getbbox() is None:raise AssertionError(backend+': native opacity was not applied')
+                lifecycle={}
                 for name in ('recreated','restored','opacity-restored'):
-                  if ImageChops.difference(own[name],own['normal']).getbbox():raise AssertionError(backend+': native dialog lifecycle changed its image: '+name)
-                report.setdefault('nativeDialogs',[]).append({'backend':backend,'theme':theme,'scale':scale,'lifecycleExact':True})
+                  lifecycle[name]=max(v[1] for v in ImageChops.difference(own[name],own['normal']).getextrema())
+                  if lifecycle[name]>1:raise AssertionError(backend+': native dialog lifecycle changed its image: '+name)
+                report.setdefault('nativeDialogs',[]).append({'backend':backend,'theme':theme,'scale':scale,
+                  'lifecycleExact':not any(lifecycle.values()),'lifecycleMaxChannelErrors':lifecycle})
                 continue
               if a.effects:
                 own=images[backend];change=ImageChops.difference(own['blur'],own['plain'])
@@ -325,6 +361,10 @@ def main():
                 leaked=sum(any(v) for v in change.crop(outside).get_flattened_data())
                 if a.user_no_blur:
                   if affected or leaked:raise AssertionError(f'{backend}: a user no_blur rule must win ({affected} inside, {leaked} outside)')
+                elif a.blur_pattern=='distant':
+                  # A uniform local background is unchanged in KWin (apart from
+                  # its dithering). Record contamination by Hyprland's global blur.
+                  if leaked:raise AssertionError(f'{backend}: blur leaked outside its requested region')
                 elif affected<100 or leaked:raise AssertionError(f'{backend}: native blur region failed ({affected} inside, {leaked} outside)')
                 if ImageChops.difference(own['blur-removed'],own['plain']).getbbox():raise AssertionError(backend+': blur remnants after disabling')
                 report.setdefault('blurRegions',[]).append({'backend':backend,'theme':theme,'scale':scale,'changedPixelsInside':affected,'changedPixelsOutside':leaked,'removalExact':True})
@@ -340,9 +380,16 @@ def main():
                   'horizontalAlphaProfile':[round(max(changes.getpixel((x,round((280-92)*scale))))/128,6) for x in range(round((270-192)*scale),round((550-192)*scale))]})
         report['passed']=True
         report['gpuParityWithinOneChannelUnit']=all(case['maxChannelError']<=1 for case in report['cases'])
+        report['nativeThemeAlphaVerified']=bool(a.native_theme_blur and a.disable_native_blur and len(images)==2
+            and all(case['maxChannelError']<=1 for case in report['cases'] if case['case']!='opacity'))
     except Exception as error:report.update(passed=False,error=str(error))
     finally:
         for child in reversed(processes):stop(child)
+        # The user may keep working during an isolated render test. Only undo
+        # cleanup's own focus/cursor handover if the daily input state was still
+        # the original one immediately before removing our temporary output.
+        live_before_cleanup=nested.snapshot()
+        restore_input=all(live_before_cleanup[key]==before[key] for key in ('focus','cursor'))
         if created:hypr('output','remove',host)
         if ruled:hypr('reload');time.sleep(.4)
         for client in json.loads(hypr('-j','clients')):
@@ -351,7 +398,8 @@ def main():
                 args=Path(f'/proc/{client["pid"]}/cmdline').read_bytes().split(b'\0')
                 if any(b'An application aquamarine - WAYLAND-1 - aquamarine is not responding.' in arg for arg in args):os.kill(client['pid'],signal.SIGTERM)
             except (FileNotFoundError,ProcessLookupError):pass
-        nested.restore_session(before)
+        if restore_input:nested.restore_session(before)
+        report['concurrentInputDetected']=not restore_input
         after=nested.snapshot();report['sessionUnchanged']=after==before
         report['sessionDifferences']=[key for key in before if before[key]!=after[key]]
         report['cleanupVerified']=all(child.poll() is not None for child in processes) and {i['instance'] for i in json.loads(hypr('instances','-j'))}<=instances

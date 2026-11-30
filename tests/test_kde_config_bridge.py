@@ -276,6 +276,62 @@ class BridgeTest(unittest.TestCase):
         self.m.enter()
         self.assertIn('doubleClick = "\\\"); os.execute(\\"bad\\") --"', self.m.KWIN_STATE.read_text())
 
+    def test_global_theme_change_selects_matching_kvantum_only_on_change(self):
+        kv = self.config / "Kvantum"
+        for name in ("Sweet-Ambar-Blue", "Nordic-Darker", "Layan"):
+            self.write(kv / name / f"{name}.kvconfig", "[General]\n")
+        self.write(kv / "Layan/LayanDark.kvconfig", "[General]\n")
+        self.write(kv / "kvantum.kvconfig", "[General]\ntheme=LayanDark\nother=keep\n")
+        laf = self.root / "data/plasma/look-and-feel"
+        self.write(laf / "com.example.nordicdarker/metadata.json", json.dumps({"KPlugin": {"Name": "Nordic darker"}}))
+        globals_ = self.config / "kdeglobals"
+        theme = lambda: self.kde("Kvantum/kvantum.kvconfig")["General"]["theme"]
+
+        def apply(package, style):
+            self.write(globals_, f"[KDE]\nLookAndFeelPackage={package}\nwidgetStyle={style}\n")
+            self.m.reconcile()
+
+        apply("org.kde.breezedark.desktop", "Breeze")  # primera vez: sólo recuerda
+        self.assertEqual(theme(), "LayanDark")
+        apply("Sweet-Ambar-Blue", "kvantum")
+        self.assertEqual(theme(), "Sweet-Ambar-Blue")
+        self.assertEqual(self.kde("Kvantum/kvantum.kvconfig")["General"]["other"], "keep")
+        # Elección manual posterior: se respeta mientras no cambie el tema global.
+        self.write(kv / "kvantum.kvconfig", "[General]\ntheme=LayanDark\n")
+        self.m.reconcile()
+        self.assertEqual(theme(), "LayanDark")
+        apply("com.example.nordicdarker", "kvantum")  # por el nombre del paquete
+        self.assertEqual(theme(), "Nordic-Darker")
+        apply("Unknown-Theme", "kvantum")  # sin tema Kvantum igual: no se toca
+        self.assertEqual(theme(), "Nordic-Darker")
+        apply("Sweet-Ambar-Blue", "Breeze")  # el tema global no usa Kvantum
+        self.assertEqual(theme(), "Nordic-Darker")
+        apply("Sweet-Ambar-Blue", "kvantum-dark")  # mismo global, estilo activado después
+        self.assertEqual(theme(), "Sweet-Ambar-Blue")
+
+    def test_kvantum_in_native_theme_directory(self):
+        name = "ThirdParty"
+        self.write(self.root / "data/themes" / name / "Kvantum" / f"{name}.kvconfig", "[%General]\n")
+        meta = {"lookAndFeel": "old", "lookAndFeelStyle": "Breeze"}
+        self.assertTrue(self.m.sync_kvantum(meta, {"KDE": {"LookAndFeelPackage": name, "widgetStyle": "kvantum"}}))
+        self.assertEqual(self.kde("Kvantum/kvantum.kvconfig")["General"]["theme"], name)
+
+    def test_kvantum_notification_is_shared_coalesced_and_retried(self):
+        path = self.config / "Kvantum/kvantum.kvconfig"
+        self.assertIn(path, self.m.watched_files())
+        meta = {}
+        self.write(path, "[General]\ntheme=First\n")
+        self.assertTrue(self.m.notify_kvantum(meta))
+        self.calls.assert_called_with(["dbus-send", "--session", "--type=signal", "/QtStyleSync", "org.bwm.QtStyleSync.configChanged"])
+        self.calls.reset_mock()
+        self.assertFalse(self.m.notify_kvantum(meta))
+        self.calls.assert_not_called()
+        self.write(path, "[General]\ntheme=Second\n")
+        self.calls.return_value = subprocess.CompletedProcess([], 1, "", "")
+        self.assertFalse(self.m.notify_kvantum(meta))
+        self.calls.return_value = subprocess.CompletedProcess([], 0, "", "")
+        self.assertTrue(self.m.notify_kvantum(meta))
+
     def test_patch_preserves_unrelated_content_and_final_line_without_newline(self):
         self.assertEqual(self.m.patch_ini("# own\n[Other]\nKey=100%", {("Other", "New"): "yes"}),
                          "# own\n[Other]\nKey=100%\nNew=yes\n")
@@ -317,17 +373,25 @@ class BridgeTest(unittest.TestCase):
             "local b = last.decoration.blur\n"
             "print(tostring(b.enabled) .. ' ' .. b.passes .. ' ' .. b.size .. ' ' .. b.noise .. ' ' .. b.vibrancy)\n"
         )
-        # KWin defaults: effect on, strength 15 (4 iterations, offset 8) -> 7 passes, size 8
+        # KWin defaults: effect on, strength 15 (4 iterations, offset 8).
         self.write(self.config / "kwinrc", "[Windows]\nFocusPolicy=ClickToFocus\n")
         self.m.enter()
         self.assertEqual(self.m.kwin_settings()["blurStrength"], 15)
         out = subprocess.run([lua, "-e", harness], capture_output=True, text=True, check=True)
-        self.assertEqual(out.stdout.split(), ["true", "7", "8", "0", "0.6"])
+        self.assertEqual(out.stdout.split(), ["true", "4", "8", "0", "0.12"])
+        self.assertEqual(self.m.kwin_settings()["blurSaturation"], 150)
+        # Saturation 100 %: KWin applies an identity matrix, so no vibrancy
+        self.write(self.config / "kwinrc", "[Effect-blur]\nSaturation=100\n")
+        self.m.reconcile()
+        out = subprocess.run([lua, "-e", harness], capture_output=True, text=True, check=True)
+        self.assertEqual(float(out.stdout.split()[4]), 0.0)
+        self.write(self.config / "kwinrc", "[Windows]\nFocusPolicy=ClickToFocus\n")
+        self.m.reconcile()
         # Strength 3 (2 iterations, offset 2.5) and the effect disabled in [Plugins]
         self.write(self.config / "kwinrc", "[Plugins]\nblurEnabled=false\n\n[Effect-blur]\nBlurStrength=3\n")
         self.m.reconcile()
         out = subprocess.run([lua, "-e", harness], capture_output=True, text=True, check=True)
-        self.assertEqual(out.stdout.split(), ["false", "5", "3", "0", "0.6"])
+        self.assertEqual(out.stdout.split(), ["false", "2", "3", "0", "0.12"])
         # Out of range strengths are clamped like the KCM slider
         self.write(self.config / "kwinrc", "[Effect-blur]\nBlurStrength=99\n")
         self.assertEqual(self.m.kwin_settings()["blurStrength"], 15)

@@ -38,6 +38,11 @@ entrar en una tradicional, cada ventana flota **en el mismo sitio** que tenía e
 una de mosaico, se rehace el mosaico. Detalle y ejemplo en
 [`config/hypr/skins/README.md`](../config/hypr/skins/README.md).
 
+La geometría reutilizable de ventanas tradicionales vive en `config/hypr/windowing/traditional.lua`.
+Breeze la usa para tamaños iniciales, área útil y adaptación entre monitores; las preferencias
+de colocación siguen en su adaptador. Política, excepciones y pruebas en
+[Geometría de ventanas tradicionales](TRADITIONAL_WINDOWS.md).
+
 ## Skins incluidas
 
 | id | Skin | Imita | Tema por defecto | Ecosistema de temas |

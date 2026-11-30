@@ -6,13 +6,25 @@
 using namespace BwmCsd;
 int main() {
     assert(acceptMoveRequest(8,1,true,true,true,false,true));
+    assert(acceptMoveRequest(8,0,true,true,true,false,true));   // Chromium/Electron X11 mouse drag sends button=0
+    assert(!acceptMoveRequest(8,0,false,true,true,false,true)); // Physical BTN_LEFT still required
     assert(!acceptMoveRequest(8,1,false,true,true,false,true));
     assert(!acceptMoveRequest(8,1,true,true,true,false,false));
     assert(!acceptMoveRequest(8,1,true,true,true,true,true));
     assert(!acceptMoveRequest(8,1,true,false,true,false,true));
     assert(!acceptMoveRequest(8,1,true,true,false,false,true));
+    assert(!acceptMoveRequest(8,2,true,true,true,false,true));
     assert(!acceptMoveRequest(8,3,true,true,true,false,true));
     assert(!acceptMoveRequest(0,1,true,true,true,false,true));
+    for(uint32_t dir=0;dir<=7;++dir) {
+        assert(acceptResizeRequest(dir,0,true,true,true,false,true));
+        assert(acceptResizeRequest(dir,1,true,true,true,false,true));
+        assert(!acceptResizeRequest(dir,0,false,true,true,false,true));
+        assert(!acceptResizeRequest(dir,3,true,true,true,false,true));
+    }
+    assert(!acceptResizeRequest(8,0,true,true,true,false,true));
+    assert(!acceptResizeRequest(9,0,true,true,true,false,true));
+    assert(!acceptResizeRequest(11,0,true,true,true,false,true));
 
     Input i;assert(!decide(i).bar); // No negotiation: CSD, without any class/title input.
     i.xdg=true;i.applied=Server;assert(decide(i).bar);

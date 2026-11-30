@@ -16,8 +16,11 @@
 #include <QTimer>
 #include <KWindowShadow>
 #include <KWindowEffects>
+#include <KConfigGroup>
 #include <Plasma/Theme>
 #include <PlasmaQuick/Dialog>
+#include <PlasmaQuick/PopupPlasmaWindow>
+#include "themeeffectpolicy.h"
 #include <KSvg/Svg>
 #include <KSvg/ImageSet>
 #include <LayerShellQt/Window>
@@ -45,6 +48,8 @@ int main(int argc,char **argv){
     require(getsockopt(wl_display_get_fd(peer),SOL_SOCKET,SO_PEERCRED,&credentials,&length)==0 && credentials.uid==getuid() &&
         credentials.pid==qEnvironmentVariableIntValue("BWM_R6_COMPOSITOR_PID"),"The display is not the fresh compositor");wl_display_disconnect(peer);
     QApplication app(argc,argv);app.setQuitOnLastWindowClosed(false);
+    std::unique_ptr<ThemeEffectPolicy> effectPolicy;
+    if(qEnvironmentVariableIsSet("BWM_R6_THEME_EFFECT_POLICY"))effectPolicy=std::make_unique<ThemeEffectPolicy>(&app);
     auto *display=qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>()->display();
     wp_alpha_modifier_v1 *alphaManager=nullptr;wp_alpha_modifier_surface_v1 *alphaSurface=nullptr;double opacity=1;
     auto *registry=wl_display_get_registry(display);
@@ -54,15 +59,30 @@ int main(int argc,char **argv){
     wl_registry_add_listener(registry,&globals,&alphaManager);require(wl_display_roundtrip(display)>=0,"Cannot read private globals");
     Plasma::Theme theme;
     QQmlEngine engine;QQmlComponent component(&engine);component.setData("import QtQuick\nRectangle { color: \"#707070\" }",QUrl());
+    std::unique_ptr<QObject> qmlEffectPolicy;
+    if(qEnvironmentVariableIsSet("BWM_R6_QML_THEME_EFFECT_POLICY")) {
+        QFile source(qEnvironmentVariable("BWM_R6_QML_THEME_EFFECT_POLICY"));
+        require(source.open(QIODevice::ReadOnly),"Cannot read the QML effect policy");
+        // Keep the actual adapter body, without implicitly importing adjacent
+        // Quickshell-only runtime singletons into this native Qt test client.
+        QQmlComponent policy(&engine);policy.setData(source.readAll(),QUrl());
+        qmlEffectPolicy.reset(policy.create());
+        require(bool(qmlEffectPolicy),qPrintable(policy.errorString()));
+    }
     QQuickWindow backdrop;backdrop.setColor(QColor("#808080"));backdrop.resize(1280,800);
     const bool effects=qEnvironmentVariableIsSet("BWM_R6_EFFECTS");
     std::unique_ptr<QObject> pattern;
-    if(effects) {
+    if(effects || qEnvironmentVariableIsSet("BWM_R6_NATIVE_THEME_BLUR")) {
         // BWM_R6_EFFECTS_PATTERN=edge: four large quadrants crossing the blurred half of the
         // fixture (320,220 180x120): the blurred step profile measures the blur radius.
         const QByteArray quadrants="import QtQuick\nItem { width: 1280; height: 800; Repeater { model: 4; Rectangle { required property int index; x: index % 2 ? 365 : 0; y: index < 2 ? 0 : 280; width: index % 2 ? 915 : 365; height: index < 2 ? 280 : 520; color: (index === 0 || index === 3) ? '#202020' : '#e0e0e0' } } }";
         const QByteArray squares="import QtQuick\nItem { width: 1280; height: 800; Repeater { model: 640; Rectangle { required property int index; x: (index % 32)*40; y: Math.floor(index / 32)*40; width: 40; height: 40; color: (index % 32 + Math.floor(index / 32)) % 2 ? '#404040' : '#c0c0c0' } } }";
-        QQmlComponent checker(&engine);checker.setData(qgetenv("BWM_R6_EFFECTS_PATTERN")=="edge"?quadrants:squares,QUrl());
+        // A bright area 210 logical px away from the requested region: KWin's
+        // region + 150 px capture must not mix it into this dark surface. The
+        // old tiny checker/quadrant fixture hid an excessively wide blur kernel.
+        const QByteArray distant="import QtQuick\nRectangle { width: 1280; height: 800; color: '#202020'; Rectangle { y: 550; width: 1280; height: 250; color: '#ffe000' } }";
+        const auto patternName=qgetenv("BWM_R6_EFFECTS_PATTERN");
+        QQmlComponent checker(&engine);checker.setData(patternName=="edge"?quadrants:patternName=="distant"?distant:squares,QUrl());
         pattern.reset(checker.create());auto *p=qobject_cast<QQuickItem*>(pattern.get());require(p,"Checkerboard fixture did not load");p->setParentItem(backdrop.contentItem());
     }
     auto *background=LayerShellQt::Window::get(&backdrop);
@@ -70,12 +90,16 @@ int main(int argc,char **argv){
     background->setAnchors(LayerShellQt::Window::Anchors::fromInt(LayerShellQt::Window::AnchorTop|LayerShellQt::Window::AnchorBottom|LayerShellQt::Window::AnchorLeft|LayerShellQt::Window::AnchorRight));
     background->setExclusiveZone(-1);background->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);background->setScope("bwm-r6-background");backdrop.show();
     const bool dialogMode=qEnvironmentVariable("BWM_R6_CLIENT_KIND")=="dialog";
+    const bool popupMode=qEnvironmentVariable("BWM_R6_CLIENT_KIND")=="popup";
+    const QString nativePrefix=qEnvironmentVariable("BWM_R6_SVG_PREFIX",QStringLiteral("dialogs/background"));
     // A normal xdg_toplevel asking for server-side decoration: the compositor's
     // KDecoration (KWin) or bwm-decorator + breezebars (Hyprland) draws frame and shadow.
     const bool decoratedMode=qEnvironmentVariable("BWM_R6_CLIENT_KIND")=="decorated";
     if(decoratedMode)QGuiApplication::setDesktopFileName("bwm-r6-decorated");
     std::unique_ptr<QQuickWindow> holder;
-    if(dialogMode)holder=std::make_unique<PlasmaQuick::Dialog>();else holder=std::make_unique<QQuickWindow>();
+    if(dialogMode)holder=std::make_unique<PlasmaQuick::Dialog>();
+    else if(popupMode)holder=std::make_unique<PlasmaQuick::PopupPlasmaWindow>(nativePrefix);
+    else holder=std::make_unique<QQuickWindow>();
     auto &window=*holder;window.setColor(decoratedMode?QColor("#2a6f97"):QColor(Qt::transparent));
     // Decorated + effects: a translucent normal window over the pattern, to check which windows
     // get blur (KWin: only those that ask for it).
@@ -87,24 +111,30 @@ int main(int argc,char **argv){
     layer->setMargins(QMargins(320,220,0,0));layer->setExclusiveZone(-1);layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);layer->setScope("bwm-r6-shadow-client");
     }
     std::unique_ptr<QObject> object(component.create());auto *item=qobject_cast<QQuickItem*>(object.get());require(item,"Fixture QML did not load");
+    // A native frame must remain visible through its content. The old opaque
+    // fixture rectangle tested shadows but hid the theme's interior alpha.
+    if(dialogMode || popupMode)item->setProperty("color",QColor(Qt::transparent));
     item->setSize(window.size());item->setImplicitWidth(180);item->setImplicitHeight(120);
     if(dialogMode) {
         BwmSurface::ensureNativeEffectsCommit(&window);
         auto *dialog=static_cast<PlasmaQuick::Dialog*>(&window);
         dialog->setLocation(Plasma::Types::Floating);dialog->setHideOnWindowDeactivate(false);dialog->setMainItem(item);
+    } else if(popupMode) {
+        BwmSurface::ensureNativeEffectsCommit(&window);
+        static_cast<PlasmaQuick::PopupPlasmaWindow*>(&window)->setMainItem(item);
     } else if(!decoratedMode) item->setParentItem(window.contentItem());
     if(effects)item->setProperty("color",QColor("#80707070"));
-    if(!dialogMode) {
+    if(!dialogMode && !popupMode) {
         QObject::connect(&window,&QWindow::widthChanged,&window,[&]{item->setWidth(window.width());});QObject::connect(&window,&QWindow::heightChanged,&window,[&]{item->setHeight(window.height());});
     }
-    KSvg::Svg svg;svg.setImagePath("dialogs/background");
+    KSvg::Svg svg;svg.setImagePath(popupMode?nativePrefix:QStringLiteral("dialogs/background"));
     std::array<KWindowShadowTile::Ptr,8> tiles;
     const QStringList names{"top","topright","right","bottomright","bottom","bottomleft","left","topleft"};
     const auto reloadTiles=[&]{for(int i=0;i<8;++i){tiles[i]=KWindowShadowTile::Ptr::create();tiles[i]->setImage(svg.pixmap("shadow-"+names[i]).toImage());}};
     reloadTiles();
     KWindowShadow shadow;shadow.setWindow(&window);int borders=15;bool wantsShadow=true;
     const auto applyShadow=[&]{
-        if(dialogMode || decoratedMode)return true; // DialogShadows / the compositor's decoration own these.
+        if(dialogMode || popupMode || decoratedMode)return true; // Native windows own their frame/shadows.
         shadow.destroy();
         shadow.setTopTile(borders&1?tiles[0]:nullptr);shadow.setTopRightTile((borders&3)==3?tiles[1]:nullptr);
         shadow.setRightTile(borders&2?tiles[2]:nullptr);shadow.setBottomRightTile((borders&6)==6?tiles[3]:nullptr);
@@ -124,6 +154,12 @@ int main(int argc,char **argv){
         const auto doc=QJsonDocument::fromJson(command.readAll()).object();const int next=doc["sequence"].toInt(-1);if(next<=sequence)return;
         if(doc["quit"].toBool()){app.quit();return;}
         sequence=next;
+        if(doc.contains("blurSetting")) {
+            auto config=KSharedConfig::openConfig(QStringLiteral("kwinrc"));
+            KConfigGroup group(config,QStringLiteral("Plugins"));
+            group.writeEntry("blurEnabled",doc["blurSetting"].toBool(),KConfig::Notify);
+            config->sync();
+        }
         if(doc.contains("size")){auto size=doc["size"].toArray();
             if(dialogMode){item->setImplicitWidth(size[0].toInt());item->setImplicitHeight(size[1].toInt());item->setSize({double(size[0].toInt()),double(size[1].toInt())});}
             else window.resize(size[0].toInt(),size[1].toInt());}
@@ -147,7 +183,7 @@ int main(int argc,char **argv){
         if(doc.contains("visible"))window.setVisible(doc["visible"].toBool());
         if(doc.contains("blur"))KWindowEffects::enableBlurBehind(&window,doc["blur"].toBool(),QRegion(0,0,window.width()/2,window.height()));
         const bool created=applyShadow();window.update();
-        QTimer::singleShot(250,&app,[&,created,next]{
+        QTimer::singleShot(doc.contains("blurSetting")?1000:250,&app,[&,created,next]{
             QJsonArray sizes;for(const auto &tile:tiles)sizes.append(QJsonArray{tile->image().width(),tile->image().height()});
             const auto p=shadow.padding();
             const auto source=svg.imageSet()->imagePath(svg.imagePath());QFile svgFile(source);
@@ -155,6 +191,7 @@ int main(int argc,char **argv){
             QFile output(root+"/state.json");require(output.open(QIODevice::WriteOnly|QIODevice::Truncate),"Cannot write fixture state");
             output.write(QJsonDocument(QJsonObject{{"sequence",next},{"created",created},{"shadow",shadow.isCreated()},{"borders",borders},{"theme",theme.themeName()},
                 {"svgImageSet",svg.imageSet()->imageSetName()},{"svgSource",QDir(root).relativeFilePath(source)},{"svgSha256",QString::fromLatin1(hash)},
+                {"imageSelectors",QJsonArray::fromStringList(svg.imageSet()->selectors())},
                 {"size",QJsonArray{window.width(),window.height()}},{"dpr",window.devicePixelRatio()},{"tiles",sizes},
                 {"padding",QJsonArray{p.left(),p.top(),p.right(),p.bottom()}},{"position",QJsonArray{window.x(),window.y()}},{"maximized",bool(window.windowStates() & Qt::WindowMaximized)},
                 {"blurAvailable",KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind)},

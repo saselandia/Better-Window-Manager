@@ -17,6 +17,15 @@ context=tasks.launch_context
 
 
 class LaunchContextTest(unittest.TestCase):
+    def test_generic_plugin_follows_its_path_and_legacy_context_remains_valid(self):
+        caller = {'QT_PLUGIN_PATH': '/own/plugins', 'QT_QPA_GENERIC_PLUGINS': 'bwmstylesync'}
+        restored = context.restore({context.VARIABLE: context.capture(caller)})
+        self.assertEqual(restored, caller)
+        legacy = json.loads(context.capture({'QT_PLUGIN_PATH': '/old/plugins'}))
+        del legacy['values']['QT_QPA_GENERIC_PLUGINS']
+        restored = context.restore({context.VARIABLE: json.dumps(legacy), 'QT_QPA_GENERIC_PLUGINS': 'host-only'})
+        self.assertEqual(restored, {'QT_PLUGIN_PATH': '/old/plugins'})
+
     def test_only_selected_caller_values_are_restored_and_host_flags_do_not_escape(self):
         caller={'XDG_CONFIG_HOME':'/own/config','DBUS_SESSION_BUS_ADDRESS':'unix:path=/own/bus','QT_QPA_PLATFORM':'offscreen'}
         host={'XDG_CONFIG_HOME':'/temporary','XDG_DATA_DIRS':'/temporary/data','QT_PLUGIN_PATH':'/temporary/plugins',

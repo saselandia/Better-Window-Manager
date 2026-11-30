@@ -249,6 +249,7 @@ if [[ ${#SKINS[@]} -eq 0 || " ${SKINS[*]} " == *" retro "* ]]; then
 fi
 
 # Gestor de archivos por skin (Dolphin / Nautilus en Retro) y unión inicial de favoritos
+python3 "$SCRIPTS_SOURCE/bwm-user-dirs.py" >/dev/null 2>&1 || true
 python3 "$SCRIPTS_SOURCE/default-apps.py" apply-skin >/dev/null 2>&1 || true
 python3 "$SCRIPTS_SOURCE/bwm-bookmarks-sync.py" startup >/dev/null 2>&1 || true
 
@@ -279,6 +280,14 @@ if [[ ${#SKINS[@]} -eq 0 || " ${SKINS[*]} " == *" plasma "* ]]; then
         fi
     fi
 
+    if [[ ! -f "$HOME/.local/share/bwm/plugins/generic/libbwmstylesync.so" && -f "$SCRIPT_DIR/src/bwm-qt-style-sync/Makefile" ]]; then
+        print_step "6a. Compilando la recarga de temas Kvantum en aplicaciones Qt..."
+        if make -C "$SCRIPT_DIR/src/bwm-qt-style-sync" install >/dev/null 2>&1; then
+            print_success "Recarga de Kvantum instalada."
+        else
+            print_warn "No se pudo compilar. Repítelo con: make -C $SCRIPT_DIR/src/bwm-qt-style-sync install"
+        fi
+    fi
     # Auxiliares nativos de Breeze II (se compilan si faltan sus binarios; atómicos, nunca rompen la instalación)
     if [[ ! -x "$HOME/.local/share/bwm/bin/bwm-decorator" && -f "$SCRIPT_DIR/src/bwm-decorator/Makefile" ]]; then
         print_step "6a. Compilando bwm-decorator (decoraciones KDecoration3 de Breeze)..."

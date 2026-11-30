@@ -117,6 +117,21 @@ Diagnóstico humano: `hyprctl breezebars-csd`; el alias `hyprbars-csd` se conser
 `hyprctl -j breezebars-csd` devuelve API versión 1 con dirección **y PID**, petición, respuesta,
 modo aplicado, hints/overrides, motivo, estado pendiente y los cuatro bordes visibles. La API Lua
 `hl.plugin.breezebars.decoration(address, pid)` devuelve el mismo marco para `placement.lua`.
+Desde la política tradicional de noviembre de 2026 añade `geometry`: `normal`, `parent`, `fixed`,
+`interactive`, `explicitGeometry`, `minWidth/minHeight/maxWidth/maxHeight`. Se leen de objetos
+nativos, límites de protocolo/reglas y controlador de arrastre/botones; sin consultas X11
+síncronas. La API anterior, sin `geometry`, sigue admitiendo colocación inicial sin seguimiento.
+`drag_fit({enabled,margin})` habilita el ajuste durante MBIND_MOVE de ventanas autorizadas con
+`bwm-fit-drag`; `geometry.liveFit` anuncia esta capacidad. Después del movimiento nativo se usa
+el área útil del monitor del puntero y el marco real; sólo si desborda, reduce al 90 % por dimensión
+(respetando mínimos/máximos del cliente), hace warp y
+rebasa con `updateDragWindow()` sin terminar el gesto. Guarda el tamaño anterior para recuperarlo
+al volver a una salida donde quepa; barra, CSD y Alt + clic usan el mismo controlador nativo.
+Una elección manual de tamaño descarta la memoria, al igual que MBIND_RESIZE y preReload.
+No se modifica la geometría durante MBIND_RESIZE.
+Opt-outs, geometría explícita, mínimos/máximos y estados especiales conservan autoridad. Se
+deshabilita en preReload hasta que el adaptador lo configure; el Lua del usuario va al final.
+Véase [Geometría de ventanas tradicionales](../../docs/TRADITIONAL_WINDOWS.md).
 `bwm_windows.py` y `quick-tile.py` consumen el JSON; nunca adivinan por clase/título ni añaden
 30 px si falta el plugin. Se cuentan todos los bordes reales de F6, también con Aurorae.
 
@@ -273,15 +288,21 @@ La lógica y compilación están verificadas; ratón/Wayland real con este plugi
 **reiniciar sesión entrando en Breeze**. Ver `docs/BREEZE_F10_CHECKLIST.md` y arquitectura §13.
 
 
-## Movimiento de clientes XWayland (corrección posterior a F13)
+## Movimiento y redimensionado de clientes XWayland (corrección posterior a F13)
 
 CSDDetect.cpp escucha _NET_WM_MOVERESIZE en el root con SubstructureNotify por XCB,
-sin solicitar SubstructureRedirect. CsdMove.hpp valida movimiento con botón izquierdo físico,
-ventana flotante mapeada bajo el puntero y fuera de fullscreen. main.cpp comienza el arrastre
-nativo y la ruta existente de release/snapping lo termina. Cancel sólo afecta a ese gesto.
-Se compensa el mensaje anunciado pero no manejado por XWM.cpp de Hyprland 0.56.2.
-No se fuerzan barras a clientes CSD ni se usa una lista de clases. El binario nuevo requiere
-reiniciar sesión; nunca plugin unload/load. Evidencia y pruebas en docs/BREEZE_PANEL_FIXES.md.
+sin solicitar SubstructureRedirect. CsdMove.hpp valida movimiento (dirección 8) y
+redimensionado (direcciones 0–7) con `button == 0` o `button == 1` (Chromium/Electron
+`DoWMMoveResize` envía `button = 0` en arrastres con ratón y `1` sólo en táctil),
+siempre exigiendo botón izquierdo físico pulsado (`leftHeld`), ventana flotante
+mapeada bajo el puntero y fuera de fullscreen. main.cpp restaura la geometría previa
+al encaje si la ventana estaba maximizada/encajada, comienza el arrastre o
+redimensionado nativo (`MBIND_MOVE` / `MBIND_RESIZE` con su esquina EWMH) y la ruta
+de release/snapping lo termina (sin snapping al redimensionar). Cancel (11) sólo
+afecta a ese gesto. Se compensa el mensaje anunciado pero no manejado por XWM.cpp de
+Hyprland 0.56.2. No se fuerzan barras a clientes CSD ni se usa una lista de clases.
+El binario nuevo requiere reiniciar sesión; nunca plugin unload/load. Evidencia y
+pruebas en docs/BREEZE_PANEL_FIXES.md.
 
 ## R7: entrada y cierre durante la apertura
 

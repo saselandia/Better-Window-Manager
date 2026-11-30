@@ -1,4 +1,4 @@
-// BWM: Quickshell PopupWindow tooltip styled like Plasma DefaultToolTip + solid/dialogs/background,
+// BWM: Quickshell PopupWindow tooltip styled like Plasma DefaultToolTip + widgets/tooltip,
 // avoiding PlasmaCore.ToolTipArea / ToolTipDialog (which maps unpositioned at screen center
 // on Hyprland without plasma-shell and disrupts panel clicks).
 pragma ComponentBehavior: Bound
@@ -103,9 +103,9 @@ Item {
         implicitWidth: Math.max(1, bg.margins.left + bg.margins.right + mainLayout.implicitWidth + Kirigami.Units.smallSpacing * 2)
         implicitHeight: Math.max(1, bg.margins.top + bg.margins.bottom + mainLayout.implicitHeight + Kirigami.Units.smallSpacing * 2)
 
-        // ToolTipDialog draws «widgets/tooltip»; with KWin's blur, its translucent variant (the
-        // panel layer rule blurs its popups). Without blur, the previous solid dialog.
-        BlurPath { id: tooltipPath; path: "widgets/tooltip"; withoutBlur: "solid/dialogs/background" }
+        // ToolTipDialog uses widgets/tooltip in both effect states. Only the
+        // native resource selector changes; never substitute a solid dialog.
+        BlurPath { id: tooltipPath; path: "widgets/tooltip" }
         KSvg.FrameSvgItem {
             id: bg
             anchors.fill: parent

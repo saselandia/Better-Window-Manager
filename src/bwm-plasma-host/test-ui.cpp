@@ -66,6 +66,7 @@ Q_IMPORT_PLUGIN(BwmWindowSystemPlugin)
 #include <PlasmaQuick/ConfigView>
 #include <PlasmaQuick/AppletPopup>
 #include <PlasmaQuick/Dialog>
+#include <PlasmaQuick/PopupPlasmaWindow>
 #include <QQmlContext>
 #include <KConfigLoader>
 #include <KSharedConfig>
@@ -627,6 +628,85 @@ private Q_SLOTS:
         QTRY_COMPARE(view.height(),52);QCOMPARE(view.thickness(),48);
         auto *item=PlasmaQuick::AppletQuickItem::itemForApplet(c);QVERIFY(item);
         QTRY_COMPARE(item->width(),636);QCOMPARE(item->height(),48);
+    }
+    void nativePanelInstalledThemeCycle() {
+        const auto names=qEnvironmentVariable("BWM_PANEL_THEME_CYCLE").split(',',Qt::SkipEmptyParts);
+        if(names.isEmpty())QSKIP("Run with check-native-theme-cycle.py and private installed styles");
+        Plasma::Theme theme;
+        TestCorona corona;
+        corona.setKPackage(KPackage::PackageLoader::self()->loadPackage("Plasma/Shell",QStringLiteral(BWM_SHELL_SOURCE_DIR)));
+        const auto containment=[&] {
+            auto *c=corona.createContainment("org.kde.panel");
+            c->setFormFactor(Plasma::Types::Horizontal);c->setLocation(Plasma::Types::BottomEdge);
+            // Empty panels paint an interactive Add Widgets button whose focus
+            // differs between the two views. A native invisible spacer isolates
+            // the theme frame without introducing a custom applet or an overlay.
+            c->createApplet("org.kde.plasma.panelspacer");
+            return c;
+        };
+        PanelViewHost reused(&corona);
+        QVERIFY2(reused.load(containment()),qPrintable(reused.error()));
+        reused.setLengthMode(PanelViewEnums::Custom);reused.setFloating(true);reused.show();
+        const auto prepareDialog=[](PlasmaQuick::Dialog &dialog) {
+            auto *item=new QQuickItem;
+            item->setParent(&dialog);item->setImplicitWidth(240);item->setImplicitHeight(180);
+            dialog.setMainItem(item);dialog.setLocation(Plasma::Types::Floating);
+            dialog.setHideOnWindowDeactivate(false);dialog.show();
+        };
+        PlasmaQuick::Dialog reusedDialog;prepareDialog(reusedDialog);
+        const auto preparePopup=[](PlasmaQuick::PopupPlasmaWindow &popup) {
+            auto *item=new QQuickItem;item->setParent(&popup);
+            popup.resize(280,220);popup.setMainItem(item);popup.show();
+        };
+        PlasmaQuick::PopupPlasmaWindow reusedPopup;preparePopup(reusedPopup);
+        for(const auto &name:names) {
+            // Legacy Dialog recalculates its outer size when opened (native
+            // updateVisibility). Exercise reopening after selecting a style.
+            reusedDialog.hide();
+            theme.setThemeName(name);
+            // Native Theme/KSvg coalesce their notifications. Compare after this
+            // transaction, not during a QML binding or the floating animation.
+            QTest::qWait(1000);
+            reusedDialog.show();
+            auto *c=containment();
+            {
+                PanelViewHost fresh(&corona);
+                QVERIFY2(fresh.load(c),qPrintable(fresh.error()));
+                fresh.setLengthMode(PanelViewEnums::Custom);fresh.setFloating(true);fresh.show();
+                // Offscreen has no layer-shell keyboard policy. Deactivate both
+                // panels with a passive reference dialog so the new panel's
+                // keyboard navigation highlight is not mistaken for old pixels.
+                PlasmaQuick::Dialog freshDialog;prepareDialog(freshDialog);
+                reused.contentItem()->setFocus(false);fresh.contentItem()->setFocus(false);
+                QTRY_COMPARE(fresh.rootObject()->property("floatingness").toDouble(),1.0);
+                QTRY_COMPARE(reused.size(),fresh.size());
+                QTRY_VERIFY(!reused.grabWindow().isNull() && !fresh.grabWindow().isNull());
+                QTest::qWait(500);
+                const auto capture=qEnvironmentVariable("BWM_PANEL_THEME_CAPTURE");
+                if(!capture.isEmpty()) {
+                    QDir().mkpath(capture);
+                    reused.grabWindow().save(capture+"/"+name+"-reused.png");
+                    fresh.grabWindow().save(capture+"/"+name+"-fresh.png");
+                }
+                QTRY_COMPARE(reused.grabWindow(),fresh.grabWindow());
+                QTRY_COMPARE(reused.backgroundMask(),fresh.backgroundMask());
+                const auto expectedMask=fresh.rootObject()->property("panelMask").value<QRegion>()
+                    .translated(fresh.rootObject()->property("floatingTranslucentItemOffset").toPoint());
+                QCOMPARE(fresh.backgroundMask(),expectedMask);
+                for(const char *margin:{"leftShadowMargin","topShadowMargin","rightShadowMargin","bottomShadowMargin"})
+                    QCOMPARE(reused.rootObject()->property(margin),fresh.rootObject()->property(margin));
+                QTRY_VERIFY(!reusedDialog.grabWindow().isNull() && !freshDialog.grabWindow().isNull());
+                QTRY_COMPARE(reusedDialog.grabWindow(),freshDialog.grabWindow());
+                QCOMPARE(reusedDialog.mask(),freshDialog.mask());
+                PlasmaQuick::PopupPlasmaWindow freshPopup;preparePopup(freshPopup);
+                QTRY_COMPARE(reusedPopup.padding(),freshPopup.padding());
+                QTRY_VERIFY(!reusedPopup.grabWindow().isNull() && !freshPopup.grabWindow().isNull());
+                QTRY_COMPARE(reusedPopup.grabWindow(),freshPopup.grabWindow());
+                QCOMPARE(reusedPopup.mainItem()->size(),freshPopup.mainItem()->size());
+                qInfo()<<"Native panel pixels, mask and margins match a fresh view:"<<name;
+            }
+            delete c;
+        }
     }
     void nativePanelWidgetLifecycle() {
         TestCorona corona;

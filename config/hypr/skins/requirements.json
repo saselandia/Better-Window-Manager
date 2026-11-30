@@ -21,7 +21,7 @@
     "recommends": [
       "xdg-desktop-portal-hyprland", "xdg-desktop-portal-gtk", "playerctl", "networkmanager",
       "bluez", "qt6ct", "socat", "procps", "git", "dolphin", "firefox", "flatpak",
-      "ffmpeg"
+      "ffmpeg", "xdg-user-dirs"
     ]
   },
   "catalog": {
@@ -545,7 +545,7 @@
     },
     "xdg-user-dirs": {
       "label": "xdg-user-dirs",
-      "why": "Directorio estándar de plantillas de Nautilus para Nuevo documento, conservando la ruta del usuario",
+      "why": "Identidad e iconos de las carpetas estándar en Dolphin/Nautilus y directorio de plantillas; conserva las rutas configuradas por el usuario",
       "check": {"type": "cmd", "all": ["xdg-user-dir", "xdg-user-dirs-update"]},
       "packages": {"gentoo": "x11-misc/xdg-user-dirs", "arch": "xdg-user-dirs", "fedora": "xdg-user-dirs", "opensuse": "xdg-user-dirs", "debian": "xdg-user-dirs"}
     },
@@ -704,10 +704,10 @@
     },
     "kvantum": {
       "label": "Kvantum (estilo de widgets Qt)",
-      "why": "Muchos temas globales de la KDE Store (Sweet, Layan…) piden el estilo de aplicaciones Kvantum; sin él las apps Qt vuelven a Breeze/Fusion",
+      "why": "Muchos temas globales de la KDE Store (Sweet, Layan…) piden el estilo de aplicaciones Kvantum; sin él las apps Qt vuelven a Breeze/Fusion. Para ventanas translúcidas con desenfoque en Wayland hace falta Kvantum con KWindowSystem (USE=kde en Gentoo); sin él son transparentes sin desenfoque",
       "check": {"type": "qtplugin", "path": "styles/libkvantum.so"},
       "packages": {"gentoo": "x11-themes/kvantum", "arch": "kvantum", "fedora": "kvantum", "opensuse": null, "debian": null},
-      "notes": {"gentoo": "Sólo en ~amd64: echo 'x11-themes/kvantum ~amd64' | sudo tee /etc/portage/package.accept_keywords/kvantum"}
+      "notes": {"gentoo": "Sólo en ~amd64: echo 'x11-themes/kvantum ~amd64' | sudo tee /etc/portage/package.accept_keywords/kvantum. Para el desenfoque de ventanas: echo 'x11-themes/kvantum kde' | sudo tee /etc/portage/package.use/kvantum"}
     },
     "kirigami": {
       "label": "Kirigami (componentes KDE)",
@@ -886,11 +886,25 @@
     "bwm-kcmhost": {
       "label": "Módulo QML org.bwm.kcm (bwm-kcmhost)",
       "why": "Incrusta los KCM reales de Plasma (colores, estilo, decoraciones, tema global, iconos, fuentes…) en las Preferencias del sistema de Breeze",
-      "referenceVersion": "2",
-      "check": {"type": "version", "cmd": ["python3", "-c", "import os;from pathlib import Path;p=Path(os.environ.get('XDG_DATA_HOME',str(Path.home()/'.local/share')))/'bwm/qml/org/bwm/kcm';print((p/'api-version').read_text().strip() if (p/'libbwmkcmplugin.so').is_file() and (p/'api-version').is_file() else '')"], "regex": "([0-9]+)", "min": "2"},
+      "referenceVersion": "3",
+      "check": {"type": "version", "cmd": ["python3", "-c", "import os;from pathlib import Path;p=Path(os.environ.get('XDG_DATA_HOME',str(Path.home()/'.local/share')))/'bwm/qml/org/bwm/kcm';print((p/'api-version').read_text().strip() if (p/'libbwmkcmplugin.so').is_file() and (p/'api-version').is_file() else '')"], "regex": "([0-9]+)", "min": "3"},
       "provider": "build",
       "build": "make -C {repo}/src/bwm-kcmhost install",
-      "notes": {"all": "Necesita las cabeceras de Qt 6 (Quick, Qml) y KF6 KCMUtils. KcmHost sólo carga KCM en Preferencias; ThemeHost aloja QML de temas F12 en motores separados dentro del shell. Requiere KI18n."}
+      "notes": {"all": "Necesita las cabeceras de Qt 6 (Quick, Qml) y KF6 KCMUtils. KcmHost sólo carga KCM en Preferencias; ThemeHost aloja QML de temas F12 en motores separados dentro del shell. ThemeEffects comparte con el anfitrión nativo la selección de variantes KSvg según el efecto activo. Requiere KI18n, KConfig, KWindowSystem, KSvg y libplasma."}
+    },
+    "bwm-qt-style-sync": {
+      "label": "Recarga de temas Kvantum en las aplicaciones Qt",
+      "why": "Actualiza Dolphin y otras aplicaciones Qt abiertas cuando cambia el tema Kvantum, sin reiniciarlas",
+      "check": {"type": "path", "any": ["~/.local/share/bwm/plugins/generic/libbwmstylesync.so"]},
+      "provider": "build",
+      "build": "make -C {repo}/src/bwm-qt-style-sync install",
+      "notes": {"all": "Sólo Breeze; usa el proveedor KDE y conserva los estilos explícitos de las aplicaciones. Los procesos anteriores a su instalación deben abrirse de nuevo una vez."}
+    },
+    "bwm-qt-style-sync-build": {
+      "label": "Compilar la recarga de estilos Qt de Breeze",
+      "why": "Plugin genérico de Qt con Widgets, D-Bus y KConfig; no modifica KDE ni Kvantum",
+      "check": {"type": "pkgconfig", "modules": ["Qt6Widgets", "Qt6DBus"], "cmds": ["cmake", "make", "c++"]},
+      "packages": {"gentoo": "dev-qt/qtbase kde-frameworks/kconfig dev-build/cmake", "arch": "qt6-base kconfig cmake", "fedora": "qt6-qtbase-devel kf6-kconfig-devel cmake gcc-c++ make", "opensuse": "qt6-widgets-devel qt6-dbus-devel kf6-kconfig-devel cmake gcc-c++ make", "debian": "qt6-base-dev libkf6config-dev cmake build-essential"}
     },
     "polkit-kde-agent": {
       "label": "Agente polkit de KDE",

@@ -44,6 +44,11 @@ tradicional, cada ventana flota **en el mismo sitio** que tenía en mosaico (con
 y el hueco); al volver a una de mosaico, se rehace el mosaico. Hyprland recibe la variable en
 `modules/theme.lua` (`windows = "…"`) y `modules/rules.lua` hace flotar todo en las tradicionales.
 
+El módulo común `windowing/traditional.lua` ofrece cálculo del área útil, límites de tamaño y
+seguimiento entre monitores; `plasma/hypr/placement.lua` es su primer adaptador. Las futuras skins
+tradicionales pueden reutilizarlo con su autoridad de marcos/interacción. Véase
+[la política y sus pruebas](../../../docs/TRADITIONAL_WINDOWS.md).
+
 ## Campos de `skin.json`
 
 | Campo | Para qué |

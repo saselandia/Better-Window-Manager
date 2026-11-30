@@ -317,6 +317,8 @@ def kwin_settings():
         # KWin's blur effect: on unless disabled in kwinrc [Plugins]; strength 1–15 ([Effect-blur])
         "blur": w.get("Plugins", {}).get("blurEnabled", "true").lower() != "false",
         "blurStrength": int(number(w.get("Effect-blur", {}).get("BlurStrength"), 15, 1, 15)),
+        # KWin 6.7.5 blur: colorTransformMatrix(Saturation/100, 1.0); kcfg default 150, no contrast.
+        "blurSaturation": int(number(w.get("Effect-blur", {}).get("Saturation"), 150, 0, 300)),
         # KWin 6.7.5 default animation effects (R7): enabled unless explicitly disabled in [Plugins]
         "scaleEnabled": w.get("Plugins", {}).get("scaleEnabled", "true").lower() != "false",
         "scaleDuration": int(number(w.get("Effect-scale", {}).get("Duration"), 200, 0, 5000)) or 200,
@@ -442,6 +444,83 @@ def palette_signature():
     return hashlib.sha256(json.dumps(own, sort_keys=True).encode()).hexdigest()
 
 
+def _kvantum_key(name):
+    return "".join(c for c in str(name).lower() if c.isalnum())
+
+
+def kvantum_themes():
+    """Temas Kvantum instalados, como los busca Kvantum: <dir>/<tema>.kvconfig en la configuración
+    del usuario y en las carpetas de datos (variantes como «LayanDark» dentro de «Layan»)."""
+    found = {}
+    data_dirs = [DATA, *[Path(p) for p in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":") if p]]
+    dirs = [CONFIG / "Kvantum", *[base / "Kvantum" for base in data_dirs]]
+    for base in dirs:
+        if not base.is_dir():
+            continue
+        for folder in sorted(base.iterdir()):
+            if folder.is_dir():
+                for conf in sorted(folder.glob("*.kvconfig")):
+                    found.setdefault(_kvantum_key(conf.stem), conf.stem)
+    # Kvantum also reads themes distributed inside GTK theme directories. Do
+    # not require users to copy those into a BWM-specific installation layout.
+    for base in [Path.home() / ".themes", *[root / "themes" for root in data_dirs]]:
+        if base.is_dir():
+            for folder in sorted(base.iterdir()):
+                for conf in sorted((folder / "Kvantum").glob("*.kvconfig")):
+                    found.setdefault(_kvantum_key(conf.stem), conf.stem)
+    return found
+
+
+def lookandfeel_names(package):
+    names = [package, package.rsplit(".", 1)[-1]]
+    for root in [DATA, *[Path(p) for p in os.environ.get("XDG_DATA_DIRS", "/usr/share").split(":") if p]]:
+        meta = root / "plasma/look-and-feel" / package / "metadata.json"
+        try:
+            names.append(json.loads(meta.read_text(encoding="utf-8"))["KPlugin"]["Name"])
+            break
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return names
+
+
+def sync_kvantum(meta, kde):
+    """Plasma no elige tema Kvantum: el formato de los temas globales no tiene ese campo y los
+    autores piden elegirlo a mano. Al cambiar de tema global con Kvantum como estilo, BWM elige el
+    tema Kvantum que se llama igual si está instalado (Sweet → Sweet). Sólo al cambiar de tema
+    global: lo que el usuario elija después en Kvantum Manager se respeta."""
+    package = kde.get("KDE", {}).get("LookAndFeelPackage", "")
+    previous = meta.get("lookAndFeel")
+    style = kde.get("KDE", {}).get("widgetStyle", "").lower()
+    previous_style = meta.get("lookAndFeelStyle")
+    meta["lookAndFeel"] = package
+    meta["lookAndFeelStyle"] = style
+    if previous is None or not package or (package == previous and previous_style in (None, style)):
+        return False
+    if style not in ("kvantum", "kvantum-dark"):
+        return False
+    themes = kvantum_themes()
+    theme = next((themes[k] for k in map(_kvantum_key, lookandfeel_names(package)) if k in themes), None)
+    if not theme:
+        return False
+    path = CONFIG / "Kvantum/kvantum.kvconfig"
+    text = read(path)
+    if ini(text).get("General", {}).get("theme") == theme:
+        return False
+    return atomic(path, patch_ini(text, {("General", "theme"): theme}), text)
+
+
+def notify_kvantum(meta):
+    """Un observador de sesión, sin otra instancia inotify dentro de cada app Qt."""
+    signature = hashlib.sha256(read(CONFIG / "Kvantum/kvantum.kvconfig").encode()).hexdigest()
+    if meta.get("kvantumSignature") == signature:
+        return False
+    result = run(["dbus-send", "--session", "--type=signal", "/QtStyleSync", "org.bwm.QtStyleSync.configChanged"])
+    if result.returncode == 0:
+        meta["kvantumSignature"] = signature
+        return True
+    return False
+
+
 def reconcile(do_import=True, reload=True, native_count_runtime=None):
     if not active():
         return False
@@ -456,6 +535,8 @@ def reconcile(do_import=True, reload=True, native_count_runtime=None):
         export_shared(meta)
         repair_legacy(meta)
         guards()
+        sync_kvantum(meta, merged("kdeglobals"))
+        notify_kvantum(meta)
         sig = palette_signature()
         if do_import and sig != meta.get("palette"):
             # subprocess no hereda la excepción de una transición: no cerrar/reiniciar apps.
@@ -565,7 +646,7 @@ def watched_files():
             CONFIG / "hypr/modules/monitors.lua", CONFIG / "hypr/monitors_layout.json",
             CONFIG / "bwm/user/shell.jsonc", CONFIG / "bwm/user/hyprland.lua",
             CONFIG / "bwm/default-apps.json", CONFIG / "mimeapps.list",
-            STATE.parent / "nightlight.json", STATE / "tiling-outputs.json", *[CONFIG / f for f in
+            STATE.parent / "nightlight.json", STATE / "tiling-outputs.json", CONFIG / "Kvantum/kvantum.kvconfig", *[CONFIG / f for f in
                 ("kdeglobals", "kcminputrc", "kxkbrc", "kwinrc", "kwinrulesrc", "plasmarc", "breezerc", "plasma-localerc",
                  "gtkrc", "gtkrc-2.0", "Trolltech.conf")],
             *[base / f for base in [CONFIG / "kdedefaults", *sources] for f in files]]

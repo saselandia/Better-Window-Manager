@@ -6,7 +6,7 @@
 -- Hyprland centra las ventanas flotantes; aquí, al abrirse, se busca la posición que menos tape a
 -- las demás del mismo workspace. Si el centro está libre se queda en el centro (lo que haría
 -- Hyprland); si no, la posición libre más arriba y a la izquierda, como KWin; sin hueco libre, la
--- que menos se solapa. Se respeta su tamaño (como KWin) y la barra de título Breeze (breezebars),
+-- que menos se solapa. Se ajusta su tamaño inicial al área útil y la barra Breeze (breezebars),
 -- el margen y el hueco del bloque «traditional» de skins/plasma/skin.json.
 -- -----------------------------------------------------
 
@@ -16,9 +16,9 @@ local kwin = package.loaded["skins.plasma.hypr.kwin"] or {}
 
 -- Ventanas con su sitio propio (reglas de modules/rules.lua) o colocadas por otro mecanismo
 local KEEP_CLASSES = {
-    "^org%.omarchy%.", "^omacalc$", "^hyprland%-run$", "^bwm%-", "^xdg%-desktop%-portal",
+    "^steam_app_%d+$", "^gamescope$", "%.exe$", "%.EXE$", "^aquamarine$", "^org%.omarchy%.", "^omacalc$", "^hyprland%-run$", "^bwm%-", "^xdg%-desktop%-portal",
 }
-local KEEP_TITLES = { "^Open", "^Save", "^Select", "^Abrir", "^Guardar", "^Seleccionar" }
+local KEEP_TITLES = { "^Open%f[%W]", "^Save%f[%W]", "^Select%f[%W]", "^Abrir%f[%W]", "^Guardar%f[%W]", "^Seleccionar%f[%W]" }
 
 local function matches(value, patterns)
     value = value or ""
@@ -30,24 +30,49 @@ local function matches(value, patterns)
     return false
 end
 
--- Área útil del monitor en unidades lógicas, sin paneles ni el margen de la skin
-local function work_area(monitor)
-    local width = monitor.width / monitor.scale
-    local height = monitor.height / monitor.scale
-    if (monitor.transform or 0) % 2 == 1 then
-        width, height = height, width
+-- Geometría reutilizable por las skins tradicionales; Breeze conserva aquí Smart y kwinrc.
+local geometry = require("windowing.traditional")
+local live_fit=hl.plugin and hl.plugin.breezebars and hl.plugin.breezebars.drag_fit
+if live_fit then live_fit({enabled=true,margin=EDGE_MARGIN}) end
+hl.window_rule({name="bwm-fitting-no-animation",match={tag="bwm-fitting"},no_anim=true})
+-- Los temporizadores se destruyen al recargar; retirar sólo nuestra etiqueta temporal si quedó.
+for _, w in ipairs(hl.get_windows and hl.get_windows() or {}) do
+    for _, tag in ipairs(w.tags or {}) do
+        local clean=tag:gsub("%*$", "")
+        if clean == "bwm-fitting" or clean == "bwm-fit-drag" then
+            hl.dispatch(hl.dsp.window.tag({tag="-"..clean,window=w}))
+        end
     end
-    local reserved = monitor.reserved or {}
-    local x = monitor.x + (reserved.left or 0) + EDGE_MARGIN
-    local y = monitor.y + (reserved.top or 0) + EDGE_MARGIN
-    return {
-        x = x,
-        y = y,
-        w = width - (reserved.left or 0) - (reserved.right or 0) - 2 * EDGE_MARGIN,
-        h = height - (reserved.top or 0) - (reserved.bottom or 0) - 2 * EDGE_MARGIN,
-    }
 end
-
+local function work_area(monitor) return geometry.area(monitor, EDGE_MARGIN) end
+local function query(window)
+    local fn = hl.plugin and hl.plugin.breezebars and hl.plugin.breezebars.decoration
+    if not fn then return nil end
+    local ok, state = pcall(fn, window.address, window.pid)
+    return ok and state or nil
+end
+local function protected(window, state)
+    for _, tag in ipairs(window.tags or {}) do
+        tag = tag:gsub("%*$", "")
+        if tag == "bwm-keep-geometry" or tag == "bwm-ignore-kwin-rules" or tag == "snapped"
+            or tag:find("^snapped_") or tag:find("^bwm%-max")
+            or tag:find("^bwm%-kwin%-rule%-screen%-") or tag:find("^bwm%-kwin%-rule%-size%-") or tag:find("^bwm%-kwin%-rule%-position%-") then return true end
+    end
+    return state and state.geometry and state.geometry.explicitGeometry
+end
+local function eligible(window, state)
+    local ws, mon = window.workspace, window.monitor
+    return window.floating and window.mapped ~= false and not window.hidden and not window.pinned
+        and (window.fullscreen or 0) == 0 and (window.fullscreen_client or 0) == 0
+        and ws and ws.id and ws.id > 0 and ws.id ~= 99 and mon and mon.width and mon.width > 0
+        and mon.height and mon.height > 0 and mon.scale and mon.scale > 0
+        and not protected(window, state) and not matches(window.class, KEEP_CLASSES)
+        and not matches(window.title, KEEP_TITLES)
+end
+local function normal(state)
+    local g = state and state.geometry
+    return not g or (g.normal and not g.parent and not g.fixed)
+end
 -- F7: same committed frame as IPC/quick-tile, queried in-process without class heuristics.
 local function borders(window)
     local zero = { left = 0, top = 0, right = 0, bottom = 0 }
@@ -127,9 +152,9 @@ local function best_position(size, area, others)
 end
 
 local function place(window)
-    if not window.floating or (window.fullscreen or 0) ~= 0 or window.pinned then
-        return
-    end
+    local state = query(window)
+    if not eligible(window, state) then return end
+    if state and state.geometry and state.geometry.interactive then return false end
     local own_border = borders(window)
     if not own_border then return false end -- wait for the initial X11 reply / xdg commit
     local workspace, monitor = window.workspace, window.monitor
@@ -140,30 +165,37 @@ local function place(window)
         return
     end
 
-    local others = {}
+    local area = work_area(monitor)
+    if not area then return false end
+    local supported = state and state.geometry
+    local main = normal(state)
+    local content = geometry.size({ w=window.size.x, h=window.size.y }, area, own_border,
+        state and state.geometry, {maximum=main and .85 or 1, initial=main})
+    -- El plugin anterior no expone reglas estáticas ni parentesco: conservar su comportamiento
+    -- hasta el próximo login, sin imponerle tamaños que puedan pisar una regla del usuario.
+    if not supported then content = {w=window.size.x,h=window.size.y} end
+    local size = {w=content.w+own_border.left+own_border.right, h=content.h+own_border.top+own_border.bottom}
+    if not supported and (size.w > area.w or size.h > area.h) then return end
+    local others, secondary = {}, not main
     for _, other in ipairs(hl.get_workspace_windows(workspace.id) or {}) do
         if other.address ~= window.address and other.mapped and not other.hidden then
-            -- Otra ventana de la misma app: es un diálogo o una ventana secundaria, que Hyprland
-            -- coloca sobre la suya (KWin también centra los diálogos sobre su ventana)
-            if other.pid == window.pid then
-                return
-            end
+            -- Con el plugin anterior se conserva la colocación previa; con datos nativos,
+            -- el parentesco/tipo decide qué es un diálogo, nunca el PID compartido.
+            if not supported and other.pid == window.pid then return end
             local other_border = borders(other)
             if not other_border then return false end
             table.insert(others, frame(other, other_border))
         end
     end
     local policy = kwin.placement or "Smart"
-    if policy == "NoPlacement" or policy == "OnMainWindow" then return end
-    if #others == 0 and (policy == "Smart" or policy == "Default") then return end
-
-    local area = work_area(monitor)
-    local size = { w = window.size.x + own_border.left + own_border.right, h = window.size.y + own_border.top + own_border.bottom }
-    if size.w > area.w or size.h > area.h then
-        return
-    end
+    if policy == "NoPlacement" then return end
+    if not supported and (policy == "OnMainWindow" or (#others == 0 and (policy == "Smart" or policy == "Default"))) then return end
     local rect
-    if policy == "Centered" then
+    if secondary or policy == "OnMainWindow" or (#others == 0 and (policy == "Smart" or policy == "Default")
+            and content.w == window.size.x and content.h == window.size.y)
+        or size.w > area.w or size.h > area.h then
+        rect = {x=window.at.x-own_border.left, y=window.at.y-own_border.top}
+    elseif policy == "Centered" then
         rect = { x = area.x + (area.w - size.w) / 2, y = area.y + (area.h - size.h) / 2 }
     elseif policy == "Random" then
         rect = { x = area.x + math.random(0, math.floor(area.w - size.w)),
@@ -181,20 +213,28 @@ local function place(window)
         -- Smart, Default y valores desconocidos: mínimo solapamiento.
         rect = best_position(size, area, others)
     end
-    hl.dispatch(hl.dsp.window.move({
-        x = math.floor(rect.x + own_border.left),
-        y = math.floor(rect.y + own_border.top),
-        relative = false,
-        window = window,
-    }))
+    local box = geometry.fit(rect, area, own_border, content)
+    geometry.apply(window, box)
+    if main then geometry.track(window, state, own_border, area, query,
+        function(w, s) return eligible(w, s) and normal(s) end, EDGE_MARGIN, true) end
 end
 
-local function on_open(window, attempt, address, pid)
-    if not window or window.address ~= address or window.pid ~= pid or window.mapped == false then return end
+local function on_open(window, attempt, address, pid, stable)
+    if not window or window.address ~= address or window.pid ~= pid or window.stable_id ~= stable or window.mapped == false then return end
     local ok, result = pcall(place, window)
     if not ok then print("BWM placement: " .. tostring(result))
     elseif result == false and attempt < 10 and hl.timer then
-        hl.timer(function() on_open(window, attempt + 1, address, pid) end, { type = "oneshot", timeout = 30 })
+        hl.timer(function() on_open(window, attempt + 1, address, pid, stable) end, { type = "oneshot", timeout = 30 })
     end
 end
-hl.on("window.open", function(window) on_open(window, 0, window.address, window.pid) end)
+hl.on("window.open", function(window) on_open(window, 0, window.address, window.pid, window.stable_id) end)
+
+-- Al recargar/cambiar de skin, tomar baseline sin redimensionar ventanas ya abiertas.
+for _, window in ipairs(hl.get_windows and hl.get_windows() or {}) do
+    local state = query(window)
+    if eligible(window, state) and normal(state) then
+        local b = borders(window)
+        if b then geometry.track(window, state, b, work_area(window.monitor), query,
+            function(w, s) return eligible(w, s) and normal(s) end, EDGE_MARGIN) end
+    end
+end

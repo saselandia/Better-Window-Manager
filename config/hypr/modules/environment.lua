@@ -24,6 +24,25 @@ hl.env("OMARCHY_PATH", os.getenv("HOME") .. "/.config/hypr/omarchy")
 local ok_theme, active_theme = pcall(require, "modules.theme")
 local skin = ok_theme and active_theme.name or "default"
 
+-- Extensiones Qt de la skin. Guardar la base de la sesión permite retirarlas
+-- al cambiar de skin, sin perder plugins ni rutas que hubiera elegido el usuario.
+do
+    local original = {}
+    for _, name in ipairs({ "QT_PLUGIN_PATH", "QT_QPA_GENERIC_PLUGINS" }) do
+        local saved = "BWM_ORIGINAL_" .. name
+        local value = os.getenv(saved)
+        if value == nil then
+            value = os.getenv(name) or ""
+            hl.env(saved, value)
+        end
+        original[name] = value
+    end
+    local module = "skins." .. skin .. ".hypr.environment"
+    local values = original
+    if package.searchpath(module, package.path) then values = require(module)(original) end
+    for name, value in pairs(values) do hl.env(name, value) end
+end
+
 -- GTK native file choosers use the selected portal in Breeze. Preserve the
 -- login environment outside Breeze; the user's final Lua still has precedence.
 local gtk_portal = os.getenv("BWM_ORIGINAL_GTK_USE_PORTAL")

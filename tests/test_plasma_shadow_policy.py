@@ -109,9 +109,10 @@ class ShadowPolicyTest(unittest.TestCase):
                 -- 1. Breeze with KWin blur active
                 load_skin("plasma")
                 local b = state.decoration.blur
-                assert(b.enabled == true and b.passes == 7 and b.size == 8)
-                assert(b.noise == 0 and math.abs(b.contrast - 1.15) < 1e-6 and math.abs(b.brightness - 1.35) < 1e-6)
-                assert(math.abs(b.vibrancy - 0.6) < 1e-6 and math.abs(b.vibrancy_darkness - 0.35) < 1e-6)
+                assert(b.enabled == true and b.passes == 4 and b.size == 8)
+                -- KWin 6.7.5: saturation 150 %, contrast 1, no brightness
+                assert(b.noise == 0 and b.contrast == 1 and b.brightness == 1)
+                assert(math.abs(b.vibrancy - 0.12) < 1e-6 and b.vibrancy_darkness == 1)
 
                 -- 2. Switch to default (end-4): every Breeze blur key must be restored
                 load_skin("default")

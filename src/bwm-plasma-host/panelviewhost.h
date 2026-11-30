@@ -15,6 +15,7 @@ class PanelViewSettings;
 class PanelConfigView;
 class WidgetExplorerView;
 namespace PlasmaQuick {class AppletQuickItem; class SharedQmlEngine;}
+namespace KSvg {class FrameSvg;}
 
 // The original shell registers PanelView's enum metadata under this URI. Only the
 // enum contract is provided here; this does not register a replacement PanelView.
@@ -59,6 +60,7 @@ public:
     explicit PanelViewHost(Plasma::Corona *corona, QString viewSettingsFile=QStringLiteral("plasmashellrc"));
     ~PanelViewHost()override;
     static void registerTypes();
+    QRegion backgroundMask()const{return m_backgroundMask;}
     bool load(Plasma::Containment *containment);
     PanelSession *panelSession()const;
     QString error()const{return m_error;}
@@ -160,6 +162,11 @@ private:
     bool persist(const QVariantMap &changes);
     int lengthExtent(int side)const;
     QString settingsScope()const;
+    QRegion currentThemeMask();
+    std::unique_ptr<KSvg::FrameSvg> m_maskSvg;
+    QPointer<KSvg::FrameSvg> m_maskSource;
+    QString m_maskPrefix;
+    QRegion m_backgroundMask;
     QPointer<PlasmaQuick::AppletQuickItem> m_item;
     QPointer<PanelSession> m_session;
     QPointer<PanelConfigView> m_configView;

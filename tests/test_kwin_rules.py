@@ -65,6 +65,12 @@ class RuleTests(Fixture):
         key=rules.tag('opacity',(80,45))
         self.assertIn(key,rules.desired_tags(props))
         self.assertEqual(rules.native_cases(parsed)[key]['opacity'],'0.8 override 0.45 override')
+    def test_explicit_geometry_tags_protect_automatic_sizing(self):
+        for mode in (2,3,4):
+            for key,value in (("size",[900,700]),("position",[10,20]),("screen",1)):
+                self.assertIn(rules.tag(key,value),rules.desired_tags({key:{"mode":mode,"value":value}}))
+        self.assertFalse(rules.desired_tags({"size":{"mode":1,"value":None}}))
+
     def test_apply_and_remember_are_not_native_forced_effects(self):
         text='[General]\nrules=a\n[a]\nnoborderrule=3\nnoborder=true\nexcludefromcapturerule=4\nexcludefromcapture=true\n'
         parsed,_=rules.parse(text,self.b.ini)

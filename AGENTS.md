@@ -133,6 +133,23 @@ siendo el nombre del escritorio original que imita Breeze.
     `~/.config/bwm/extensions/menu.jsonc` son del usuario: no los edites ni los crees por él (sólo `bwm-user-config`
     con su plantilla, si no existen). Todo lo nuevo de BWM debe cargarse antes que ellos para que puedan sobrescribirlo.
 
+19. **Geometría de WM tradicional:** área útil lógica (`reserved` real) y marco completo en
+    `windowing/traditional.lua`; Breeze lo adapta en `skins/plasma/hypr/placement.lua`. Nuevos tamaños
+    y seguimiento requieren `breezebars.decoration(...).geometry` (parent/tipos/hints/reglas/interacción);
+    con plugin anterior se conserva la colocación anterior hasta el login, sin adivinar reglas del usuario.
+    Sin mínimos por listas de apps ni ampliación proporcional: regla inicial general y, entre monitores,
+    conservar tamaño si cabe; si no, adaptar el marco al 90 % del área útil, respetando min/max,
+    sin interpolación y por eventos (sin sondeo permanente).
+    Al cruzar pantallas, el ajuste autorizado durante movimiento va en `breezebars.drag_fit`:
+    monitor del puntero, límite del 90 % sólo cuando desborda, memoria del tamaño previo para restaurarlo
+    al volver donde quepa (barra/CSD/Alt + clic), warp y rebase nativo sin terminar el gesto; nunca
+    corregir después desde Lua. Requiere `geometry.liveFit` y etiqueta gestionada `bwm-fit-drag`.
+    Redimensionado manual descarta esa memoria; también se limpia al deshabilitar/reload y sigue
+    la identidad débil nativa, nunca sólo la dirección. No intervenir en fullscreen, maximizado/encaje,
+    minimizado o geometría explícita;
+    un monitor de tamaño cero se espera, no se convierte en 1×1. Opt-out: etiqueta `bwm-keep-geometry`.
+    Pruebas/criterio y límites: `docs/TRADITIONAL_WINDOWS.md`.
+
 ## 3. Dónde tocar para…
 
 | Quiero… | Dónde |
@@ -147,7 +164,7 @@ siendo el nombre del escritorio original que imita Breeze.
 | Algo que sólo cargue en un estilo | `quickshell/ii/panelFamilies/IllogicalImpulseFamily.qml` (`extraCondition`) |
 | Colores/temas de Retro y sus apps | `scripts/bwm_omarchy.py` (`apply_retro_palette_colors`), `scripts/bwm_omarchy_apps.py`, `hypr/omarchy/themed/*.tpl` |
 | Colores de apps en default (end-4)/Plasma | `config/matugen/config.toml` + `templates/` (Plasma los rellena con el esquema de color de Plasma activo: `skins/plasma/scripts/plasma_palette.py`) |
-| Temas de Plasma en Breeze (esquemas, estilos, iconos, temas globales) | `skins/plasma/scripts/plasma-theme.py` (escribe kdeglobals/plasmarc/kwinrc con notificación; guarda y devuelve el kdeglobals de Breeze al cambiar de skin), `modules/plasma/theme/PlasmaTheme.qml` (lo lee el shell); plan del port en `docs/BREEZE_PLAN.md`, arquitectura en `docs/BREEZE_ARCH.md` |
+| Temas de Plasma en Breeze (esquemas, estilos, iconos, temas globales) | `skins/plasma/scripts/plasma-theme.py` (escribe kdeglobals/plasmarc/kwinrc con notificación; guarda y devuelve el kdeglobals de Breeze al cambiar de skin), `modules/plasma/theme/PlasmaTheme.qml` (lo lee el shell); al cambiar de tema global con estilo Kvantum, `kde-config-bridge.py` (`sync_kvantum`) elige el tema Kvantum del mismo nombre si está instalado (Plasma no lo hace); plan del port en `docs/BREEZE_PLAN.md`, arquitectura en `docs/BREEZE_ARCH.md` |
 | Disposición, bienvenida y salida del tema global (Breeze, T4) | `src/bwm-plasma-host/{lookandfeellayout,sessionprofile,sessionui}.*`, `skins/plasma/scripts/session-ui.py`, `modules/plasma/session/SessionScreen.qml`; API D-Bus limitada, generaciones en estado y selección `bwm-plasma-host/active-session.json`. Nunca sobrescribir el appletsrc de una Corona viva. KSplash original sólo al iniciar; salida original por ThemeHost → `bwm-power`. Cobertura y límites: `docs/BREEZE_T4_RESULTS.md` |
 | Pantallas en Preferencias (Breeze) | `src/bwm-systemsettings/screens` (QML/modelo originales de kscreen 6.7.5 sobre `monitor-manager.py`, común a las tres skins; README) |
 | Preferencias del sistema (Breeze) | `plasmaSettings.qml` + `modules/plasma/settings` (barra lateral de systemsettings 6.7.5, `Catalog.js` de páginas, `ModuleView.qml`); KCM reales con el módulo QML `org.bwm.kcm` (`src/bwm-kcmhost`, `make install`; `open-settings.sh` pone `QML_IMPORT_PATH` y el estilo `org.kde.desktop`). Páginas propias en `pages/` escriben kwinrc/kdeglobals (puente F2); README de la carpeta; prueba `tests/test_plasma_settings.py` |
@@ -175,6 +192,7 @@ siendo el nombre del escritorio original que imita Breeze.
 | Configuración integrada de Retro | `modules/ii/omarchyMenu/omarchy/settings/` (filas nativas y editor de pantallas dentro de `Menu.qml`) + `skins/retro/scripts/settings.py` (listas sobre los gestores comunes); `open-settings.sh [página]` → IPC `omarchyMenu.settings`. `retroSettings.qml` sólo redirige, sin ventana propia |
 | Un comando `omarchy-*` que falta | `config/hypr/scripts/omarchy-shims/` (+ enlace en `~/.local/bin`, `bwm-plugin.sh catalog`) |
 | Modo de cada workspace en Retro (mosaico, desplazamiento, flotante con barras) | `skins/retro/hypr/workspace-modes.lua` (port de Omarchy; modos en `~/.local/state/omarchy/workspace-layouts/`), shims `omarchy-hyprland-workspace-layout-*` y `bwm-workspace-layout-set`; barras con el plugin de Omarchy (`src/omarchy-titlebars`, sólo parche BWM de §377), nada del de Breeze |
+| Tamaños iniciales y adaptación entre monitores (WM tradicional) | `config/hypr/windowing/traditional.lua` (común), `skins/plasma/hypr/placement.lua` (Smart/kwinrc), metadatos nativos en `src/breezebars/main.cpp`; `docs/TRADITIONAL_WINDOWS.md` y `tests/check_traditional_nested.py` |
 | Reglas de ventana / juegos | `hypr/modules/rules.lua`, reglas por app de Omarchy (`Commons/omarchy/default/hypr/apps/`, cargadas por `modules/app_rules.lua`), `scripts/window-guard.py` |
 | Atajos | `keybinds.json` vía `keybinds-manager.py` |
 | Bloqueo / pantalla de inicio de cada skin | `modules/ii/lock/Lock.qml` elige: `lock/LockSurface.qml` (end-4, el desenfoque lo pinta `background/Background.qml` y necesita `session_lock_xray` de `skins/default/hypr/lock.lua`), `omarchyLock/` (Omarchy 4, Retro), `modules/plasma/lock` (KScreenLocker/Breeze, con LockContext común); SDDM común entra solo (`install-boot-theme.sh`) |
@@ -303,6 +321,20 @@ siendo el nombre del escritorio original que imita Breeze.
   limitarlo a vistas layer-shell: en la previsualización de ventana normal cambia la cadena de Escape (§365).
   Señales QML de panelMask/márgenes SVG → updateMask con Qt::QueuedConnection (§369):
   leer la máscara/publicar bordes dentro de su evaluación vuelve a entrar en el binding.
+- **Temas de Plasma, máscaras y Dolphin (§413):** KSvg 6.29 puede conservar los márgenes de
+  `maskFrame` del tema anterior aunque ya pinte el nuevo. `clearCache()` no basta: el host usa un
+  lector FrameSvg nuevo con las propiedades del fondo nativo, sin editar el tema ni sus bindings.
+  Ensayo: `src/bwm-plasma-host/check-native-theme-cycle.py`. Kvantum en apps Qt 6 abiertas se
+  recarga con `src/bwm-qt-style-sync` (plugin genérico, instalación atómica); un solo observador
+  en el puente KDE avisa por D-Bus, sin inotify por app. Respeta estilos explícitos y proxies.
+  Los procesos previos a instalarlo deben abrirse de nuevo una vez. `bwm-user-dirs.py` completa
+  sólo roles XDG ausentes de carpetas existentes; no crea/mueve carpetas ni pisa roles configurados.
+  Máscaras, desenfoque y límites comprobados: `docs/BREEZE_THEME_COMPATIBILITY.md`.
+  **Estado del efecto (§414):** anunciar el protocolo Wayland no implica desenfoque activo.
+  Hyprland lo mantiene al apagarlo; `ThemeEffectPolicy` sincroniza los selectores públicos del
+  ImageSet compartido con `kwinrc`, sin modificar temas. Comparar capturas exige comprobar el
+  efecto cargado en KWin y el recurso realmente elegido, no sólo el nombre del tema. Los tooltips
+  conservan `widgets/tooltip` sin desenfoque, como el original, sin forzar un diálogo sólido.
 - **Sombras KDE en breezebars (R6):** el estado de una superficie lo posee un `UniquePtr`: nunca
   `weak.lock()` sobre él (aborta). No llamar a `xcb_connect` al cargar el plugin: bloquea el XWayland
   a demanda. Con layer-shell, Qt informa la posición (0,0): usar la geometría del anclaje.

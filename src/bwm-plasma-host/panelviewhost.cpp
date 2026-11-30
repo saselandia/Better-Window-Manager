@@ -31,6 +31,21 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+bool isPanelFrame(KSvg::FrameSvg *svg) {
+    auto *item=qobject_cast<QQuickItem*>(svg->parent());
+    if(!item)return false;
+    const auto path=item->property("imagePath").toString();
+    return path==QStringLiteral("widgets/panel-background") || path==QStringLiteral("solid/widgets/panel-background");
+}
+QList<KSvg::FrameSvg*> panelFrames(QQuickItem *root) {
+    QList<KSvg::FrameSvg*> frames;
+    for(auto *item:root->childItems())for(auto *svg:item->findChildren<KSvg::FrameSvg*>(QString(),Qt::FindDirectChildrenOnly))
+        if(isPanelFrame(svg))frames.append(svg);
+    return frames;
+}
+}
+
 void PanelViewHost::registerTypes() {
     static const int registered=qmlRegisterUncreatableMetaObject(PanelViewEnums::staticMetaObject,
         "org.kde.plasma.shell.panel",0,1,"Global",QStringLiteral("Enum metadata only"));
@@ -65,7 +80,16 @@ PanelViewHost::PanelViewHost(Plasma::Corona *corona,QString viewSettingsFile):Co
     rootContext()->setContextProperty("panel",this);
     connect(this,&QWindow::screenChanged,this,&PanelViewHost::screenToFollowChanged);
     connect(&m_theme,&Plasma::Theme::themeChanged,this,&PanelViewHost::adaptiveOpacityEnabledChanged);
-    connect(&m_theme,&Plasma::Theme::themeChanged,this,&PanelViewHost::updateMask);
+    connect(&m_theme,&Plasma::Theme::themeChanged,this,[this] {
+        // KSvg can repaint a new style while Panel.qml's cached QRegion still
+        // contains the previous style's mask (Sweet -> Nordic reproduces it).
+        // KSvg 6.29's internal maskFrame retains old margins at the same size
+        // and logical image path. clearCache does not reset that FrameData.
+        // Recreate only our mask reader, using the original frame's public
+        // properties. Never change the theme, its painted item or its bindings.
+        m_maskSvg.reset();m_maskSource.clear();
+        updateMask();
+    },Qt::QueuedConnection);
     connect(this,&QWindow::visibleChanged,this,[this]{invalidateFrame();});
     connect(this,&QWindow::screenChanged,this,[this]{invalidateFrame();});
     connect(this,&QWindow::widthChanged,this,[this]{invalidateFrame();});
@@ -215,6 +239,14 @@ bool PanelViewHost::load(Plasma::Containment *c) {
         setError(messages.isEmpty() ? tr("The native panel view did not load.") : messages.join('\n'));return false;
     }
     auto *root=rootObject();
+    // A style's image-set notification may arrive after Theme::themeChanged.
+    // Recreate the mask reader after the actual original SVG has updated too.
+    for(auto *svg:panelFrames(root)) {
+        connect(svg,&KSvg::Svg::repaintNeeded,this,[this,weak=QPointer<KSvg::FrameSvg>(svg)] {
+            if(!weak)return;
+            m_maskSvg.reset();m_maskSource.clear();updateMask();
+        },Qt::QueuedConnection);
+    }
     for(const char *property:{"containment","panelMask","floatingness","floatingnessTarget","floatingnessAnimationDuration",
         "fixedLeftFloatingPadding","fixedRightFloatingPadding","fixedTopFloatingPadding","fixedBottomFloatingPadding","minPanelWidth","minPanelHeight"})
         if(root->metaObject()->indexOfProperty(property)<0){setError(tr("The installed Panel.qml lacks its required host property: %1").arg(QString::fromLatin1(property)));return false;}
@@ -429,6 +461,39 @@ void PanelViewHost::animateFloating() {
     if(from!=to)m_floatingAnimation.start();
     m_reflow.start();
 }
+QRegion PanelViewHost::currentThemeMask() {
+    auto *root=rootObject();if(!root)return {};
+    const auto path=root->property("panelOpacity").toDouble()==1
+        ? QStringLiteral("solid/widgets/panel-background") : QStringLiteral("widgets/panel-background");
+    const auto borders=root->property("floatingness").toDouble()==0
+        ? KSvg::FrameSvg::EnabledBorders(enabledBorders()) : KSvg::FrameSvg::AllBorders;
+    KSvg::FrameSvg *source=nullptr;qreal largest=-1;
+    for(auto *candidate:panelFrames(root)) {
+        auto *item=qobject_cast<QQuickItem*>(candidate->parent());
+        if(!item || item->parentItem()!=root || candidate->imagePath()!=path || candidate->enabledBorders()!=borders)continue;
+        // Panel.qml also has tiny invisible FrameSvgItems for measuring hints.
+        // The actual background occupies the panel frame, including when hidden.
+        const auto area=item->width()*item->height();
+        if(area>largest){source=candidate;largest=area;}
+    }
+    if(source) {
+        if(!m_maskSvg || m_maskSource!=source || m_maskPrefix!=source->prefix()) {
+            m_maskSvg=std::make_unique<KSvg::FrameSvg>();m_maskSource=source;m_maskPrefix=source->prefix();
+            m_maskSvg->setImageSet(source->imageSet());
+            m_maskSvg->setImagePath(source->imagePath());
+            m_maskSvg->setElementPrefix(source->prefix());
+        }
+        m_maskSvg->setEnabledBorders(source->enabledBorders());
+        m_maskSvg->setDevicePixelRatio(source->devicePixelRatio());
+        m_maskSvg->setColorSet(source->colorSet());m_maskSvg->setStatus(source->status());
+        m_maskSvg->setColors(source->colorOverrides());
+        m_maskSvg->resizeFrame(source->frameSize());
+        return m_maskSvg->mask();
+    }
+    // Preserve the installed Panel.qml contract if a future version changes
+    // its item hierarchy. No guessed radius, opacity or geometry.
+    return root->property("panelMask").value<QRegion>();
+}
 void PanelViewHost::updateMask() {
     auto *root=rootObject();if(!root)return;
     const int borders=enabledBorders();
@@ -447,10 +512,10 @@ void PanelViewHost::updateMask() {
         }
         setMask(QRegion(rect));return;
     }
-    const auto value=root->property("panelMask");
-    auto region=value.metaType().id()==QMetaType::QRegion ? value.value<QRegion>() : QRegion();
+    auto region=currentThemeMask();
     region.translate(root->property("floatingTranslucentItemOffset").toPoint());
     if(region.isEmpty())region=QRegion(QRect(QPoint(),size()));
+    m_backgroundMask=region;
     const bool background=m_backgroundHints!=Plasma::Types::NoBackground;
     KWindowEffects::enableBlurBehind(this,background && m_theme.blurBehindEnabled(),region);
     KWindowEffects::enableBackgroundContrast(this,background && m_theme.backgroundContrastEnabled(),

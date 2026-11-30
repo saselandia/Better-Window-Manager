@@ -77,15 +77,26 @@ def kwrite(file: str, groups: list[str], key: str, value: str):
 
 
 def kread(file: str, group: str, key: str, default: str = "") -> str:
-    parser = _ini()
-    parser.read(CONFIG / file, encoding="utf-8")
-    return parser.get(group, key, fallback=default)
+    # Valor efectivo como KConfig: el archivo del usuario y después kdedefaults, donde Plasma 6
+    # deja lo que aplica un tema global (KConfig quita del usuario lo que coincide con él).
+    for path in (CONFIG / file, CONFIG / "kdedefaults" / file):
+        parser = _ini()
+        parser.read(path, encoding="utf-8")
+        if parser.has_option(group, key):
+            return parser.get(group, key)
+    return default
 
 
 def notify_palette():
     """KGlobalSettings.notifyChange(PaletteChanged): repintan las apps con el plugin de KDE."""
     subprocess.run(["dbus-send", "--session", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange",
                     "int32:0", "int32:0"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def notify_style():
+    """StyleChanged, como KLookAndFeelManager. ConfigChanged no recrea QStyle."""
+    subprocess.run(["dbus-send", "--session", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange",
+                    "int32:2", "int32:0"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def notify_icons() -> int:
@@ -273,6 +284,7 @@ def apply_lookandfeel(pkg_id: str, sync_after: bool = True) -> int:
     kwrite("kdeglobals", ["KDE"], "LookAndFeelPackage", item["id"])
     if colors:
         apply_colors(colors, sync_after=False)
+    notify_style()
     if sync_after:
         sync()
     return 0
@@ -346,6 +358,7 @@ def restore() -> int:
         shutil.copy2(saved, tmp)
         os.replace(tmp, KDEGLOBALS)
         notify_palette()
+        notify_style()
         notify_icons()
         write_palette_state(plasma_palette.load(KDEGLOBALS))
         return 0

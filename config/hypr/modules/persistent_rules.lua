@@ -3,6 +3,15 @@
 -- Archivo gestionado automáticamente por toggle-float-persistent.py
 -- =============================================================================
 
+-- antigravity
+hl.window_rule({
+    name  = "persist_antigravity",
+    match = {
+        class = "^antigravity$",
+    },
+    float = true,
+})
+
 -- antigravity-ide
 hl.window_rule({
     name  = "persist_antigravity_ide",
@@ -19,6 +28,15 @@ hl.window_rule({
         class = "^Chatgpt$",
     },
     float = false,
+})
+
+-- com.anthropic.Claude
+hl.window_rule({
+    name  = "persist_com_anthropic_claude",
+    match = {
+        class = "^com\\.anthropic\\.Claude$",
+    },
+    float = true,
 })
 
 -- com.mojang.minecraft

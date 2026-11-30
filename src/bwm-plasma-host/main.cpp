@@ -69,6 +69,7 @@
 #include "profilestore.h"
 #include "trayprobe.h"
 #include "notificationhost.h"
+#include "themeeffectpolicy.h"
 #include <memory>
 #include <QtPlugin>
 #include <QMenu>
@@ -125,6 +126,7 @@ int main(int argc, char **argv) {
     qputenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS",{});
     QQuickWindow::setDefaultAlphaBuffer(true);
     QApplication app(argc,argv);
+    ThemeEffectPolicy themeEffects(&app);
     qunsetenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS");
     if(app.arguments().value(1)=="--check-native-desktops-session"){
         const auto status=nativeDesktopSessionSnapshot(app.arguments().mid(2));

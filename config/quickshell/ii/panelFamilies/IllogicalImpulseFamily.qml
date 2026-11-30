@@ -116,6 +116,7 @@ Scope {
     PanelLoader { component: AltTab {} }
     PanelLoader { component: OmarchyMenu {} }
     PanelLoader { component: BwmIdle {} }
+    PanelLoader { extraCondition: Appearance.isPlasma; source: extraCondition ? Qt.resolvedUrl("../modules/plasma/runtime/NativeThemeEffects.qml") : "" }
     // F9: menús contextuales de ventana de Plasma (Alt+F3 y barra de título de breezebars)
     PanelLoader { extraCondition: Appearance.isPlasma; source: extraCondition ? Qt.resolvedUrl("../modules/plasma/menus/MenuHost.qml") : "" }
     PanelLoader { extraCondition: Appearance.isPlasma; source: extraCondition ? Qt.resolvedUrl("../modules/plasma/skinPicker/SkinPicker.qml") : "" }

@@ -1033,3 +1033,21 @@ Kai Uwe Broulik, Oliver Beard y otros autores de KDE) y GPL-2.0-only OR GPL-3.0-
 LicenseRef-KDE-Accepted-GPL para `common/utils`. `kcm_bwm_screens.json` conserva los nombres
 traducidos de `kcm_kscreen.json`. `bwmbackend.*` y `outputidentifier.*` son código propio de BWM
 (GPL-2.0-or-later).
+
+Geometría tradicional (2026-11-28): `config/hypr/windowing/traditional.lua` y las ampliaciones
+Breeze de colocación/metadatos son implementaciones propias GPL-2.0-or-later. Se consultaron
+`keepInArea`, `moveToArea`, `sendToOutput` y `sendConfigure` de
+[KWin 6.7.5](https://invent.kde.org/plasma/kwin/-/tree/v6.7.5/src), y el protocolo xdg-shell,
+sin copiar sus cuerpos. La ampliación proporcional entre monitores de la primera versión fue
+retirada a petición del usuario: sólo se reduce lo que no cabe, recordando desde el 2026-11-29
+el tamaño anterior para recuperarlo al volver donde quepa. El tamaño inicial general
+y el adaptador por eventos son propios de BWM. Detalle en `docs/TRADITIONAL_WINDOWS.md`.
+
+Ajuste durante arrastre tradicional (2026-11-28): `src/breezebars/TraditionalDrag.hpp`, su
+adaptador nativo y los fixtures de prueba son código propio GPL-2.0-or-later. Se consultó el
+controlador público de arrastre de Hyprland 0.56.2 (`updateDragWindow`) para rebasar el gesto,
+sin copiar sus cuerpos ni modificar campos privados del compositor. El fixture de entrada
+usa los protocolos de puntero y teclado virtuales ya incluidos para las pruebas del host de Plasma.
+La memoria de tamaños y la integración de Alt + clic (2026-11-29) son también código propio;
+se consultó el reinicio de `dragThresholdReached` en `KeybindManager` de Hyprland para respetar
+su umbral configurado, sin copiar sus cuerpos.

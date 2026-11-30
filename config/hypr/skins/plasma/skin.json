@@ -80,10 +80,12 @@
       "config/hypr/plugins/breezebars.so",
       "config/hypr/skins/plasma/hypr/animations.lua",
       "config/hypr/skins/plasma/hypr/misc.lua",
+      "config/hypr/skins/plasma/hypr/environment.lua",
       "config/hypr/skins/plasma/hypr/kwin.lua",
       "config/hypr/skins/plasma/hypr/placement.lua",
       "config/hypr/skins/plasma/hypr/rules.lua",
-      "config/hypr/skins/plasma/hypr/kwinrules.lua"
+      "config/hypr/skins/plasma/hypr/kwinrules.lua",
+      "config/hypr/windowing/traditional.lua"
     ],
     "colors": [
       "config/matugen/templates"
@@ -99,6 +101,7 @@
       "src/breezebars",
       "src/bwm-decorator",
       "src/bwm-kcmhost",
+      "src/bwm-qt-style-sync",
       "src/bwm-systemsettings",
       "src/bwm-plasma-host",
       "src/bwm-kglobalaccel",
@@ -184,6 +187,8 @@
     "kactivitymanagerd",
     "bwm-decorator",
     "bwm-kcmhost",
+    "bwm-qt-style-sync",
+    "bwm-qt-style-sync-build",
     "bwm-systemsettings",
     "bwm-systemsettings-build",
     "kcmshell6",

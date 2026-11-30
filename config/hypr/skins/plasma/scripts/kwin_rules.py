@@ -167,7 +167,8 @@ def generate(bridge):
 def desired_tags(props):
     tags=set()
     for key,p in props.items():
-        if p['mode']==2 and effects(key,p['value']): tags.add(tag(key,p['value']))
+        if (p['mode']==2 and effects(key,p['value'])) or (key in ('size','position','screen') and p['mode'] in (2,3,4) and p['value'] is not None):
+            tags.add(tag(key,p['value']))
     a=props.get('opacityactive',{});i=props.get('opacityinactive',{})
     if a.get('mode',1)==2 or i.get('mode',1)==2:
         tags.add(tag('opacity',(a.get('value') if a.get('mode',1)==2 else 100,

@@ -38,6 +38,7 @@
 #include "CSDDetect.hpp"
 #include "CsdMove.hpp"
 #include "SquareTop.hpp"
+#include "TraditionalDrag.hpp"
 #include "KWinSnap.hpp"
 #include <hyprland/src/xwayland/XWayland.hpp>
 #include <hyprland/src/xwayland/XSurface.hpp>
@@ -124,8 +125,10 @@ static SFrameSnapshot frameSnapshot(PHLWINDOW w) {
     return s;
 }
 // Metadata is read from native objects, never inferred from an application-name list.
-static std::string kdeMetadata(PHLWINDOW w) {
-    std::string role;bool known=false,parent=false;uint32_t mask=1;
+struct SWindowMetadata { std::string role; bool known=false,parent=false; uint32_t mask=1; };
+static SWindowMetadata windowMetadata(PHLWINDOW w) {
+    SWindowMetadata result;
+    auto& [role,known,parent,mask]=result;
     if(w->m_isX11) {
         if(auto x=w->m_xwaylandSurface.lock()) {
             known=true;parent=x->m_transient||bool(x->m_parent);role=x->m_role;
@@ -142,6 +145,79 @@ static std::string kdeMetadata(PHLWINDOW w) {
     } else if(auto surf=w->m_xdgSurface.lock())if(auto top=surf->m_toplevel.lock()) {
         known=true;parent=bool(top->m_parent);mask=parent?32:1;
     }
+    return result;
+}
+// Explicitly enabled by the traditional skin adapter; off again before each config reload.
+static bool s_traditionalDragFit=false;
+static double s_traditionalDragMargin=10;
+struct STraditionalDragMemory { PHLWINDOWREF window; BwmTraditional::DragMemory size; };
+static std::vector<STraditionalDragMemory> s_traditionalDragSizes;
+static void forgetTraditionalDrag(PHLWINDOW w) {
+    std::erase_if(s_traditionalDragSizes,[&](const auto& record){return !record.window.lock()||record.window.lock()==w;});
+}
+static int luaTraditionalDragFit(lua_State* L) {
+    luaL_checktype(L,1,LUA_TTABLE);
+    lua_getfield(L,1,"enabled");s_traditionalDragFit=lua_toboolean(L,-1);lua_pop(L,1);
+    if(!s_traditionalDragFit)s_traditionalDragSizes.clear();
+    lua_getfield(L,1,"margin");
+    const double margin=lua_isnumber(L,-1)?lua_tonumber(L,-1):10;lua_pop(L,1);
+    s_traditionalDragMargin=std::isfinite(margin)?std::clamp(margin,0.,100.):10;
+    return 0;
+}
+void bwmFitTraditionalDrag(PHLWINDOW w,const Vector2D& pointer) {
+    auto& drag=g_layoutManager->dragController();
+    // Also observe the native resize path, including Alt+right button. Even a resize that
+    // ends at the old dimensions expresses a new manual choice.
+    if(drag&&(drag->mode()==MBIND_RESIZE||drag->mode()==MBIND_RESIZE_FORCE_RATIO||drag->mode()==MBIND_RESIZE_BLOCK_RATIO)&&drag->target()&&drag->target()->window()==w) {
+        forgetTraditionalDrag(w);return;
+    }
+    if(!s_traditionalDragFit||!g_pGlobalState||!g_pGlobalState->config.enabled->value()||
+       !Desktop::View::validMapped(w)||!w->m_isFloating||w->m_pinned||w->isHidden()||
+       Fullscreen::controller()->isFullscreen(w)||!w->m_workspace||w->m_workspace->m_id<=0||w->m_workspace->m_id==99)return;
+    if(Fullscreen::controller()->hasFullscreen(w->m_workspace)&&!w->isAllowedOverFullscreen())return;
+    auto& rules=*w->m_ruleApplicator;
+    const auto& tags=rules.m_tagKeeper;
+    if(!tags.isTagged("bwm-fit-drag")||tags.isTagged("bwm-keep-geometry")||tags.isTagged("bwm-ignore-kwin-rules")||
+       tags.isTagged("snapped")||rules.static_.size||rules.static_.position||rules.static_.center.value_or(false))return;
+    for(const auto& tag:tags.getTags())
+        if(tag.starts_with("snapped_")||tag.starts_with("bwm-max")||tag.starts_with("bwm-kwin-rule-size-")||
+           tag.starts_with("bwm-kwin-rule-position-")||tag.starts_with("bwm-kwin-rule-screen-"))return;
+    const auto metadata=windowMetadata(w);
+    if(!metadata.known||metadata.mask!=1||metadata.parent||w->isModal()||w->isX11OverrideRedirect())return;
+    if(!drag||drag->mode()!=MBIND_MOVE||!drag->target()||drag->target()->window()!=w)return;
+    // Mouse keybind processing resets this flag after beginning a modifier drag. With a
+    // disabled threshold (0), native motion never sets it again; the active move is enough.
+    static auto dragThreshold=CConfigValue<Config::INTEGER>("binds:drag_threshold");
+    if(*dragThreshold>0&&!drag->dragThresholdReached())return;
+    const auto mon=State::monitorState()->query().vec(pointer).run();
+    if(!mon)return;
+    auto area=mon->m_reservedArea.apply(CBox{mon->m_position,mon->m_size});
+    area.x+=s_traditionalDragMargin;area.y+=s_traditionalDragMargin;
+    area.w-=2*s_traditionalDragMargin;area.h-=2*s_traditionalDragMargin;
+    const auto frame=frameSnapshot(w);
+    if(!frame.detection.ready)return;
+    const auto box=w->layoutTarget()->position();
+    const auto lo=w->minSize().value_or(Vector2D{1,1}),hi=w->maxSize().value_or(Vector2D{1e9,1e9});
+    if(hi.x<=lo.x&&hi.y<=lo.y)return;
+    std::erase_if(s_traditionalDragSizes,[](const auto& record){return !Desktop::View::validMapped(record.window.lock());});
+    auto record=std::ranges::find_if(s_traditionalDragSizes,[&](const auto& record){return record.window.lock()==w;});
+    if(record==s_traditionalDragSizes.end())record=s_traditionalDragSizes.insert(s_traditionalDragSizes.end(),{w,{}});
+    const auto next=record->size.adapt({box.x,box.y,box.w,box.h},{area.x,area.y,area.w,area.h},
+        {frame.left,frame.top,frame.right,frame.bottom},{pointer.x,pointer.y},{lo.x,lo.y},{hi.x,hi.y});
+    if(!next)return;
+    const CBox target{next->x,next->y,next->w,next->h};
+    g_pHyprRenderer->damageWindow(w,true);
+    w->layoutTarget()->setPositionGlobal(target);
+    g_layoutManager->setTargetGeom(target,w->layoutTarget());
+    w->layoutTarget()->warpPositionSize(); // synchronous size/position: never start a resize animation
+    // Public API rebases the held move onto the new box without ending/restarting it. Keeps
+    // drag mode, threshold, device grab and pointer capture; next motion cannot undo the anchor.
+    drag->updateDragWindow();
+    w->updateWindowDecos();
+    g_pHyprRenderer->damageWindow(w,true);
+}
+static std::string kdeMetadata(PHLWINDOW w) {
+    const auto [role,known,parent,mask]=windowMetadata(w);
     return std::format("{{\"known\":{},\"role\":\"{}\",\"parent\":{},\"typeMask\":{}}}",known,escapeJSONStrings(role),parent,mask);
 }
 static std::string csdReport(eHyprCtlOutputFormat format,std::string) {
@@ -209,12 +285,33 @@ static int luaDecoration(lua_State* L) {
         lua_pushstring(L,s.detection.reason.c_str());lua_setfield(L,-2,"reason");
         lua_newtable(L);
         for(auto [key,value]:{std::pair{"left",s.left},{"top",s.top},{"right",s.right},{"bottom",s.bottom}}) {lua_pushnumber(L,value);lua_setfield(L,-2,key);}
-        lua_setfield(L,-2,"borders");return 1;
+        lua_setfield(L,-2,"borders");
+        // Read-only placement authority: never guess a dialog from PID or a drag from motion.
+        // All queries stay in-process; no X roundtrip, file IO or synchronous external action.
+        const auto metadata=windowMetadata(w);
+        const auto lo=w->minSize().value_or(Vector2D{1,1});
+        const auto hi=w->maxSize().value_or(Vector2D{1e9,1e9});
+        const auto& rules=w->m_ruleApplicator->static_;
+        const auto drag=g_layoutManager->dragController()->target();
+        lua_newtable(L);
+        auto boolean=[&](const char* key,bool value){lua_pushboolean(L,value);lua_setfield(L,-2,key);};
+        boolean("liveFit",true);
+        boolean("normal",metadata.known&&metadata.mask==1&&!w->isModal()&&!w->isX11OverrideRedirect());
+        boolean("parent",metadata.parent);
+        boolean("fixed",hi.x<=lo.x&&hi.y<=lo.y);
+        boolean("interactive",g_pInputManager->hasHeldButtons()||(drag&&drag->window()==w));
+        boolean("explicitGeometry",rules.size.has_value()||rules.position.has_value()||rules.center.value_or(false));
+        for(auto [key,value]:{std::pair{"minWidth",lo.x},{"minHeight",lo.y},{"maxWidth",hi.x},{"maxHeight",hi.y}}) {
+            lua_pushnumber(L,value);lua_setfield(L,-2,key);
+        }
+        lua_setfield(L,-2,"geometry");return 1;
     }
     lua_pushnil(L);return 1;
 }
 
 static void onPreConfigReload() {
+    s_traditionalDragFit=false;
+    s_traditionalDragSizes.clear();
     if (!g_pGlobalState)
         return;
     g_pGlobalState->buttons.clear();
@@ -379,38 +476,83 @@ int newLuaButton(lua_State* L) {
 static bool         s_bAltDragging       = false;
 static PHLWINDOWREF s_pAltDraggedWindow;
 static PHLWINDOWREF s_pNativeDraggedWindow;
+static PHLWINDOWREF s_pNativeResizedWindow;
 static bool         s_bHasLastDraggedBox = false;
 static CBox         s_lastDraggedBox;
 
 static bool s_leftHeld = false;
 
-// Electron/GTK XWayland request a move via EWMH. Hyprland 0.56.2 advertises this
+static Layout::eRectCorner ewmhResizeCorner(uint32_t direction) {
+    switch (direction) {
+        case 0: return Layout::CORNER_TOPLEFT;
+        case 1: return Layout::CORNER_TOP;
+        case 2: return Layout::CORNER_TOPRIGHT;
+        case 3: return Layout::CORNER_RIGHT;
+        case 4: return Layout::CORNER_BOTTOMRIGHT;
+        case 5: return Layout::CORNER_BOTTOM;
+        case 6: return Layout::CORNER_BOTTOMLEFT;
+        case 7: return Layout::CORNER_LEFT;
+        default: return Layout::CORNER_NONE;
+    }
+}
+
+// Electron/GTK XWayland request move/resize via EWMH. Hyprland 0.56.2 advertises this
 // atom but ignores its ClientMessage. Honor it without forcing an extra SSD bar.
 void handleClientMoveResize(PHLWINDOW window, uint32_t direction, uint32_t button) {
     if (!g_pGlobalState || !g_pGlobalState->config.enabled->value() || !window || !g_layoutManager)
         return;
     if (direction == 11) { // _NET_WM_MOVERESIZE_CANCEL: only cancel this window's drag.
         auto target = g_layoutManager->dragController()->target();
-        if (target && target->window() == window && s_pNativeDraggedWindow.lock() == window) {
+        if (target && target->window() == window &&
+            (s_pNativeDraggedWindow.lock() == window || s_pNativeResizedWindow.lock() == window)) {
             g_layoutManager->endDragTarget();
             s_pNativeDraggedWindow.reset();
+            s_pNativeResizedWindow.reset();
             hideSnapPreview();
         }
         return;
     }
     auto hit = Desktop::CViewHitTester{*Desktop::viewState()}.windowAt(
         g_pInputManager->getMouseCoordsInternal(), Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS | Desktop::View::ALLOW_FLOATING);
-    if (!BwmCsd::acceptMoveRequest(direction, button, s_leftHeld, Desktop::View::validMapped(window),
-                                  window->m_isFloating, Fullscreen::controller()->isFullscreen(window), hit == window))
+    const bool validMapped = Desktop::View::validMapped(window);
+    const bool floating    = window->m_isFloating;
+    const bool fullscreen  = Fullscreen::controller()->isFullscreen(window);
+    const bool underPtr    = hit == window;
+    const bool isMove      = BwmCsd::acceptMoveRequest(direction, button, s_leftHeld, validMapped, floating, fullscreen, underPtr);
+    const bool isResize    = BwmCsd::acceptResizeRequest(direction, button, s_leftHeld, validMapped, floating, fullscreen, underPtr);
+    if (!isMove && !isResize)
         return;
     if (g_layoutManager->dragController()->target())
-        return; // A native Wayland/SSD move already owns this gesture.
+        return; // A native Wayland/SSD move/resize already owns this gesture.
     Desktop::focusState()->fullWindowFocus(window, Desktop::FOCUS_REASON_CLICK);
     Desktop::windowState()->raise(window);
+    const CBox curBox = window->layoutTarget()->position();
+    const bool wasSnapped = window->m_ruleApplicator &&
+        (window->m_ruleApplicator->m_tagKeeper.isTagged("snapped") ||
+         window->m_ruleApplicator->m_tagKeeper.isTagged("bwm-max-v") ||
+         window->m_ruleApplicator->m_tagKeeper.isTagged("bwm-max-h"));
     clearSnapTags(window);
     window->updateWindowData();
-    s_pNativeDraggedWindow = window;
-    g_layoutManager->beginDragTarget(window->layoutTarget(), MBIND_MOVE);
+    if (isMove) {
+        if (wasSnapped) {
+            Vector2D targetSize = getAndConsumePreSnapSize(window).value_or(Vector2D{900, 600});
+            Vector2D mousePos   = g_pInputManager->getMouseCoordsInternal();
+            float    ratioX     = curBox.w > 0 ? std::clamp((double)((mousePos.x - curBox.x) / curBox.w), 0.05, 0.95) : 0.5f;
+            float    ratioY     = curBox.h > 0 ? std::clamp((double)((mousePos.y - curBox.y) / curBox.h), 0.05, 0.95) : 0.5f;
+            Vector2D newPos     = {mousePos.x - targetSize.x * ratioX, mousePos.y - targetSize.y * ratioY};
+            CBox     newBox     = {newPos.round(), targetSize};
+            window->layoutTarget()->setPositionGlobal(newBox);
+            g_layoutManager->setTargetGeom(newBox, window->layoutTarget());
+            window->layoutTarget()->warpPositionSize();
+            window->updateWindowDecos();
+            g_pHyprRenderer->damageWindow(window, true);
+        }
+        s_pNativeDraggedWindow = window;
+        g_layoutManager->beginDragTarget(window->layoutTarget(), MBIND_MOVE);
+    } else {
+        s_pNativeResizedWindow = window;
+        g_layoutManager->beginDragTarget(window->layoutTarget(), MBIND_RESIZE, ewmhResizeCorner(direction));
+    }
 }
 
 static void onGlobalMouseMove(const Vector2D& coords) {
@@ -605,6 +747,10 @@ static void onGlobalMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEve
                         g_pKeybindManager->changeMouseBindMode(MBIND_INVALID);
                     checkAndTriggerEdgeSnap(pNativeWin, g_pInputManager->getMouseCoordsInternal());
                 }
+            } else if (auto pNativeResizeWin = s_pNativeResizedWindow.lock()) {
+                s_pNativeResizedWindow.reset();
+                if (g_layoutManager && g_layoutManager->dragController() && g_layoutManager->dragController()->mode() == MBIND_RESIZE)
+                    g_layoutManager->endDragTarget();
             }
         }
     } else if (e.button == BTN_RIGHT) {
@@ -788,6 +934,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pGlobalState->breezeCsdCommand = HyprlandAPI::registerHyprCtlCommand(PHANDLE, SHyprCtlCommand{.name="breezebars-csd",.exact=true,.fn=csdReport});
     g_pGlobalState->interactiveCommand = HyprlandAPI::registerHyprCtlCommand(PHANDLE, SHyprCtlCommand{.name = "breezebars-interactive", .exact = false, .fn = interactiveCommand});
     HyprlandAPI::addLuaFunction(PHANDLE,"breezebars","decoration",luaDecoration);
+    HyprlandAPI::addLuaFunction(PHANDLE,"breezebars","drag_fit",luaTraditionalDragFit);
     HyprlandAPI::addLuaFunction(PHANDLE,"breezebars","blur_on_request",luaBlurOnRequest);
     HyprlandAPI::addLuaFunction(PHANDLE,"breezebars","snap_config",luaSnapConfig);
     HyprlandAPI::addLuaFunction(PHANDLE,"breezebars","snap_tiles",luaSnapTiles);

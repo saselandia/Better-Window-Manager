@@ -106,6 +106,27 @@ end-4/illogical-impulse), con tres estilos que cambian todo el escritorio y las 
 
 ### 2.4 Breeze (Kde plasma): port sobre Hyprland
 
+* **Compatibilidad visual de temas (§413):** corregida la máscara antigua de KSvg al cambiar de
+  estilo; el host usa un lector de máscara nativo renovado, sin alterar SVG, radios ni márgenes.
+  Matriz offscreen: 15 estilos, 17 pasos, panel y desplegables; sin bucles en los cuatro bordes.
+  Desenfoque con las iteraciones de KWin, sin las tres pasadas extra que mezclaban fondo lejano.
+  `bwm-qt-style-sync` recarga el Kvantum activo en apps Qt 6 mediante el observador/D-Bus del puente;
+  Dolphin real privado cambia y vuelve con el mismo PID y píxeles finales idénticos. Candy sí
+  aporta las carpetas coloreadas de la referencia; faltaban roles XDG, completados sólo para
+  carpetas existentes. Host y auxiliar instalados, anfitrión reiniciado y entorno verificado;
+  los procesos Qt anteriores al despliegue necesitan reabrirse una vez. No acredita paridad
+  exacta de desenfoque ni todos los temas/efectos de KWin. `docs/BREEZE_THEME_COMPATIBILITY.md`.
+
+* **Geometría tradicional (§406; sustituye el ajuste al soltar de §405):** tamaños iniciales
+  generales sin listas de apps. Ventanas que caben conservan tamaño; las demasiado grandes se reducen
+  durante MBIND_MOVE al entrar el puntero en la pantalla pequeña, dejando el marco al 90 % máximo
+  de cada dimensión útil (§407). Desde §408 recuerda el tamaño previo y lo recupera al volver
+  donde quepa; barra/CSD y Alt + clic comparten el ajuste (umbral 0 o positivo). Redimensionar
+  manualmente descarta la memoria. `breezebars.drag_fit` aplica warp y
+  rebasa el agarre por API pública, sin finalizar el gesto ni corrección Lua al soltar. Sigue el área
+  útil real, hints y opt-outs. Plugin instalado atómicamente, **requiere próximo login**; comprobado
+  con entrada Wayland real anidada y botón mantenido. Detalles: `docs/TRADITIONAL_WINDOWS.md`.
+
 * **Configuración de pantallas como Plasma (§401):** `kcm_bwm_screens` usa el QML y el modelo
   originales de kscreen 6.7.5 (disposición arrastrable, escala, orientación, réplica, prioridad,
   cuenta atrás para revertir) sobre `monitor-manager.py`, el gestor común de las tres skins.
@@ -7711,3 +7732,389 @@ git status; git log --oneline -5; git push origin main
   errores, `bwm-plasma-host` compilado, instalado y reiniciado (`ready: true`), y verificado por el usuario
   en la sesión real.
 
+### 404. Breeze: arrastre y redimensionado de ChatGPT y apps Chromium/Electron XWayland (`_NET_WM_MOVERESIZE` con `button=0`) (2026-11-28)
+
+* **Petición:** ChatGPT no se podía arrastrar pulsando en la parte superior, pese a estar resuelto por protocolo
+  sin listas de clases; arreglarlo para ChatGPT y demás apps con el mismo comportamiento.
+* **Causa:** ChatGPT (`class="Chatgpt"`, XWayland con `_MOTIF_WM_HINTS decorations=0`, igual que Steam
+  `steamwebhelper`) es una app Chromium/Electron. En Chromium (`ui/ozone/platform/x11/x11_window.cc` →
+  `DoWMMoveResize`), los arrastres con ratón envían el `ClientMessage` EWMH `_NET_WM_MOVERESIZE` con
+  **`button = 0`** (permitido por EWMH cuando no se especifica botón; Chromium sólo manda `button = 1` en
+  eventos táctiles). `BwmCsd::acceptMoveRequest` en `src/breezebars/CsdMove.hpp` exigía `button == 1`, por lo
+  que rechazaba todos los arrastres con ratón de apps Chromium/Electron en XWayland.
+* **Hecho (`src/breezebars/{CsdMove.hpp,main.cpp,README.md}`, `tests/csd_logic_test.cpp`):**
+  - `BwmCsd::validMoveResizeButton(button)` acepta `button == 0 || button == 1` manteniendo obligatorio el
+    botón izquierdo físico pulsado en Hyprland (`s_leftHeld`), ventana flotante mapeada bajo el puntero y
+    fuera de pantalla completa.
+  - Añadido `BwmCsd::acceptResizeRequest` y manejo en `handleClientMoveResize` de las direcciones EWMH 0–7
+    (`MBIND_RESIZE` con su `Layout::eRectCorner`), terminando el redimensionado al soltar `BTN_LEFT` sin
+    disparar snapping, y cancelación (`direction == 11`) para ambos gestos.
+  - Al arrastrar (`direction == 8`) una ventana XWayland CSD encajada/maximizada (`snapped`, `bwm-max-v`,
+    `bwm-max-h`), se restaura su tamaño previo al encaje bajo el puntero antes de iniciar `MBIND_MOVE`.
+* **Comprobado:** `make -C src/breezebars install` (atómico, `-fno-gnu-unique`, 0 símbolos `UNIQUE`),
+  `python3 -m unittest tests/test_csd_detection.py tests/test_breezebars.py -v` (13/13 pasados, incluyendo
+  pruebas puras de `button=0`/`1` y direcciones `0..7`/`8`/`11`).
+* **Pendiente:** el plugin ya cargado en la sesión actual sigue siendo el anterior hasta **cerrar sesión y
+  volver a entrar** (regla #1: nunca `plugin unload/load` en caliente); falta comprobar físicamente el
+  arrastre de ChatGPT y Steam tras reiniciar sesión.
+
+
+
+### 403. Breeze: tamaños iniciales y adaptación de ventanas tradicionales entre monitores (2026-11-28)
+
+* **Petición:** evitar que Discord principal invada el panel, que Firefox abra diminuto y adaptar
+  el tamaño al pasar entre pantallas de distinta resolución; base reutilizable para WM tradicional.
+* **Investigación:** KWin 6.7.5 (`keepInArea`, `moveToArea`, `sendToOutput`, `sendConfigure`) y xdg-shell:
+  área útil y posición relativa sí; aumentar proporcionalmente toda principal al cambiar de monitor
+  es una política propia solicitada para BWM, no equivalencia literal con KWin.
+* **Causas:** placement abandonaba las ventanas mayores que el área útil y no ajustaba la primera
+  del workspace; compartir PID descartaba cualquier secundaria como si fuera un diálogo. No había
+  seguimiento entre monitores. Se respetan ahora parentesco/tipo/modalidad y mínimos/máximos nativos.
+* **Hecho:** módulo común `config/hypr/windowing/traditional.lua`; Breeze conserva Smart/kwinrc en su
+  adaptador. Marco inicial máximo 85 % por dimensión, mínimo orientativo 50 % ancho/55 % alto para
+  navegadores y principales de Discord/Vesktop (splash pequeño sin agrandar). Marco real en cuatro
+  lados, escala/giro y reservas reales; minSize imposible deja la esquina superior accesible.
+  Seguimiento en Lua cada 200 ms, sin procesos/IPC por ventana, espera botones/drag nativo; conserva
+  fracción a través de límites/redondeos y aprende el resize manual. Protección de crecimiento tardío
+  durante 2 s, cancelada por interacción. Salidas con modo cero/reserva completa esperan.
+* **Autoridad:** geometrías estáticas explícitas, reglas KDE de tamaño/posición/pantalla (etiquetas
+  desde `kwin_rules.py`) y opt-out `bwm-keep-geometry` mandan; fullscreen, maximizadas BWM, snapping,
+  minimizadas, especiales, fijadas y juegos no se alteran; las utilidades fijas conservan tamaño.
+  Configuración del usuario intacta. Plugin anterior: conserva Smart anterior hasta login para no pisar reglas desconocidas.
+* **Plugin:** `decoration(address,pid).geometry` aporta tipos/parent/fixed/hints, operación de
+  arrastre/botones y geometría explícita. Compilado con `-fno-gnu-unique`, sin símbolos UNIQUE,
+  instalado sólo por `make install` (SHA256 `91552dcb5d1f69ff8cc841076ebd75c5ce300ba740af6c08005221c089ed9711`).
+  Durante el trabajo aparecieron cambios concurrentes de mover/resize X11 en `main.cpp`/`CsdMove.hpp`;
+  conservados, no son parte de esta implementación de tamaños. No se hizo unload/load en sesión.
+* **Pruebas:** 76 pruebas Python/Lua/regresiones pasadas, más dos regresiones finales de plugin
+  anterior y principal tras splash del mismo PID (78 en total). Ensayo anidado con clientes
+  Wayland y plugin candidato: apertura enorme, navegador
+  pequeño, utilidad fija y transitorio real, regla explícita, crecimiento tardío, dos salidas Wayland
+  de tamaños distintos e ida/vuelta, recarga sin cambiar tamaños. Reserva inferior 48 px y marco plano
+  real; sin capturas/entrada inyectada; monitores físicos/plugins diarios y limpieza comprobados.
+  Pruebas Lua incluyen 20 viajes sin deriva, mínimos/máximos, giro/escala, reservas, drag pausado
+  simulado, monitor no configurado, redimensionado manual e identidad reutilizada.
+* **Pendiente:** activación completa al próximo login (consulta real todavía `plugin-anterior`),
+  arrastre físico MSI↔LG, Firefox/Discord reales, nuevas reglas con marcos KDE/Aurorae y XWayland.
+  No se reinició sesión/Quickshell ni se cerraron apps. Sin commit/push.
+
+### 405. Geometría tradicional general y sin reescalado proporcional ni sondeo permanente (2026-11-28)
+
+* **Corrección del usuario:** las reglas no deben distinguir Firefox/Vesktop; el cambio de tamaño
+  proporcional y su animación al pasar entre monitores se sienten mal. Sustituye la política de §403.
+* **Hecho:** retiradas `preferred()` y todas las listas de navegadores/chat y heurísticas de splash.
+  Una misma regla para cualquier principal normal redimensionable: mínimo inicial de contenido
+  800×500 acotado al 50 %/55 % del área útil en pantallas pequeñas; máximo inicial de marco 85 %.
+  Se respetan parentesco, tipos especiales, ventanas fijas, hints del cliente y reglas del usuario.
+* **Traslado:** conservar tamaño y posición si cabe, permitiendo cruzar la unión; si supera el área
+  útil, reducir sólo el exceso. No agrandar en pantalla mayor ni restaurar una fracción de tamaño.
+  Eliminado el bucle permanente de 200 ms. Eventos de workspace, disposición de monitor y capas;
+  espera pendiente de arrastre a 16 ms y guarda inicial de crecimiento limitada a 2 s/50 ms.
+* **Animaciones:** etiqueta temporal propia `bwm-fitting` con regla `no_anim=true` durante 50 ms,
+  retirada por identidad y limpiada en reload. No toca overrides set_prop del usuario ni animación
+  global. Una ventana que cabe no recibe dispatchers de tamaño/posición al cambiar de monitor.
+* **Sesión:** `geometry-ready` comprobado antes; corrección Lua aplicada con `hyprctl reload`,
+  configerrors vacío. Sin recompilar/cargar plugins, reiniciar Quickshell ni cerrar apps.
+* **Comprobado:** pruebas de geometría/colocación/reglas/skins (55 casos); pruebas nuevas cubren
+  ausencia de sondeo permanente, tamaño/posición idénticos en 20 viajes cuando cabe, reducción sin
+  ampliar al volver, ajuste temporal sin animación, arrastre pausado y cancelación por identidad.
+* **Integración:** ocho escenarios en Hyprland anidado con animaciones activadas y dos salidas
+  Wayland: dos app ids arbitrarios con tamaño inicial idéntico, utilidad/transitorio, regla explícita,
+  crecimiento tardío, ventana que cabe sin cambiar tamaño en ambos sentidos, reducción mínima sin
+  ampliar al volver y limpieza del guard de animación incluso tras reload. Monitores físicos,
+  plugins diarios, hash del candidato y limpieza verificados; `nested-general.json` en build.
+* **Pendiente:** aceptación física del usuario de fluidez y comportamiento en MSI/LG. Las pruebas
+  de geometría final no certifican percepción visual. Sin commit/push.
+
+### 406. Reducir al entrar en el monitor pequeño durante el arrastre, sin salto al soltar (2026-11-28)
+
+* **Petición/comprobación física:** el paso a una pantalla mayor ya resulta cómodo, pero al pasar a
+  una menor la ventana sigue enorme hasta soltar y entonces da un tirón. Ajustar durante el gesto.
+* **Causa:** la rama `geometry.interactive` de Lua esperaba a que acabara el arrastre. Quitar su
+  interpolación no quitaba ese cambio tardío. El usuario autoriza ahora el ajuste durante movimiento;
+  sustituye la prohibición absoluta de redimensionar durante arrastre de la versión anterior.
+* **Hecho:** `src/breezebars/TraditionalDrag.hpp` (geometría propia pura) y adaptador en `main.cpp`,
+  llamado tras la entrada nativa desde `queueKWinAfterInput` de `KWinSnap.hpp`. Monitor del puntero,
+  área lógica `reserved` real y margen de la skin, marco real y min/max del cliente. Sólo reducir
+  el exceso durante MBIND_MOVE; nunca ampliar ni intervenir durante MBIND_RESIZE, fullscreen,
+  especiales, minimizadas, fijadas, geometría explícita, snapping o sus opt-outs.
+* **Agarre/animación:** preservar punto relativo del marco bajo el cursor, fijar tamaño/posición
+  con warp y rebasar mediante la API pública `updateDragWindow()` de Hyprland 0.56.2. No end/start
+  del drag, no campos privados, no mover puntero/foco ni cambiar la captura. El movimiento siguiente
+  usa el nuevo origen y no devuelve la ventana al anterior.
+* **Integración:** `drag_fit({enabled=true,margin=10})` desde el adaptador Breeze (antes del Lua del
+  usuario), capacidad `geometry.liveFit` y autorización por ventana `bwm-fit-drag`, concedida por
+  el tracker sólo a ventanas elegibles. Limpieza de marcas en reload y desactivación nativa en
+  preReload. Lua no vuelve a ajustar al soltar cuando está disponible el backend en vivo. Sin listas
+  de clases para el tamaño, nuevas dependencias, cambios de Quickshell ni mezcla con Retro.
+* **Comprobado:** 70 pruebas Python/Lua/C++/regresiones (incluyendo build y resolución de símbolos
+  del plugin y CSD); nueve escenarios en Hyprland anidado, con animaciones activadas. Fixture de
+  puntero virtual nuevo `tests/traditional_drag_input.cpp`: exige peer PID/UID de la instancia
+  desechable y configuración temporal exacta; el caso de peer erróneo se rechaza antes de crear el
+  dispositivo. Ninguna entrada se envía a la sesión diaria.
+* **Prueba del fallo y de la corrección:** con el hook deshabilitado y el botón pulsado, la ventana
+  permanece 2000×1000 al cruzar. Activándolo y moviendo 1 px, pasa a 1260×717 **antes de soltar**
+  (monitor pequeño 1280×800, reserva inferior 48 px, marco plano real de 15 px). El siguiente delta
+  (-40,+10) produce exactamente el mismo delta de ventana; al soltar no cambia posición/tamaño.
+  El retorno a la salida 2560×1440 tampoco la agranda durante el gesto. Informe con hashes y
+  geometrías en `build/traditional-geometry/nested-live-drag.json`; salidas físicas, plugins diarios
+  y limpieza conservados. Se corrigió además el fixture: su prueba de reload había retirado las
+  reglas runtime del segundo monitor y hay que restaurarlas antes del ensayo de entrada.
+* **Instalación:** `make -C src/breezebars install`, atómico, `-fno-gnu-unique` y sin símbolos UNIQUE.
+  SHA256 instalado igual al candidato probado: `be12eb9db425ed718274e9663cb16c56ece5b1ab026aed6b8d7f8e7bf346028d`.
+  Consulta real: `live-fit-pendiente-del-login`, configerrors vacío. **Esta corrección sí necesita
+  cerrar sesión y volver a entrar**: no se descargó/cargó el plugin ni se cerraron apps.
+* **Pendiente:** aceptación física MSI↔LG y comportamiento con CSD XWayland/otros marcos KDE.
+  La prueba con entrada no certifica percepción visual diaria. Sin commit/push.
+
+### 407. Dejar aire al reducir una ventana al monitor pequeño: marco máximo del 90 % (2026-11-29)
+
+* **Petición:** el usuario comprueba que se reduce al pasar de 4K a la pantalla pequeña, pero la
+  encuentra aún demasiado grande. Dejarla un poco menor, sin cambiar el gesto inmediato.
+* **Hecho:** `TraditionalDrag.hpp` sólo interviene si el marco excede el área útil; cuando ocurre,
+  limita el marco al 90 % de cada dimensión útil (antes prácticamente 100 % con margen de 10 px),
+  respetando mínimos/máximos del cliente. Una ventana que ya cabe, aunque ocupe más del 90 %, no
+  cambia. No amplía al volver, ni reduce repetidamente durante el gesto. El ajuste fuera de un
+  arrastre en el módulo Lua común usa el mismo 90 % si desborda. Sin listas de apps ni animación.
+* **Comprobado:** 31 pruebas de geometría/colocación, incluida ventana elegida manualmente por encima
+  del 90 % que ya cabe, tamaño estable tras el ajuste, agarre y mínimos. Nueve escenarios con plugin
+  real en Hyprland anidado y entrada virtual limitada a ese peer: 2000×1000 → **1134×643** mientras
+  está pulsado, frente a 1260×717 anteriores, salida pequeña 1280×800 con panel de 48 px y marco de
+  15 px. El siguiente movimiento y soltar no añaden saltos; volver a la grande no la agranda.
+  Control negativo y rechazo de peer erróneo conservados. Informe:
+  `build/traditional-geometry/nested-live-drag-90.json`. Monitores/plugins diarios y limpieza intactos.
+* **Instalación:** recompilado con `-fno-gnu-unique`, sin símbolos UNIQUE, desplegado por `make install`
+  atómico. Mismo SHA256 que el candidato probado: `a2f640f3227ce474117ca6aa8a70ef3644cac50a41ec834f57cade5b02bcb971`.
+  **Requiere volver a iniciar sesión** para sustituir el plugin ya cargado; no se hizo unload/load,
+  no se cerraron apps ni se reinició Quickshell. Sin commit/push. Pendiente valoración física del
+  nuevo margen por el usuario.
+
+
+### 408. Recuperar el tamaño anterior al volver a la pantalla grande y ajustar con Alt + clic (2026-11-29)
+
+* **Petición y aceptación física:** el usuario confirma que la reducción al entrar en la pantalla
+  pequeña es correcta; ahora pide recuperar el tamaño que tenía en la grande y el mismo
+  comportamiento con Alt + clic izquierdo. Sustituye la política de no restaurar de §405–407.
+* **Hecho:** `BwmTraditional::DragMemory` guarda dimensiones exactas anteriores a una reducción
+  automática, junto al último tamaño aplicado. Recupera esas dimensiones durante el movimiento
+  cuando caben; en una salida intermedia adapta el tamaño original sin perderlo. No amplía una
+  ventana que nunca se redujo ni guarda porcentajes. Posición anclada al punto relativo bajo el
+  puntero, warp y rebase público conservados; sin corrección Lua al soltar ni bucle permanente.
+* **Autoridad/vida:** memoria sólo en el plugin, por referencia débil nativa de ventana (no dirección
+  reutilizable ni PID solo). Un tamaño distinto del último aplicado descarta la memoria anterior;
+  también cualquier modo nativo de resize, incluso si acaba con las dimensiones anteriores.
+  Se limpia al deshabilitar el ajuste o recargar; referencias de ventanas cerradas se purgan
+  durante la entrada. Fullscreen, encaje, reglas y opt-outs siguen prevaleciendo. El ajuste Lua
+  fuera de un gesto conserva su política anterior sin memoria de restauración.
+* **Causa de Alt:** `KeybindManager` reinicia `dragThresholdReached` al procesar el bind después de
+  iniciar el drag. Con `binds:drag_threshold=0`, el movimiento nativo no vuelve a marcarlo. El
+  filtro anterior lo exigía siempre y omitía todos los ajustes con Alt. Ahora sólo lo exige
+  cuando el umbral configurado es positivo. `queueKWinAfterInput` consulta el objetivo del
+  controlador después de la entrada nativa; misma ruta para barra, petición CSD y modificador.
+  No se reescribe el bind del usuario ni se termina/reinicia el gesto.
+* **Pruebas:** 40 pruebas de geometría/colocación/CSD pasadas (incluyen compilación y ejecución de
+  la geometría C++ pura: 20 viajes sin deriva, tamaño manual, salida intermedia, área inválida).
+  Doce escenarios reales en Hyprland anidado con animaciones y entrada Wayland limitada por
+  PID/UID/configuración al hijo desechable. 2000×1000 → 1134×643 → 2000×1000 antes de soltar,
+  con barra real y Alt + clic con umbral 0 y 8 px. Tres idas/vueltas dentro de un mismo gesto y
+  otro gesto separado, delta posterior exacto, sin salto al soltar; un resize a 900×500 manda.
+  Control negativo y rechazo de peer erróneo conservados. Informe:
+  `build/traditional-geometry/nested-restore-alt.json`. Monitores/plugins diarios, hash durante el
+  ensayo y limpieza verificados. El fixture ahora incluye teclado virtual con el protocolo ya
+  vendido del host, bajo las mismas guardas previas a crear dispositivos. Sin dependencias nuevas.
+* **Instalación:** plugin compilado con `-fno-gnu-unique` e instalado sólo con `make install`
+  atómico. SHA256 instalado idéntico al candidato de los doce escenarios:
+  `8b7ee21b038605ccfed46ae8404399a95b38380d1572957a85fc404a8db02aed`. Sin símbolos UNIQUE,
+  `configerrors` vacío. Prueba adicional de build en copia y resolución de símbolos contra el
+  Hyprland instalado pasada (41 pruebas en total). **Requiere próximo login** para sustituir
+  el plugin cargado; no se hizo unload/load, reinicio de Quickshell ni cierre de apps.
+  Pendiente aceptación física MSI↔LG y otros marcos/CSD XWayland. Sin commit/push.
+
+
+### 409. Temas de Plasma con transparencias en Breeze (2026-11-29)
+
+* **Petición:** instalar temas de KDE Plasma seguros con transparencias (barra, menús y, si se puede,
+  ventanas) y comprobar que la skin Breeze los aplica bien.
+* **Instalados (sólo en el `$HOME` del usuario, no en el repo):** cuatro estilos de Plasma de la KDE
+  Store descargados por KNS en una raíz aislada (`store-compat.py`, `bubblewrap`), revisados (sólo SVG,
+  metadatos y `colors`; ningún SVG con `<script>`, `onload` ni enlaces externos) y copiados a
+  `~/.local/share/plasma/desktoptheme`: **Utterly-Round** (1901768, sigue el esquema de color),
+  **Gently** (1293160), **Layan** (1325241) y **Blur-Glassy** (1267335, claro). Kvantum **Layan /
+  LayanDark** (translúcidos con desenfoque) y esquemas `Layan`/`LayanLight` de `vinceliuice/Layan-kde`
+  `a0b6a495` (GPL-3.0, licencia copiada junto al tema) en `~/.config/Kvantum` y
+  `~/.local/share/color-schemes`; `kvantum.kvconfig` apunta a `LayanDark`. El estilo de aplicaciones
+  sigue en Breeze. Estilo de Plasma activo al terminar: Utterly-Round (antes `default`).
+* **Comprobado en la sesión:** panel nativo y Kickoff translúcidos con desenfoque y las esquinas de
+  cada tema en los cuatro estilos (capturas recortadas, borradas). Dolphin con Kvantum KvRoughGlass:
+  contenido translúcido; decoración Aurorae `Sweet-Dark-transparent` sobre kitty: barra de título
+  translúcida. Ventanas de prueba en el workspace 9, foco y workspaces devueltos, `kwinrc` igual al
+  inicial, `configerrors` vacío.
+* **Limitación encontrada (no es de BWM):** Kvantum 1.1.8 está compilado sin `USE=kde`
+  (`-DWITHOUT_KF=ON`, sin KWindowSystem): en Wayland no puede pedir desenfoque, así que las ventanas
+  translúcidas dejan ver el fondo nítido. KWindowSystem 6.29 ya pide el desenfoque por
+  `ext_background_effect_v1`, que Hyprland y `breezebars` (`blur_on_request`) atienden. Nota añadida al
+  requisito `kvantum` y tabla de `docs/REQUIREMENTS.md` regenerada. Sin contraste de KWin
+  (`[ContrastEffect]` de los temas) ni desenfoque detrás de decoraciones Aurorae translúcidas.
+* **Después:** el usuario recompiló Kvantum con `USE=kde` (enlaza `libKF6WindowSystem`). Dolphin con
+  `-style kvantum` y LayanDark en el workspace 9: contenido translúcido **con desenfoque** del fondo,
+  `no_blur=false`; ventana cerrada y vista/foco devueltos.
+* **Pendiente:** elegir Kvantum en Estilo de aplicaciones (el global sigue en Breeze); desplegables
+  de la bandeja, OSD y Alt+Tab con estos estilos sin mirar.
+
+### 410. «La aplicación no responde» al instalar un tema global desde Preferencias (2026-11-29)
+
+* **Reporte:** al instalar «Nordic bluish Plasma 6» desde Tema global → Obtener nuevos salió
+  «Application Not Responding» sobre systemsettings.
+* **Comprobado:** la instalación terminó bien. El registro KNS tiene el tema global y sus
+  dependencias (esquemas, cuatro estilos Nordic, Aurorae, iconos, cursores, fondos y los dos plasmoides).
+  Sólo falta la de SDDM: `sddmtheme.knsrc` no existe sin sddm-kcm, y BWM usa su propio SDDM.
+  systemsettings volvió a su bucle de eventos sin el aviso; el tema aparece en `plasma-theme.py list
+  lookandfeel` y su `ColorScheme=nordic-bluish` se resuelve por el `Name` de `nordicbluish.colors`.
+  KPackage instala las dependencias en un hilo y con `knshandler` por paquete (kpackage 6.29.0).
+  No se pudo ver qué bloqueó el hilo principal (Yama `ptrace_scope=1`).
+* **Causa del aviso:** `ANRManager` de Hyprland 0.56.2 hace ping cada 1,5 s y BWM avisaba tras 5 pings
+  perdidos (~7,5 s). KWin 6.7.5 sólo hace ping al activar o cerrar una ventana, así que en Plasma la
+  misma pausa no muestra nada. Breeze sube `misc.anr_missed_pings` a 20 (~30 s) en
+  `skins/plasma/hypr/misc.lua`; `appearance.lua` repone 5 al cambiar de skin y Retro sigue con 3.
+  Recarga sin errores, valor 20 en la sesión y pruebas del puente/sombras/Retro 42/42.
+* **Pendiente:** aplicar el tema desde Preferencias y verlo en la sesión.
+
+### 411. Temas globales como en la captura del autor y bordes del desenfoque (2026-11-29)
+
+* **Petición:** con Sweet Ambar Blue aplicado, Dolphin no se veía como en la captura del autor
+  (transparencia, iconos), el lanzador era otro, y el panel flotante tenía esquinas escalonadas
+  con un borde oscuro «del tema anterior».
+* **Lo que trae el paquete:** `contents/defaults` (Kvantum como estilo, esquema, candy-icons,
+  cursor, estilo de Plasma, Aurorae) y dependencias KNS (Andromeda y KDE Control Station incluidos).
+  **No trae `layout.js` ni tema Kvantum**: la captura muestra el escritorio personal del autor, con
+  Andromeda colocado a mano y el Kvantum de Sweet instalado aparte. En Plasma tampoco cambia el
+  lanzador al aplicarlo; Andromeda se puede poner con «Mostrar alternativas» del panel.
+* **Kvantum:** instalados en `~/.config/Kvantum` (sin pisar nada, licencia GPL-3 copiada) los
+  Kvantum oficiales de EliverLara: Sweet y Sweet-transparent-toolbar (`nova` 75a5441), Sweet-Mars
+  y su variante (`mars` 72f4396), Sweet-Ambar-Blue (`Ambar-Blue` df37b2f) y seis Nordic (`master`
+  be5bda3). Revisados: sólo SVG y `.kvconfig`, sin scripts ni enlaces externos.
+  `kde-config-bridge.py` (`sync_kvantum`, dentro de `reconcile`) recuerda el tema global anterior y,
+  sólo cuando cambia y el estilo efectivo es Kvantum, pone en `kvantum.kvconfig` el tema Kvantum
+  cuyo nombre coincide con el id o el `Name` del paquete (sin mayúsculas ni signos), conservando
+  las demás claves. Sin coincidencia no toca nada; la elección manual posterior se respeta hasta el
+  siguiente cambio de tema global. Plasma no hace esto (su formato no tiene campo de Kvantum). Las
+  apps ya abiertas cargan el tema Kvantum al reiniciarse, como con Kvantum Manager.
+* **`plasma-theme.py current`** leía sólo el `kdeglobals` del usuario y decía `widgetStyle: Breeze`;
+  Plasma 6 deja lo del tema global en `kdedefaults` y KConfig quita del usuario lo que coincide.
+  `kread` sigue ahora usuario → `kdedefaults`.
+* **Bordes del panel:** el host pide el desenfoque con la región de KSvg (`panelMask`, como
+  PanelView); es de píxeles enteros y en muchos temas no sigue la curva del marco, así que el
+  desenfoque asomaba escalonado fuera de las esquinas. KWin 6.7.5 sólo redondea el desenfoque de
+  ventanas decoradas (`borderRadius`). Hyprland 0.56.2 recorta el desenfoque con un stencil por alfa
+  si la capa tiene `ignore_alpha`: nueva regla `breeze-native-blur-shape` (0,01) para panel,
+  desplegables, explorador de widgets, avisos, vista general y salida del host. El borde «del tema
+  anterior» desapareció también al reiniciar el host; no se reprodujo al alternar estilos después.
+* **Comprobado en la sesión:** capturas ampliadas de las esquinas del panel y de Kickoff (sin
+  escalones, curva suave); Nordic bluish → Kvantum Nordic-bluish → Sweet Ambar Blue → Kvantum
+  Sweet-Ambar-Blue con el puente real; Dolphin nuevo lanzado desde Hyprland en el workspace 9 con
+  Kvantum Sweet Ambar Blue translúcido y desenfocado, Aurorae de Sweet e iconos candy (cerrado,
+  vista y foco devueltos). Pruebas del puente 23/23 (nueva de Kvantum), temas/sombras 38/38,
+  `configerrors` vacío. Capturas borradas.
+* **Pendiente:** el Dolphin que ya tenía abierto el usuario sigue con LayanDark hasta reiniciarlo;
+  sin mirar desplegables de la bandeja ni avisos con la regla nueva.
+* **Después, bordes de ventanas:** kitty (SSD) y Dolphin con Kvantum translúcido y Aurorae
+  Sweet-ambar-blue en el workspace 9, esquinas ampliadas 8×: redondeo de marco y barra suavizado,
+  sin escalones, e idénticas con y sin desenfoque (el desenfoque no asoma fuera del marco). Sin
+  cambios necesarios. El primer Dolphin de prueba desapareció a los pocos segundos sin volcado ni
+  registro; no se reprodujo al repetir (vivo tras mover y mostrar el workspace). Ventanas cerradas,
+  vista y foco devueltos.
+
+### 412. Desenfoque de Breeze fiel a KWin 6.7.5 y retirada del recorte por alfa (2026-11-29)
+
+* **Corrección del usuario:** la regla `breeze-native-blur-shape` (`ignore_alpha` 0,01, §411) hacía
+  el panel más grande que el tema: desenfocaba también el contorno y los píxeles suavizados que
+  quedan fuera de la máscara KSvg. Retirada: el desenfoque vuelve a ser exactamente la máscara del
+  tema (como PanelView/KWin), sin tocar el tema.
+* **Causa real del ribete oscuro/escalonado:** medido píxel a píxel con y sin desenfoque, la
+  región de desenfoque es la máscara del tema (Sweet Ambar Blue: esquinas `mask-*` de 6×6, radio ~5)
+  y el marco dibujado se sale ~1 px (contorno y suavizado). Esos píxeles quedan sin desenfocar;
+  BWM aclaraba el desenfoque (§402: contraste 1,15, brillo 1,35, vibrancia 0,6) y el escalón de la
+  máscara se veía como un ribete oscuro. **KWin 6.7.5 no tiene efecto de contraste**
+  (`plugins/backgroundcontrast` no existe; `[ContrastEffect]` de los temas ya no se usa): su
+  desenfoque sólo aplica `colorTransformMatrix(Saturation/100, 1.0)` (kcfg: Saturation 150,
+  NoiseStrength 5, sin brillo). El comentario de §402 sobre `org_kde_kwin_contrast_manager` era falso
+  para 6.7.5.
+* **Hecho:** el puente exporta `blurSaturation` de `kwinrc [Effect-blur] Saturation`; `kwin.lua`
+  pone contraste 1, brillo 1 y vibrancia `0,24 × (saturación − 1)`, oscuridad 1. Ajuste calculado
+  replicando en Python el sombreador `blur1.glsl` de Hyprland 0.56.2 y la matriz de KWin sobre 3000
+  colores de los fondos del usuario: error medio 3,1/255 a 150 % (§402 daba 12,2/255 sólo de color).
+  Pruebas del puente/sombras/temas 38/38; aplicado en la sesión (`getoption`), `configerrors` vacío.
+* **Referencia nativa:** nuevo `src/bwm-plasma-host/check-panel-theme-reference.py` (KWin
+  `--virtual` + plasmashell 6.7.5, XDG/D-Bus/Wayland privados, estilo copiado, sin tocar la sesión;
+  captura con el cliente de `tests/r5_reference_client.cpp`). Con Sweet Ambar Blue, el fondo del
+  usuario y 2560×1440: interior del panel en luminancia 12–13 (casi igual que sin desenfoque),
+  contorno 24 y esquinas 7–12, sin ribete.
+* **Diferencia que queda (sin resolver):** en la sesión, con los parámetros nuevos, el interior
+  desenfocado sale ~19–24 frente a 12 sin desenfoque (menos pasadas lo bajan sólo a 19). KWin lee
+  el fondo sólo hasta la región + 150 px; Hyprland desenfoca toda la pantalla, así que el amarillo
+  lejano entra en el panel y el borde de la máscara aún se nota algo. La calibración de §329
+  (pasadas = iteraciones + 3) se hizo con tablero/cuadrantes y no cubre este caso. Siguiente paso:
+  medir el radio frente a KWin con un borde contrastado lejos de la región en compositores
+  aislados (`check-r6-surfaces.py --blur-pattern edge`) antes de cambiar las pasadas. Las pruebas en
+  vivo se pararon porque el usuario tenía una ventana de virt-manager sobre el panel.
+
+
+### 413. Temas de Plasma: máscara antigua real, Kvantum en vivo y carpetas XDG (2026-11-29)
+
+* **Petición:** corregir compatibilidad de la barra, transparencias, lanzador y Dolphin con Sweet
+  y otros temas, conservando el formato original. La conversación anterior se leyó como contexto.
+* **Máscara reproducida:** en vistas nativas reutilizadas, Sweet Ambar Blue → Nordic y
+  Layan → Utterly-Round pintaban el SVG nuevo pero retenían una región del estilo anterior.
+  KSvg 6.29 conserva `maskFrame` con la misma ruta lógica/tamaño/bordes; `clearCache()` borra
+  imágenes, pero no sus márgenes. El host usa un lector `FrameSvg` nuevo con los datos públicos
+  del fondo original (incluido prefijo, image set, tamaño, escala y colores), renovado por eventos
+  de tema/SVG. No modifica QML/temas, radios ni geometrías pintadas. Se excluyen los pequeños
+  FrameSvgItems de medición del Panel.qml; hay reserva al contrato original si cambia su estructura.
+* **Matriz nativa:** `check-native-theme-cycle.py`, raíces XDG privadas y renderizado Qt offscreen:
+  15 estilos distintos, 17 pasos (default, Sweet, Sweet-Ambar-Blue, Sweet-mars, las seis
+  variantes Nordic (base/solid/bluish/darker), Layan, Gently, Blur-Glassy, Utterly-Round,
+  Se7enAeroStyle, vuelta a Sweet/default). Panel reutilizado frente a fresco: mismos píxeles,
+  máscara efectiva, márgenes y máscara original del fresco; PopupPlasmaWindow moderno idéntico;
+  Dialog antiguo idéntico al reabrirlo (su ciclo nativo de cálculo de tamaño). Cuatro bordes sin
+  bucles de binding. 4/4 QtTest. No acredita interacción ni desenfoque del compositor.
+* **Desenfoque:** nuevo patrón `distant` en el arnés R6: zona amarilla a 210 px del área pedida.
+  Siete pasadas contaminaban hasta 37/255; cuatro dan 2/255. Se quitan las tres pasadas extra de
+  `kwin.lua`. Contraste/brillo neutros de §412 conservados. Hay compromiso medido: cuadrantes
+  pasan de máximo 2 a 17/255; tablero 6/255 a escala 1 y 5/255 a 1,5. La captura por región y
+  los shaders de KWin no son los de Hyprland; no se declara paridad exacta. Ensayos distant y
+  edge con limpieza/sesión aprobadas; tablero pasó píxeles y limpieza pero el control global
+  detectó movimiento del cursor, así que ese informe completo no se marca aprobado.
+* **Kvantum:** KDE 6.7.5 evita recrear el mismo QStyle; cambiar sólo el archivo Kvantum dejaba
+  procesos abiertos con el tema anterior. Nuevo plugin genérico Qt 6 `src/bwm-qt-style-sync`,
+  GPL propio, sólo entorno Breeze: recrea únicamente Kvantum activo cuando cambia su selector.
+  Respeta proxies, estilos propios, `-style` y `QT_STYLE_OVERRIDE`; admite kvantum-dark.
+  Se descartó un watcher por app por la cuota inotify del equipo: el puente KDE observa el
+  selector una sola vez y avisa por `org.bwm.QtStyleSync.configChanged`. Avisos coalescidos y
+  reintentados; cambios manuales del selector también se propagan. El puente reconoce asimismo
+  temas en el formato `themes/<nombre>/Kvantum` y activar Kvantum después del mismo tema global.
+  El aplicador/restauración emite StyleChanged. Rutas/plugins del usuario conservados entre skins;
+  entorno de lanzamientos nativos ampliado con compatibilidad para contextos de hosts anteriores.
+* **Dolphin real privado:** Sweet → Sweet Mars → Sweet, mismo PID/ventana; cambian 411 795 píxeles
+  y al volver hay 0 diferentes. Raíces, bus y KWin virtual propios; no se cerró ningún Dolphin
+  del usuario. 5 escenarios Qt con control sin plugin, vuelta exacta, no duplicación y opt-outs.
+* **Iconos:** corrección de §411: Candy instalado sí aporta las carpetas morada/rosa de la
+  referencia (verificadas en la captura privada de Dolphin). En el equipo `user-dirs.dirs` sólo
+  tenía Plantillas y `xdg-user-dir DOCUMENTS/DOWNLOAD` devolvía HOME. Nueva utilidad común
+  `bwm-user-dirs.py` completa sólo roles ausentes cuyos defaults ya existen, con la herramienta
+  XDG nativa; sin crear/mover carpetas, respeta enlaces y todos los roles configurados.
+  Ejecutada en el equipo y conectada a instalador/autostart; requisito XDG ahora común recomendado.
+* **Validación Python:** 56 pruebas de puente, temas, sombras, lanzamientos, manifiestos,
+  entorno Qt y roles XDG; sintaxis Python/bash y diff propio sin errores. Requisitos del auxiliar
+  y compilación declarados; tabla regenerada. No se hizo commit ni push.
+* **Despliegue:** auxiliar Qt instalado con temporal + mv; anfitrión probado instalado mediante
+  `install_binary` apuntado al build de pruebas, SHA256 idéntico al candidato. Recarga de Hyprland
+  con 4 pasadas y sin configerrors; entorno de activación con el plugin y su ruta, puente
+  reiniciado; host nuevo PID 295083, ready, con el auxiliar cargado. No se cambió el tema activo
+  Sweet. La validación diaria es de proceso/configuración; no una nueva comparación visual.
+  El relevo de notificaciones reinició también Quickshell mediante la ruta de mantenimiento:
+  verificada una sola instancia `ii` (PID 295163). Comparación antes/después: 0 ventanas perdidas
+  y 0 geometrías/workspaces alterados. Roles XDG y requisitos del auxiliar comprobados en OK.
+* **Límites:** procesos Qt anteriores al auxiliar necesitan abrirse de nuevo una vez para
+  cargarlo; no hay inyección ni cierre automático. No cubre Qt 5/Flatpak automáticamente ni
+  cambios internos de SVG Kvantum sin tocar el selector. No instala dependencias ausentes ni
+  efectos/plugins KWin no portados. Informe: `docs/BREEZE_THEME_COMPATIBILITY.md`.

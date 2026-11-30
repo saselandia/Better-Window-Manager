@@ -36,7 +36,7 @@ target_sources(bwm-plasma-configuration PRIVATE taskthumbnail.cpp tasklauncher.c
 target_sources(bwm-plasma-configuration PRIVATE panelclone.cpp alternativeshelper.cpp desktopviewhost.cpp containmentconfigview.cpp currentcontainmentactionsmodel.cpp layouttemplate.cpp)
 target_sources(bwm-plasma-configuration PRIVATE containmentmanagement.cpp ../bwm-kcmhost/themehost.cpp ../bwm-kcmhost/themehost.h)
 target_include_directories(bwm-plasma-configuration PRIVATE ../bwm-kcmhost)
-target_sources(bwm-plasma-configuration PRIVATE panelshadows.cpp notificationhost.cpp wallpaperbridge.cpp sessionprofile.cpp lookandfeellayout.cpp sessionui.cpp expolayout.cpp overviewhost.cpp screenedges.cpp)
+target_sources(bwm-plasma-configuration PRIVATE panelshadows.cpp notificationhost.cpp wallpaperbridge.cpp sessionprofile.cpp lookandfeellayout.cpp sessionui.cpp expolayout.cpp overviewhost.cpp screenedges.cpp themeeffectpolicy.cpp)
 target_compile_definitions(bwm-plasma-configuration PRIVATE BWM_TASK_THUMBNAIL_QML="${CMAKE_CURRENT_SOURCE_DIR}/qml/TaskThumbnail.qml"
     BWM_SHELL_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shell"
     BWM_SESSION_UI_HELPER="${CMAKE_CURRENT_SOURCE_DIR}/../../config/hypr/skins/plasma/scripts/session-ui.py"

@@ -138,15 +138,6 @@
         },
         "float": true
     },
-    "steam_main": {
-        "name": "persist_steam_main",
-        "description": "Steam (Ventana Principal)",
-        "match": {
-            "class": "^steam$",
-            "title": "^Steam$"
-        },
-        "float": true
-    },
     "steam_grand_theft_auto_san_andreas_the_definitive_edition": {
         "name": "persist_steam_grand_theft_auto_san_andreas_the_definitive_edition",
         "description": "Steam (Grand Theft Auto: San Andreas - The Definitive Edition)",
@@ -169,6 +160,31 @@
         "description": "firefox-bin",
         "match": {
             "class": "^firefox\\-bin$"
+        },
+        "float": true
+    },
+    "com_anthropic_claude": {
+        "name": "persist_com_anthropic_claude",
+        "description": "com.anthropic.Claude",
+        "match": {
+            "class": "^com\\.anthropic\\.Claude$"
+        },
+        "float": true
+    },
+    "steam_main": {
+        "name": "persist_steam_main",
+        "description": "Steam (Ventana Principal)",
+        "match": {
+            "class": "^steam$",
+            "title": "^Steam$"
+        },
+        "float": true
+    },
+    "antigravity": {
+        "name": "persist_antigravity",
+        "description": "antigravity",
+        "match": {
+            "class": "^antigravity$"
         },
         "float": true
     }

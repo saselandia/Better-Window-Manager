@@ -201,7 +201,9 @@ class PlasmaThemeTest(unittest.TestCase):
         self.assertEqual(self.mod.apply_colors("NoSuchScheme"), 1)
 
     def test_lookandfeel_skips_cursor_and_wallpaper(self):
-        self.assertEqual(self.mod.apply_lookandfeel("test.light", sync_after=False), 0)
+        with mock.patch.object(self.mod, "notify_style") as style:
+            self.assertEqual(self.mod.apply_lookandfeel("test.light", sync_after=False), 0)
+        style.assert_called_once_with()
         k = ini(self.config / "kdeglobals")
         self.assertEqual(k["General"]["ColorScheme"], "TestLight")
         self.assertEqual(k["Icons"]["Theme"], "test-icons")

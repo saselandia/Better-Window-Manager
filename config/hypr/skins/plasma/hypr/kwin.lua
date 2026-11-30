@@ -8,12 +8,17 @@ local native_snap = not (hl.plugin and hl.plugin.breezebars and hl.plugin.breeze
 
 -- KWin's blur effect (plugins/blur, 6.7.5): only surfaces that ask for it are blurred
 -- (ext_background_effect_v1; Hyprland does the same for layers). Both are dual Kawase with the
--- same kernels but step differently per pass: BlurStrength picks KWin's iterations/offset
--- (initBlurStrengthValues) and Hyprland gets three more passes at that offset, the closest match
--- measured at the default strength 15 (docs/BREEZE_R6_RESULTS.md, iteration 6).
--- Hyprland does not implement org_kde_kwin_contrast_manager (KWin's BackgroundContrast effect,
--- which Breeze uses behind translucent panels/popups), so a mild contrast/brightness/vibrancy
--- boost compensates for it on translucent surfaces (opaque panels paint alpha 1.0).
+-- different sampling offsets and capture bounds. Keep KWin's iteration count:
+-- adding three passes matched a tiny checkerboard but pulled distant wallpaper
+-- colours into panels/popups (37/255 error versus 2/255 with four passes in the
+-- distant-colour fixture). This bounds the kernel; it does not reproduce KWin's
+-- per-region capture or its shader exactly (docs/BREEZE_THEME_COMPATIBILITY.md).
+-- KWin 6.7.5 has no separate background-contrast effect: its blur only applies a saturation
+-- matrix (kwinrc [Effect-blur] Saturation, default 150 %) with contrast 1 and no brightness.
+-- Contrast and brightness stay neutral here as well: boosting them made the blurred area lighter
+-- than the unblurred pixels around a Plasma style's mask, which showed its stepped edge. Hyprland
+-- has no linear saturation; its vibrancy is fitted to KWin's matrix (0.24 per extra 100 %,
+-- darkness 1: mean 3.1/255 at 150 % over wallpaper colours, BWM_CONTEXT §412).
 local kwin_blur = { { 1, 1.5 }, { 1, 2 }, { 2, 2.5 }, { 2, 3 }, { 3, 2.6 }, { 3, 3.2 }, { 3, 3.8 },
     { 3, 4.4 }, { 3, 5 }, { 4, 23 / 6 }, { 4, 14 / 3 }, { 4, 5.5 }, { 4, 19 / 3 }, { 4, 43 / 6 }, { 4, 8 } }
 local blur_step = kwin_blur[math.max(1, math.min(15, math.floor(k.blurStrength or 15)))]
@@ -21,9 +26,10 @@ hl.config({
     input = { follow_mouse = follows and 1 or 2 },
     decoration = { blur = {
         enabled = k.blur ~= false,
-        passes = math.min(8, blur_step[1] + 3),
+        passes = blur_step[1],
         size = math.floor(blur_step[2] + 0.5),
-        noise = 0, contrast = 1.15, brightness = 1.35, vibrancy = 0.6, vibrancy_darkness = 0.35,
+        noise = 0, contrast = 1, brightness = 1,
+        vibrancy = math.max(0, 0.24 * ((k.blurSaturation or 150) / 100 - 1)), vibrancy_darkness = 1,
         new_optimizations = true, ignore_opacity = true, xray = false, popups = false,
     } },
     general = { snap = {

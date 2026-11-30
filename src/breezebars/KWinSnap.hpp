@@ -27,6 +27,8 @@
 #include <optional>
 #include <cstdlib>
 
+void bwmFitTraditionalDrag(PHLWINDOW window,const Vector2D& pointer);
+
 // In-memory store of pre-snap floating window sizes
 #define g_preSnapSizes g_plasmaPreSnapSizes
 inline std::unordered_map<uintptr_t, Vector2D> g_plasmaPreSnapSizes;
@@ -252,12 +254,18 @@ inline void queueKWinAfterInput(PHLWINDOW moving) {
     g_kwinAfterInput=g_pEventLoopManager->doLaterLock([weak] {
         g_kwinAfterInput.reset();
         if(!g_pGlobalState||!g_pGlobalState->config.enabled->value())return;
-        if(auto w=weak.lock();Desktop::View::validMapped(w)) {
+        // Resolve the controller after native input has run: modifier+button moves may
+        // establish their target after our mouse listener. Share the same path with bars/CSD.
+        const auto& controller=g_layoutManager->dragController();
+        auto w=controller&&controller->target()?controller->target()->window():weak.lock();
+        if(Desktop::View::validMapped(w)) {
+            bwmFitTraditionalDrag(w,g_pInputManager->getMouseCoordsInternal());
             bool dragging=false;
             for(auto& b:g_pGlobalState->bars)if(b&&b->getOwner()==w&&b->isDragging())dragging=true;
-            const auto& controller=g_layoutManager->dragController();
             if(controller&&controller->mode()==MBIND_MOVE&&controller->target()&&controller->target()->window()==w)dragging=true;
-            if(dragging)applyKWinMagnet(w,g_pInputManager->getMouseCoordsInternal());
+            if(dragging) {
+                applyKWinMagnet(w,g_pInputManager->getMouseCoordsInternal());
+            }
         }
         syncAdjacentResize();
     });

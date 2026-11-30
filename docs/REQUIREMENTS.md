@@ -63,6 +63,7 @@ compilarlos o usar sus repositorios de terceros.
 | Firefox | Navegador tematizado (userChrome + Pywalfox) | `www-client/firefox-bin` | `firefox` | `firefox` | `MozillaFirefox` | `firefox-esr` |
 | Flatpak | Vesktop, Spotify, Stremio… tematizados con overrides | `sys-apps/flatpak` | `flatpak` | `flatpak` | `flatpak` | `flatpak` |
 | FFmpeg | Primer fotograma y miniaturas de los fondos de vídeo; miniaturas del selector de fondos rofi | `media-video/ffmpeg` | `ffmpeg` | `ffmpeg-free` | `ffmpeg` | `ffmpeg` |
+| xdg-user-dirs | Identidad e iconos de las carpetas estándar en Dolphin/Nautilus y directorio de plantillas; conserva las rutas configuradas por el usuario | `x11-misc/xdg-user-dirs` | `xdg-user-dirs` | `xdg-user-dirs` | `xdg-user-dirs` | `xdg-user-dirs` |
 
 ## Referencias de versiones de BWMenu
 
@@ -151,7 +152,7 @@ Son las versiones registradas en el entorno local de BWM, no las últimas public
 | Modelo MPRIS de Plasma | 6.7.5 | — |
 | Calendario de Plasma | 6.7.5 | — |
 | Componentes de notificaciones KDE (sin servidor) | 6.7.5 | — |
-| Módulo QML org.bwm.kcm (bwm-kcmhost) | 2 | 2 |
+| Módulo QML org.bwm.kcm (bwm-kcmhost) | 3 | 3 |
 | Agente polkit de KDE | 6.7.5 | — |
 | KRunner | 6.7.5 | — |
 | Resultados de KRunner | 6.7.5 | — |
@@ -212,7 +213,7 @@ Imita **Omarchy 4 (basecamp/omarchy, rama quattro)**. El shell de Omarchy: su ba
 | Nautilus | Gestor de archivos de la skin Retro (Omarchy) (Alt+E), con favoritos sincronizados con Dolphin | `gnome-base/nautilus` | `nautilus` | `nautilus` | `nautilus` | `nautilus` |
 | nautilus-python | Carga las extensiones de Omarchy en Nautilus (LocalSend y Transcode en el menú contextual) | `dev-python/nautilus-python` | `nautilus-python` | `nautilus-python` | `python3-nautilus` | `python3-nautilus` |
 | Sushi (vista previa de Nautilus) | Vista previa rápida de archivos pulsando Espacio en Nautilus, como en Omarchy | `gnome-extra/sushi` | `sushi` | `sushi` | `sushi` | `gnome-sushi` |
-| xdg-user-dirs | Directorio estándar de plantillas de Nautilus para Nuevo documento, conservando la ruta del usuario | `x11-misc/xdg-user-dirs` | `xdg-user-dirs` | `xdg-user-dirs` | `xdg-user-dirs` | `xdg-user-dirs` |
+| xdg-user-dirs | Identidad e iconos de las carpetas estándar en Dolphin/Nautilus y directorio de plantillas; conserva las rutas configuradas por el usuario | `x11-misc/xdg-user-dirs` | `xdg-user-dirs` | `xdg-user-dirs` | `xdg-user-dirs` | `xdg-user-dirs` |
 | Iconos Adwaita | Iconos originales de GTK/Nautilus en Omarchy quattro (Retro) | `x11-themes/adwaita-icon-theme` | `adwaita-icon-theme` | `adwaita-icon-theme` | `adwaita-icon-theme` | `adwaita-icon-theme` |
 | Iconos Yaru (temas de Omarchy con icons.theme) | Iconos originales indicados por los temas incluidos y de la comunidad de Omarchy, sin sustituirlos por Papirus | — | — | — | — | `yaru-theme-icon` |
 | ffmpegthumbnailer | Miniaturas de vídeo en Nautilus (como en Omarchy) | `media-video/ffmpegthumbnailer` | `ffmpegthumbnailer` | `ffmpegthumbnailer` | `ffmpegthumbnailer` | `ffmpegthumbnailer` |
@@ -293,10 +294,12 @@ Imita **KDE Plasma 6 (Breeze)**. Panel flotante, Kickoff, applets de red/Bluetoo
 | Preferencias del sistema de KDE | Base de las Preferencias del sistema de Breeze (KCMs con kcmshell6) | `kde-plasma/systemsettings` | `systemsettings` | `plasma-systemsettings` | — | `systemsettings` |
 | BluezQt | Modelos de Bluetooth del applet de Plasma (org.kde.bluezqt) | `kde-frameworks/bluez-qt` | `bluez-qt` | `kf6-bluez-qt` | — | — |
 | Bluedevil (applet Bluetooth nativo de Plasma) | Aporta el plasmoide org.kde.plasma.bluetooth en la bandeja nativa de bwm-plasma-host; kde-config-bridge desactiva su módulo kded para no duplicar servicios | `kde-plasma/bluedevil` | `bluedevil` | `bluedevil` | `bluedevil6` | `bluedevil` |
-| Kvantum (estilo de widgets Qt) | Muchos temas globales de la KDE Store (Sweet, Layan…) piden el estilo de aplicaciones Kvantum; sin él las apps Qt vuelven a Breeze/Fusion | `x11-themes/kvantum` | `kvantum` | `kvantum` | — | — |
+| Kvantum (estilo de widgets Qt) | Muchos temas globales de la KDE Store (Sweet, Layan…) piden el estilo de aplicaciones Kvantum; sin él las apps Qt vuelven a Breeze/Fusion. Para ventanas translúcidas con desenfoque en Wayland hace falta Kvantum con KWindowSystem (USE=kde en Gentoo); sin él son transparentes sin desenfoque | `x11-themes/kvantum` | `kvantum` | `kvantum` | — | — |
 | Gestor de actividades de KDE | Favoritos y recientes del Kickoff de Breeze (KActivities, el formato de Plasma) | `kde-plasma/kactivitymanagerd` | `kactivitymanagerd` | `kactivitymanagerd` | — | `kactivitymanagerd` |
 | Auxiliar de decoraciones de BWM (bwm-decorator) | Dibuja las decoraciones reales de KDE (Breeze, Aurorae, de terceros) para las barras de título de Breeze | — | — | — | — | — |
 | Módulo QML org.bwm.kcm (bwm-kcmhost) | Incrusta los KCM reales de Plasma (colores, estilo, decoraciones, tema global, iconos, fuentes…) en las Preferencias del sistema de Breeze | — | — | — | — | — |
+| Recarga de temas Kvantum en las aplicaciones Qt | Actualiza Dolphin y otras aplicaciones Qt abiertas cuando cambia el tema Kvantum, sin reiniciarlas | — | — | — | — | — |
+| Compilar la recarga de estilos Qt de Breeze | Plugin genérico de Qt con Widgets, D-Bus y KConfig; no modifica KDE ni Kvantum | `dev-qt/qtbase` `kde-frameworks/kconfig` `dev-build/cmake` | `qt6-base` `kconfig` `cmake` | `qt6-qtbase-devel` `kf6-kconfig-devel` `cmake` `gcc-c++` `make` | `qt6-widgets-devel` `qt6-dbus-devel` `kf6-kconfig-devel` `cmake` `gcc-c++` `make` | `qt6-base-dev` `libkf6config-dev` `cmake` `build-essential` |
 | KCM nativos de BWM para System Settings | 10 módulos nativos BWM (kcm_bwm_*) y descubrimiento de configuradores en Preferencias del sistema real de KDE | — | — | — | — | — |
 | Compilación de KCM nativos BWM (Qt Widgets y KF6) | Construye los módulos nativos experimentales para System Settings real | `dev-qt/qtbase` `kde-frameworks/kcmutils` `kde-frameworks/ki18n` `kde-frameworks/kcoreaddons` `dev-build/cmake` | `qt6-base` `kcmutils` `ki18n` `kcoreaddons` `cmake` | `qt6-qtbase-devel` `kf6-kcmutils-devel` `kf6-ki18n-devel` `kf6-kcoreaddons-devel` `cmake` | `qt6-base-devel` `kf6-kcmutils-devel` `kf6-ki18n-devel` `kf6-kcoreaddons-devel` `cmake` | `qt6-base-dev` `libkf6kcmutils-dev` `libkf6i18n-dev` `libkf6coreaddons-dev` `cmake` |
 | Anfitrión de módulos de configuración KDE 6 | Abrir el editor original de reglas de KWin desde los menús de Breeze | `kde-frameworks/kcmutils` | `kcmutils` | `kf6-kcmutils` | `kf6-kcmutils` | `libkf6kcmutils-bin` |
