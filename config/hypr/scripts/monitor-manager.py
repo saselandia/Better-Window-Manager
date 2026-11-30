@@ -425,6 +425,90 @@ def write_monitors_lua(monitors):
     # Recargar Hyprland
     subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+def _has_lid_switch():
+    try:
+        return any(name.startswith("LID") for name in os.listdir("/proc/acpi/button/lid"))
+    except OSError:
+        return False
+
+
+def choose_scale(width, height, phys_w, phys_h, internal=False, has_lid=False):
+    """OutputConfigurationStore::chooseScale de KWin 6.7.5: la escala que KDE da a una
+    pantalla nueva según su densidad (96 ppp = 1x en un monitor, 125 en un portátil,
+    30,5 en una TV de más de 500 mm de alto), sin bajar de 800 px lógicos."""
+    if not phys_w or not phys_h or phys_w < 3 or phys_h < 3:
+        return 1.0
+    if internal:
+        target, min_size = (125.0, 800.0) if has_lid else (150.0, 360.0)
+    else:
+        target = 30.5 if phys_h > 500 else 96.0
+        min_size = 800.0
+    clamp = lambda v, lo, hi: max(lo, min(hi, v))
+    scale_x = clamp((width / (phys_w / 25.4)) / target, 1.0, clamp(width / min_size, 1.0, 3.0))
+    scale_y = clamp((height / (phys_h / 25.4)) / target, 1.0, clamp(height / min_size, 1.0, 3.0))
+    scale = round(100.0 * min(scale_x, scale_y) / 5) * 5 / 100.0
+    if scale < 1.20:
+        return 1.0
+    whole = round(scale)
+    return float(whole) if abs(whole - scale) < 0.06 else scale
+
+
+def hyprland_scale(width, height, scale):
+    """La escala que Hyprland 0.56.2 aplicará de verdad (CMonitor::applyMonitorRule):
+    si deja píxeles lógicos fraccionarios busca el divisor exacto más cercano en
+    pasos de 1/120, probando primero hacia arriba."""
+    def clean(s):
+        return width / s == round(width / s) and height / s == round(height / s)
+    if clean(scale):
+        return scale
+    step = float(round(scale * 120.0))
+    if clean(step / 120.0):
+        return step / 120.0
+    for i in range(1, 90):
+        if clean((step + i) / 120.0):
+            return (step + i) / 120.0
+        if clean((step - i) / 120.0):
+            return (step - i) / 120.0
+    return scale
+
+
+def is_internal_output(name):
+    return name.split("-", 1)[0] in ("eDP", "LVDS", "DSI")
+
+
+def adopt_new_monitors(data=None):
+    """Monitores conectados sin configuración guardada: escala como la elegiría KDE.
+    Los que ya están en monitors_layout.json (elegidos por el usuario o por esta
+    función) no se tocan nunca. Devuelve los monitores adoptados."""
+    if data is None:
+        try:
+            data = json.loads(subprocess.check_output(["hyprctl", "monitors", "all", "-j"],
+                                                      stderr=subprocess.DEVNULL).decode("utf-8"))
+        except Exception:
+            return []
+    if not os.path.exists(LAYOUT_PATH):
+        layout_cfg = {}
+    else:
+        layout_cfg = load_layout_config()
+    adopted = {}
+    for m in data:
+        if m.get("disabled") or not m.get("width") or not m.get("height"):
+            continue
+        if layout_cfg.get(monitor_selector(m)) or layout_cfg.get(m.get("name", "")):
+            continue
+        wanted = choose_scale(m["width"], m["height"], m.get("physicalWidth", 0), m.get("physicalHeight", 0),
+                              internal=is_internal_output(m.get("name", "")), has_lid=_has_lid_switch())
+        adopted[m.get("name")] = hyprland_scale(m["width"], m["height"], wanted)
+    if not adopted:
+        return []
+    mons = get_monitors(with_brightness=False)
+    for mon in mons:
+        if mon["name"] in adopted:
+            mon["scale"] = adopted[mon["name"]]
+    write_monitors_lua(mons)
+    return [{"monitor": name, "scale": scale} for name, scale in adopted.items()]
+
+
 def find_target_monitor(monitors, name_or_desc):
     target = None
     for m in monitors:
@@ -438,6 +522,7 @@ def main():
 
     subparsers.add_parser("list", help="Lista los monitores conectados en JSON")
     subparsers.add_parser("get-state", help="Devuelve el estado completo (monitores, brillo, luz nocturna) en JSON")
+    subparsers.add_parser("adopt-new", help="Da a los monitores sin configuración guardada la escala que elegiría KDE")
 
     mode_parser = subparsers.add_parser("set-mode", help="Establece resolución y tasa de refresco")
     mode_parser.add_argument("monitor", help="Nombre o descripción del monitor")
@@ -510,6 +595,9 @@ def main():
         name = target["name"] if target else args.monitor
         b = get_monitor_brightness(name)
         print(json.dumps({"status": "success", "brightness": b, "monitor": name}))
+
+    elif args.command == "adopt-new":
+        print(json.dumps({"status": "success", "adopted": adopt_new_monitors()}))
 
     elif args.command == "set-scale":
         mons = get_monitors(with_brightness=False)

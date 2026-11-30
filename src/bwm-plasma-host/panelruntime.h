@@ -35,6 +35,8 @@ public:
     void setPanelCloningAllowed(bool allowed){m_panelCloningAllowed=allowed;}
     // "Add Panel" of the original desktop edit mode (ViewCorona::addPanelRequested).
     void setPanelAddingAllowed(bool allowed){m_panelAddingAllowed=allowed;}
+    // Thickness for panels whose native configuration stores none (0: view default).
+    void setDefaultThickness(int value){m_defaultThickness=value;}
     bool addPanel(const QString &actionData,QScreen *target);
     QHash<uint,QString> assignments()const;
 Q_SIGNALS:
@@ -57,6 +59,7 @@ private:
     QSet<uint> m_reopenSettings;
     QHash<uint,QString> m_assignments;
     QHash<uint,QVariantMap> m_initialPanelSettings;
+    int m_defaultThickness=0;
     QHash<uint,QPointer<PanelViewHost>> m_views;
     QSet<uint> m_observed;
     QTimer m_reconcile;

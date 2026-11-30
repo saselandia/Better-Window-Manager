@@ -33,6 +33,10 @@ class CHyprBar;
 struct SGlobalState {
     std::vector<SHyprButton>  buttons;
     std::vector<WP<CHyprBar>> bars;
+    // Bottom corner radius of the current decoration theme (declared, or drawn when it declares
+    // none), learnt from any window's Geometry; -1 until known. Used for X11 windows that draw
+    // their own frame and get no remote decoration.
+    double                    themeCornerRadius = -1;
     uint32_t                  nobarRuleIdx      = 0;
     uint32_t                  barColorRuleIdx   = 0;
     uint32_t                  titleColorRuleIdx = 0;

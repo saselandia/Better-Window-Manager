@@ -38,6 +38,7 @@
 #include <PlasmaQuick/SharedQmlEngine>
 #include <cstdio>
 #include <csignal>
+#include "layouttemplate.h"
 #include "configurationsession.h"
 #include "catalog.h"
 #include "surfaces.h"
@@ -315,6 +316,10 @@ int main(int argc, char **argv) {
         }
 
         PanelRuntime runtime(&corona, viewSettingsPath, true, nullptr, true);
+        // Panels without a stored thickness get the Default Panel template height,
+        // as a new Plasma panel would, instead of the preview's fixed 48 px.
+        runtime.setDefaultThickness(plasmaDefaultPanelThickness());
+        fprintf(stderr,"bwm-plasma-host: default panel thickness %d (gridUnit %d)\n",plasmaDefaultPanelThickness(),plasmaGridUnit());
         runtime.setOutputMovesAllowed(true);
         runtime.setPanelCloningAllowed(true);
         runtime.setPanelAddingAllowed(true);

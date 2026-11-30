@@ -22,6 +22,7 @@ import tempfile
 import time
 
 BG = (208, 208, 208)
+HERE = Path(__file__).resolve().parent
 
 
 def hypr(*args, instance=None, timeout=5):
@@ -77,6 +78,11 @@ def main():
     parser.add_argument("--module", type=Path, required=True)
     parser.add_argument("--helper", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--aurorae", help="Aurorae theme (in ~/.local/share/aurorae/themes) instead of Breeze")
+    parser.add_argument("--x11", action="store_true",
+        help="Also map an X11 window without decorations (Motif) and record its rounding")
+    parser.add_argument("--expect-csd-rounding", type=int,
+        help="Hyprland rounding expected on the shadow-only window (the radius the theme draws)")
     args = parser.parse_args()
     module, helper = args.module.resolve(), args.helper.resolve()
     if not module.is_file() or not helper.is_file():
@@ -91,13 +97,23 @@ def main():
     host_output = f"BWM-SHADOW-HOST-{os.getpid()}"
     processes, rule_added, host_created = [], False, False
     report = {"version": 1, "passed": False, "scope": "nested Hyprland, real bwm-decorator, Breeze defaults"}
-    with tempfile.TemporaryDirectory(prefix="bwm-shadow-act-") as temporary:
+    # tests/r6_x11_client.cpp only runs under its own private configuration root.
+    with tempfile.TemporaryDirectory(prefix="bwm-r6-nested-shadow-" if args.x11 else "bwm-shadow-act-",
+                                     dir="/tmp" if args.x11 else None) as temporary:
         root = Path(temporary)
         try:
             for folder in ("config", "data", "cache"):
                 (root / folder).mkdir(mode=0o700)
             (root / "config/kdeglobals").write_text(Path("/usr/share/color-schemes/BreezeDark.colors").read_text())
-            (root / "config/kwinrc").write_text("[org.kde.kdecoration2]\nlibrary=org.kde.breeze\n")
+            if args.aurorae:
+                import shutil
+                source = Path.home() / ".local/share/aurorae/themes" / args.aurorae
+                shutil.copytree(source, root / "data/aurorae/themes" / args.aurorae)
+                (root / "config/kwinrc").write_text("[org.kde.kdecoration2]\nlibrary=org.kde.kwin.aurorae\n"
+                                                    f"theme=__aurorae__svg__{args.aurorae}\n")
+                report["scope"] = f"nested Hyprland, real bwm-decorator, Aurorae {args.aurorae}"
+            else:
+                (root / "config/kwinrc").write_text("[org.kde.kdecoration2]\nlibrary=org.kde.breeze\n")
             config = root / "hyprland.lua"
             config.write_text('''hl.monitor({output="",mode="1280x800",position="0x0",scale=1})
 hl.config({misc={disable_hyprland_logo=true,disable_splash_rendering=true,background_color=0xffd0d0d0},
@@ -105,7 +121,10 @@ hl.config({misc={disable_hyprland_logo=true,disable_splash_rendering=true,backgr
  decoration={shadow={enabled=false},blur={enabled=false},rounding=0},input={follow_mouse=0}})
 hl.window_rule({name="ssd",match={class="^bwm-ssd$"},float=true,size="420 260",move="80 160"})
 hl.window_rule({name="csd",match={class="^bwm-csd$"},float=true,size="420 260",move="700 160"})
+hl.window_rule({name="x11",match={class="^bwm-r6-window$"},float=true,size="300 200",move="80 500"})
 ''')
+            if args.x11:
+                config.write_text(config.read_text().replace("xwayland={enabled=false}", "xwayland={enabled=true}"))
             runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
             env = dict(os.environ, XDG_CONFIG_HOME=str(root / "config"), XDG_DATA_HOME=str(root / "data"),
                 XDG_CACHE_HOME=str(root / "cache"), DBUS_SESSION_BUS_ADDRESS="unix:path=" + str(root / "no-bus"),
@@ -164,6 +183,15 @@ hl.window_rule({name="csd",match={class="^bwm-csd$"},float=true,size="420 260",m
                 return (x + 30, y + h + 4, x + w - 30, y + h + 28)
 
             wait(lambda: (s := state("bwm-ssd")) and s["kind"] == "kde" and s["shadow"] == "kde", "SSD decoration/shadow never arrived")
+            if args.x11:
+                display = json.loads(hypr("-j", "breezebars-shadows", instance=sig))["xwaylandDisplay"]
+                xclient = root / "x11-client"
+                subprocess.run(["g++", "-std=c++20", "-O1", str(HERE.parents[1] / "tests/r6_x11_client.cpp"), "-lxcb", "-o", str(xclient)],
+                               check=True, capture_output=True)
+                with (root / "x11.log").open("w") as log:
+                    processes.append(subprocess.Popen([str(xclient), "motif"], env=dict(nenv, DISPLAY=display, BWM_R6_X11_DISPLAY=display),
+                        stdout=log, stderr=subprocess.STDOUT, start_new_session=True))
+                wait(lambda: (s := state("bwm-r6-window")) and s["kind"] == "none", "X11 frameless window never arrived", 20)
             focus("bwm-csd")
             csd = wait(lambda: (s := state("bwm-csd")) and s["shadow"] == "shadow-only" and s["active"] and s, "CSD shadow-only never arrived", 20)
             if csd["visible"] or sum(csd["borders"].values()):
@@ -202,6 +230,13 @@ hl.window_rule({name="csd",match={class="^bwm-csd$"},float=true,size="420 260",m
             shot = capture("csd-off")
             report["csdNoShadowRule"] = darkness(shot, band("bwm-csd"))
 
+            def rounding(cls):
+                out = hypr("getprop", "address:" + client(cls)["address"], "rounding", instance=sig).strip()
+                return int(out.split()[-1]) if out.split() and out.split()[-1].lstrip("-").isdigit() else None
+            hypr("eval", 'hl.window_rule({name="off",match={class="^bwm-csd$"},no_shadow=false})', instance=sig)
+            report["rounding"] = {"csd": rounding("bwm-csd"), "ssd": rounding("bwm-ssd")}
+            if args.x11:
+                report["rounding"]["x11"] = rounding("bwm-r6-window")
             cf, sf, lo, lc = report["csdFocused"], report["ssdFocused"], report["layerOpen"], report["layerClosed"]
             checks = {
                 "csdShadowVisible": cf["csd"] > 4,
@@ -213,6 +248,10 @@ hl.window_rule({name="csd",match={class="^bwm-csd$"},float=true,size="420 260",m
                 "closingRestores": abs(lc["ssd"] - sf["ssd"]) < 0.15 * sf["ssd"],
                 "noShadowRuleWins": report["csdNoShadowRule"] < 1,
             }
+            if args.expect_csd_rounding is not None:
+                checks["csdRoundingFollowsFrame"] = report["rounding"]["csd"] == args.expect_csd_rounding
+                if args.x11:
+                    checks["x11RoundingFollowsFrame"] = report["rounding"]["x11"] == args.expect_csd_rounding
             report["checks"] = checks
             report["nestedConfigErrors"] = hypr("configerrors", instance=sig).strip()
             report["passed"] = all(checks.values()) and not report["nestedConfigErrors"]

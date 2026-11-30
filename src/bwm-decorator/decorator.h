@@ -191,6 +191,8 @@ private:
     void scheduleRender(const QRegion &damage = QRegion());
     void render();
     void sendGeometry();
+    double drawnBottomRadius(bool right) const;
+    void updateDrawnRadius();
     void sendShadow();
 
     struct Buffer {
@@ -208,6 +210,8 @@ private:
     WindowState m_state;
     QIcon m_icon;
     KDecoration3::Decoration *m_decoration = nullptr;
+    double m_drawnRadius[2] = {0, 0};
+    bool m_drawnFromActive = false;
     Buffer m_buffers[2];
     int m_back = 0;
     uint32_t m_serial = 0;

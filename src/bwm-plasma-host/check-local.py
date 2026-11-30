@@ -177,7 +177,7 @@ def main():
                          'nativePanelAutoHideAndDodge', 'profileEditingMovesAndClonesNativePanels',
                          'clonedNativeTrayKeepsEmbeddedOptionsAndNewIds', 'profileEditingFreshProcessReadback',
                          'migratedPlacementReadsOriginalPanelFrames', 'nativePanelPolicyPersistsAndWithdrawsReservations',
-                         'nativePanelsShareReservationsPerScreenAndEdge', 'adjacentEdgesCornersAndAvailableRect',
+                         'nativePanelsShareReservationsPerScreenAndEdge', 'runtimeDefaultThicknessFollowsPlasmaTemplate', 'adjacentEdgesCornersAndAvailableRect',
                          'originalDesktopEditModeHost', 'originalDesktopContainmentConfiguration',
                          'originalAppletConfigurationFrame','originalContainmentManagement'):
                 output = run(args.ui_test, test)

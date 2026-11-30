@@ -94,6 +94,9 @@ namespace BwmDeco {
         bool ok() const {
             return m_ok;
         }
+        bool more() const {
+            return m_ok && m_pos < m_size;
+        }
 
       private:
         void take(void* out, size_t n) {
@@ -158,6 +161,7 @@ namespace BwmDeco {
         double   outlineThickness = 0;
         uint32_t outlineColor     = 0; // ARGB
         double   outlineRadius[4] = {0, 0, 0, 0};
+        double   drawnRadius[2]   = {0, 0}; // abajo-izq., abajo-der. que dibuja el tema si no lo declara
     };
 
     struct SPart {
@@ -266,6 +270,9 @@ namespace BwmDeco {
                 g.outlineColor     = r.u32();
                 for (double& v : g.outlineRadius)
                     v = r.f64();
+                if (r.more()) // un auxiliar anterior no los envía
+                    for (double& v : g.drawnRadius)
+                        v = r.f64();
                 m.geometry = g;
                 break;
             }

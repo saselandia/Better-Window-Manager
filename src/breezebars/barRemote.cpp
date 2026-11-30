@@ -286,6 +286,35 @@ void CHyprBar::applyRoundingOverride(int value) {
     g_pHyprRenderer->damageWindow(PW);
 }
 
+// Con marco del servidor: el radio que declara la decoración, como KWin (Aurorae no declara y
+// deja el contenido recto dentro de su marco). Ventanas con marco propio (sólo sombra): si el tema
+// no declara radio se usa el que dibuja en sus esquinas inferiores, así sólo quedan rectas cuando
+// el tema las dibuja rectas. Las X11 con marco propio no tienen decoración remota: usan el radio
+// del tema aprendido de cualquier otra ventana (en vez del redondeo general de Hyprland).
+void CHyprBar::updateContentRounding() {
+    const auto PW  = m_pWindow.lock();
+    const auto MON = PW ? PW->m_monitor.lock() : nullptr;
+    const double scale = MON ? MON->m_scale : 1.0;
+    if (!m_remote.geometry) {
+        const bool x11Frameless = PW && PW->m_isX11 && m_hidden && g_pGlobalState->config.enabled->value();
+        applyRoundingOverride(x11Frameless && g_pGlobalState->themeCornerRadius >= 0 ?
+                                  contentRounding(g_pGlobalState->themeCornerRadius, scale) : -1);
+        return;
+    }
+    const auto& g        = *m_remote.geometry;
+    const double declared = std::max(g.radius[2], g.radius[3]);
+    const double drawn    = std::max(g.drawnRadius[0], g.drawnRadius[1]);
+    const double theme    = declared > 0 ? declared : drawn;
+    if (std::abs(theme - g_pGlobalState->themeCornerRadius) > 0.25) {
+        g_pGlobalState->themeCornerRadius = theme;
+        // bars are weak references to unique pointers: never lock() them (aborts), use get().
+        for (auto& b : g_pGlobalState->bars)
+            if (auto* bar = b.get(); bar && bar != this && !bar->m_remote.geometry)
+                bar->updateContentRounding();
+    }
+    applyRoundingOverride(contentRounding(m_shadowOnly ? theme : declared, scale));
+}
+
 // ───────────────────────────────────────────────────────── mensajes del auxiliar
 
 void CHyprBar::onRemoteMessage(const SMessage& msg, int fd) {
@@ -300,7 +329,8 @@ void CHyprBar::onRemoteMessage(const SMessage& msg, int fd) {
         m_remote.geometry = *msg.geometry;
         const auto& g     = *msg.geometry;
         const auto  MON = m_pWindow.lock() ? m_pWindow.lock()->m_monitor.lock() : nullptr;
-        applyRoundingOverride(contentRounding(std::max(g.radius[2], g.radius[3]), MON ? MON->m_scale : 1.0));
+        (void)MON;
+        updateContentRounding();
         (void)first;
         updateRemotePositioning();
         damageEntire();

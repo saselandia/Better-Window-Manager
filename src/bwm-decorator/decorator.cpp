@@ -397,6 +397,7 @@ Window::~Window()
 
 void Window::recreateDecoration()
 {
+    m_drawnFromActive = false; // another theme: measure its corners again
     m_shadowState.follow(nullptr);
     delete m_decoration;
     m_decoration = m_bridge->createDecoration(this);
@@ -569,7 +570,72 @@ void Window::sendGeometry()
     msg.f64(outline.thickness()).u32(outline.color().rgba());
     const KDecoration3::BorderRadius oRadius = outline.radius();
     msg.f64(oRadius.topLeft()).f64(oRadius.topRight()).f64(oRadius.bottomRight()).f64(oRadius.bottomLeft());
+    // BWM: rounding the theme draws at the bottom corners when it declares none
+    // (Aurorae keeps it in its SVG frame); measured after painting, see render().
+    msg.f64(m_drawnRadius[0]).f64(m_drawnRadius[1]);
     m_connection->send(msg.finish());
+}
+
+// Radius of a circular corner from the transparency along the frame's outer diagonal:
+// the arc meets the diagonal at r*(1 - 1/sqrt(2)) pixels from the corner. Coverage is
+// relative to the frame's own alpha, so translucent frames are not read as rounded.
+double Window::drawnBottomRadius(bool right) const
+{
+    const QRectF rect = m_decoration->rect();
+    const QMarginsF b = m_decoration->borders();
+    const qreal limit = std::max(right ? b.right() : b.left(), b.bottom()); // beyond: window content
+    if (limit < 1 || b.bottom() < 1 || rect.width() < 2 * limit || rect.height() < b.top() + 2 * limit)
+        return 0;
+    constexpr int scale = 4;
+    const int size = int(std::ceil(limit)) * scale;
+    QImage image(size, size, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    image.setDevicePixelRatio(scale);
+    {
+        const QRectF corner(right ? rect.width() - limit : 0, rect.height() - limit, limit, limit);
+        QPainter painter(&image);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.translate(-corner.topLeft());
+        m_decoration->paint(&painter, corner);
+    }
+    QImage reference(scale, scale, QImage::Format_ARGB32_Premultiplied); // bottom border, away from corners
+    reference.fill(Qt::transparent);
+    reference.setDevicePixelRatio(scale);
+    {
+        const QRectF probe(std::floor(rect.width() / 2), rect.height() - 1, 1, 1);
+        QPainter painter(&reference);
+        painter.translate(-probe.topLeft());
+        m_decoration->paint(&painter, probe);
+    }
+    const int ref = qAlpha(reference.pixel(scale - 1, scale - 1));
+    if (ref < 32)
+        return 0;
+    double transparent = 0;
+    for (int k = 0; k < size; ++k)
+        transparent += 1.0 - std::min(1.0, qAlpha(image.pixel(right ? size - 1 - k : k, size - 1 - k)) / double(ref));
+    const double radius = transparent / scale / (1.0 - 1.0 / std::sqrt(2.0));
+    return radius < 0.5 ? 0 : radius;
+}
+
+void Window::updateDrawnRadius()
+{
+    // Some themes draw the inactive frame more transparent (Se7en Aero): keep the
+    // active window's measurement so focus changes do not change the rounding.
+    const bool active = m_state.flags & Active;
+    if (m_drawnFromActive && !active)
+        return;
+    const KDecoration3::BorderRadius declared = m_decoration->borderRadius();
+    double measured[2] = {0, 0};
+    if (!(declared.bottomLeft() > 0 || declared.bottomRight() > 0)) {
+        measured[0] = drawnBottomRadius(false);
+        measured[1] = drawnBottomRadius(true);
+    }
+    m_drawnFromActive = m_drawnFromActive || active;
+    if (std::abs(measured[0] - m_drawnRadius[0]) < 0.25 && std::abs(measured[1] - m_drawnRadius[1]) < 0.25)
+        return;
+    m_drawnRadius[0] = measured[0];
+    m_drawnRadius[1] = measured[1];
+    sendGeometry();
 }
 
 bool Window::ensureBuffer(Buffer &buffer, size_t size)
@@ -661,6 +727,9 @@ void Window::render()
             painter.restore();
         }
     }
+
+    // Aurorae paints asynchronously: the corners are only known once a frame is drawn.
+    updateDrawnRadius();
 
     Writer msg(Frame, m_id);
     const bool sendFd = !buffer.sent;

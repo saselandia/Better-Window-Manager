@@ -72,6 +72,8 @@ public:
     Q_INVOKABLE bool applyViewSettings(const QVariantMap &changes);
     int thickness()const{return m_thickness;}
     void setThickness(int value);
+    // Thickness used when the native configuration has none; only before load().
+    void setDefaultThickness(int value);
     int length()const{return m_length;}
     void setLength(int value);
     bool setLengthRange(int minimum,int maximum);

@@ -1149,8 +1149,10 @@ void CHyprBar::updateRules() {
         m_hidden             = detection.clientDraws;
         m_shadowOnly         = wantsShadowOnly(PWINDOW, detection);
     }
-    if (prevShadowOnly != m_shadowOnly)
+    if (prevShadowOnly != m_shadowOnly) {
         damageEntire();
+        updateContentRounding();
+    }
 
     if (PWINDOW->m_ruleApplicator) {
         if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(g_pGlobalState->barColorRuleIdx))
@@ -1161,6 +1163,8 @@ void CHyprBar::updateRules() {
 
     if (prevHidden != m_hidden)
         g_pDecorationPositioner->repositionDeco(this);
+    if (!m_remote.geometry) // X11 windows with their own frame: the theme's corner radius
+        updateContentRounding();
     if (prevForcedTitleColor != m_bForcedTitleColor)
         m_bTitleColorChanged = true;
 

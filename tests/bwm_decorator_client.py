@@ -182,6 +182,7 @@ class Client:
             w.geometry = {"borders": v[0:4], "resizeOnly": v[4:8], "radius": v[8:12], "titleBar": v[12:16],
                           "opaque": bool(r.take("I")), "outline": (r.take("d"), r.take("I")),
                           "outlineRadius": r.take("dddd")}
+            w.geometry["drawnRadius"] = r.take("dd") if len(r.data) - r.pos >= 16 else (0.0, 0.0)
         elif kind == SECTION and w:
             w.sections.append(r.take("I"))
         elif kind == POINTER_RESULT and w:

@@ -383,6 +383,7 @@ void PanelRuntime::reconcile() {
             // each edge has been selected. Mode 0 in its native config is intact.
             if(m_nativePanelPolicy)frame->setProperty("bwmPanelReservationAllowed",false);
             if(m_layerSurfaces)BwmSurface::configurePanel(frame,side,m_nativePanelPolicy?0:64,m_nativePanelPolicy);
+            if(m_defaultThickness>0)frame->setDefaultThickness(m_defaultThickness);
             m_corona->bind(c,frame);
             if(!frame->load(c)) {error=frame->error();m_corona->unbind(c);delete frame;frame=nullptr;state="view-unavailable";}
             else {

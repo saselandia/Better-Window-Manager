@@ -8246,3 +8246,128 @@ git status; git log --oneline -5; git push origin main
   HDR, transformaciones de salida/efectos, recorte fuera de salida o shader_blur_blend explícito
   conservan Hyprland; el ruido tiene semilla propia. No es una certificación universal de
   efectos/scripts/plugins KDE. Informe y comandos en docs/BREEZE_THEME_COMPATIBILITY.md.
+
+
+### 416. Esquinas del panel Breeze distintas de la VM con Sweet: grosor, no dibujo (2026-11-30)
+
+* **Petición:** captura de Plasma (VM) y de BWM con Sweet; los extremos izquierdo y derecho del
+  panel tenían otra forma. Identificar la causa y corregirla.
+* **Comprobado:** mismo SVG en los dos equipos (`widgets/panel-background.svgz` de Sweet, SHA256
+  igual; la caché `ksvg-elements` de la VM y la local cargan el `.svgz`, no el `.svg` antiguo que
+  también trae el paquete, con esquinas de 6×6). La VM (KSvg 6.31/libplasma 6.8, consulta de
+  sólo lectura por el agente de invitado) tiene el panel inferior a **32 px**
+  (`[PlasmaViews][Panel 23][Defaults] thickness=32`); el anfitrión BWM no tenía grosor guardado y
+  usaba su valor propio de 48 px (`PanelViewHost::m_thickness`; PanelView 6.7.5 usa 30 y la
+  plantilla «Default Panel» escribe 44). Con esquinas fijas de 6 px, el panel más fino se ve más
+  redondeado. `check-panel-theme-reference.py` (plasmashell + KWin 6.7.5, Sweet, 2560×1440,
+  flotante, sin desenfoque) reproduce las esquinas de BWM a 48 px con ±3 niveles: no hay fallo
+  de dibujo, máscara ni contorno.
+* **Hecho:** host parado, `thickness=32` en `[PlasmaViews][Panel 1|15][Defaults]` de
+  `~/.config/bwm-plasma-host/plasmashellrc` (la clave nativa que escribe el modo edición) y host
+  arrancado. Capas de 48 px (32 + 16 de flotación) en ambos monitores; perfil de esquinas igual
+  al de la referencia nativa a 32 px. Se puede cambiar desde el modo edición del panel.
+* **Pendiente entonces:** el valor por defecto del anfitrión (48) no coincidía con Plasma; resuelto en §417.
+
+
+### 417. Grosor por defecto del panel como Plasma, por monitor (2026-11-30)
+
+* **Petición:** con 32 px el panel del MSI 1440 se veía demasiado pequeño (el del LG 4K, bien);
+  que se adapte a cada monitor como en KDE Plasma, leyendo su código, y dejar el 4K como está.
+* **Cómo lo hace Plasma 6.7.5:** el grosor es una preferencia de cada panel en píxeles lógicos
+  (`[PlasmaViews][Panel N][Defaults] thickness`). No depende de la resolución. Un panel nuevo
+  recibe el de la plantilla «Default Panel»: `2 * Math.ceil(gridUnit * 2.5 / 2)`, con
+  `gridUnit` = alto de «M» en la fuente general redondeado a par (ScriptEngine::V1); sin
+  plantilla, `PanelView` usa 30. Cada monitor lo adapta con su escala de salida, que KWin elige
+  por DPI (`OutputConfigurationStore::chooseScale`: 96 ppp por 1×, mínimo 1,0, redondeo al 5 %;
+  aquí daría 1,45 al LG de 700×400 mm y 1,0 al MSI). BWM no cambia esa escala: es configuración
+  común de pantallas.
+* **Hecho:** `plasmaDefaultPanelThickness()` en `layouttemplate.cpp` (misma fórmula y
+  `gridUnit` de la plantilla) y `PanelRuntime::setDefaultThickness`/`PanelViewHost::setDefaultThickness`
+  (sólo antes de cargar): en `--session` los paneles sin grosor guardado usan ese valor en vez del
+  48 propio de las vistas de prueba (que conservan su 48). Con Noto Sans 10: gridUnit 18 → 46 px.
+  Prueba `runtimeDefaultThicknessFollowsPlasmaTemplate` (sin valor guardado → plantilla; guardado
+  32 → 32), añadida a `check-local.py`; CTest del anfitrión 17/17. Instalado con `plasma-host.py
+  install` (SHA256 `ea5dab18…` igual al build) y reiniciado.
+* **Sesión:** el LG conserva el 32 explícito de §416; quitado el 32 del MSI, que toma el valor de
+  Plasma: reservas `[0,0,0,32]` LG y `[0,0,0,46]` MSI, capa 62 px (46 + flotación). Captura
+  revisada y borrada. El usuario puede cambiar cada uno desde el modo edición.
+* **Límite:** el panel por defecto de la VM (Plasma 6.8) guarda 44; no se ha comprobado si es por
+  su fuente o por un cambio de la plantilla. Aquí la plantilla 6.7.5 da 46.
+
+### 418. Escala de los monitores nuevos como la elige KDE (2026-11-30)
+
+* **Petición:** tras §417, hacer también lo que KDE hace al conectar un monitor: elegir su escala
+  según la densidad. Se comprobó antes en la VM (1920×1080 ahora) que Plasma no cambia el grosor
+  del panel al cambiar de resolución (`thickness=32` igual): la barra se ve mayor porque el visor
+  amplía la imagen entera de la VM.
+* **Hecho (común a las tres skins):** `monitor-manager.py` porta
+  `OutputConfigurationStore::chooseScale` de KWin 6.7.5 (`choose_scale`: 96 ppp por 1× en
+  monitores, 125 en portátiles con tapa, 30,5 si mide más de 500 mm de alto, mínimo 800 px
+  lógicos, pasos del 5 %, menos de 1,2 → 1, entero si está a menos de 0,06) y la corrección de
+  Hyprland 0.56.2 a un divisor exacto en pasos de 1/120 (`hyprland_scale`, primero hacia arriba,
+  como `CMonitor::applyMonitorRule`). Nueva orden `adopt-new`: sólo monitores conectados,
+  activos y **sin entrada en `monitors_layout.json`**; los guardados (elegidos por el usuario o
+  ya adoptados) no se tocan nunca. Escribe con el mismo `write_monitors_lua` (por `desc:`).
+  `window-guard.py` la llama al arrancar y en cada `monitoradded`.
+* **Ejemplos:** 4K de 700×400 mm → 1,45 → 1,5 en Hyprland; 1440p 27" → 1; 1080p 24" → 1;
+  4K 27" → 1,7 → 1,667; portátil 2880×1800 de 13" → 2.
+* **Comprobado:** `tests/test_monitor_scale.py` (7) y las de espejo/selector (16 en total). En la
+  sesión, `adopt-new` devuelve `[]` y no reescribe nada (LG 1,25 elegido por el usuario a las
+  19:27 y MSI 1 conservados). Vigilante relanzado como hijo de Hyprland. No se conectó un monitor
+  real para probarlo (un headless sin EDID quedaría guardado en la configuración).
+
+### 419. Ventanas con marco propio redondeadas según el marco que dibuja el tema (2026-11-30)
+
+* **Petición:** con Sweet, Firefox/Claude/Vesktop quedaban cuadradas; que sólo sean rectas si el
+  tema las dibuja rectas. Elegido «seguir el marco».
+* **Causa:** desde §399 breezebars recorta las ventanas sólo-sombra con el radio que **declara** la
+  decoración (`KDecoration3::borderRadius`). Breeze declara 5; Aurorae 6.7.5 nunca lo fija (0),
+  así que con Sweet, Nordic o Se7en Aero quedaban rectas. KWin 6.7.5 no recorta ventanas sin
+  decoración (`Window::updateDecorationBorderRadius`); en la VM Firefox se redondea él mismo. En
+  BWM Firefox no lo hace (sin investigar).
+* **Hecho:** `bwm-decorator` mide, sólo si la decoración no declara radio, el redondeo que dibuja en
+  las esquinas inferiores: pinta el rincón a 4× y suma la transparencia de la diagonal exterior
+  (el arco la corta a r·(1−1/√2)), relativa al alfa del borde inferior para no confundir marcos
+  translúcidos. Se mide tras cada Frame (Aurorae pinta de forma asíncrona: medir en Geometry daba
+  0) y se reenvía Geometry si cambia; se fija con la ventana activa (Se7en Aero dibuja el marco
+  inactivo más transparente: 12,5 frente a 10,3) y se rehace al cambiar de tema. Dos `f64` nuevos al
+  final de Geometry (`PROTOCOL.md`); un cliente anterior los ignora. breezebars
+  (`updateContentRounding`) usa ese radio sólo en ventanas sólo-sombra; las de marco del servidor
+  siguen como KWin (radio declarado; Aurorae 0).
+* **Medidas (escala 1):** Breeze declara 5; Sweet, Sweet Ambar Blue, Sweet-Mars, Nordic ≈4,8;
+  variantes transparentes ≈5,1; Se7en Aero ≈10,3. En Hyprland anidado con el plugin candidato y el
+  auxiliar real: redondeo de la ventana sólo-sombra 6 con Breeze y Sweet, 11 con Se7en Aero; la
+  de marco de servidor 6 con Breeze y 0 con Aurorae. `check-shadow-activation.py` admite
+  `--aurorae` y `--expect-csd-rounding` (sus comprobaciones de sombra son de Breeze: con Sweet, sin
+  sombra en su tema, no aplican). Sesión intacta y limpieza verificada.
+* **Pruebas:** `test_drawn_bottom_radius` (tema Aurorae sintético recto → 0, redondeado de 8 → ≈8;
+  Breeze → 0 por declarar); decorador 16, breezebars/CSD/sombras 16.
+* **Instalado:** plugin con `make install` (sin UNIQUE, igual al build) y auxiliar con
+  `decorator.py build`. **Entra al volver a iniciar sesión** (el plugin y el auxiliar en marcha son
+  los anteriores). Las apps X11 sin marco (Steam, ChatGPT) siguen con el redondeo general 12.
+
+### 420. Firefox sin esquinas propias (causa en Hyprland) y apps X11 sin marco con el radio del tema (2026-11-30)
+
+* **Firefox:** con su registro (`MOZ_LOG=Widget`) y `WAYLAND_DEBUG` en Hyprland anidado: Hyprland
+  0.56.2 manda a **todo** `xdg_toplevel` los cuatro estados `TILED_*` (constructor de
+  `CXDGToplevelResource`) y `MAXIMIZED` al mapear (`XDGShell.cpp`: «this forces apps to not draw
+  CSD») y no los retira nunca. GTK y Firefox creen estar maximizados/en mosaico: esquinas rectas y
+  sin sombra propia (`browser.css` sólo redondea con `sizemode=normal` y sin `[tiled]`). KWin sólo
+  los manda según la zona encajada/maximizada (`XdgToplevelWindow::sendConfigure`).
+* **Probado y descartado:** el plugin quitando esos estados en ventanas flotantes de Breeze. Firefox
+  redondea entonces sus esquinas, pero toma su propio tamaño (`set_window_geometry` 548×344 tras
+  `configure(900, 560)`; el protocolo permite tratarlo como sugerencia sin estados) y Hyprland no
+  adopta tamaños del cliente en ventanas flotantes (`CWindow::commitWindow` sólo los acota): la
+  caja de Hyprland deja de coincidir y se rompen tamaños/colocación de §403–408. Revertido. Firefox
+  queda redondeado por el recorte de BWM con el radio del tema (§419). Adoptar la semántica de KWin
+  exigiría que el plugin adopte el tamaño del cliente; no se ha hecho.
+* **X11 sin marco (Steam, ChatGPT):** no tienen decoración remota y usaban el redondeo general 12.
+  breezebars guarda el radio inferior del tema (declarado o dibujado, §419) de cualquier ventana
+  (`themeCornerRadius`) y lo aplica a las X11 que dibujan su marco, con la prioridad más baja.
+  Hyprland anidado con cliente X11 Motif (`check-shadow-activation.py --x11`): 6 con Breeze y Sweet,
+  11 con Se7en Aero, igual que las Wayland con marco propio. Un primer intento usó `lock()` sobre
+  la lista de barras (propietario único) y tumbó **sólo** el Hyprland desechable; corregido con
+  `get()`. `check-exit-unload.py` 2/2 sin caída; breezebars/CSD/sombras/decorador 32 pruebas.
+* **Instalado** con `make install` (sin UNIQUE, igual al build): **entra al volver a iniciar
+  sesión**, junto con §419. Sin X11 con radio hasta que alguna ventana con decoración remota
+  informe del tema (entonces sigue el redondeo general).

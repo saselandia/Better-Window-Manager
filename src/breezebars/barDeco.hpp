@@ -182,6 +182,7 @@ class CHyprBar : public IHyprWindowDecoration {
     void                spawnMinimize();
     std::optional<CBox> contentBoxGlobal(bool forRender);
     void                applyRoundingOverride(int value);
+    void                updateContentRounding();
     void                releaseRemoteBuffers();
 
     size_t getVisibleButtonCount(Config::INTEGER barButtonPadding, Config::INTEGER barPadding, const Vector2D& bufferSize, const float scale);

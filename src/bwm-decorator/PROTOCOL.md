@@ -84,6 +84,10 @@ acción de doble clic o de rueda de `kwinrc`.
 título), `u32 opaque`, `f64` grosor del contorno, `u32` color del contorno (ARGB),
 `f64 topLeft, topRight, bottomRight, bottomLeft` (radios del contorno). El contorno
 (`KDecoration3::BorderOutline`) lo dibuja el compositor por fuera del marco, como KWin.
+Al final, `f64 bottomLeft, bottomRight`: radio que el tema **dibuja** en las esquinas inferiores
+cuando la decoración no declara ninguno (Aurorae lo lleva en su SVG); 0 si lo declara o son
+rectas. Se mide tras dibujar cada Frame y, si cambia, llega otro Geometry. Un cliente anterior
+ignora estos campos.
 
 **Frame**: `u32 serial`, `u32 buffer` (0 o 1), `u32 hasFd`, `f64 scale`, `u32 width`, `u32 height`,
 `u32 stride` (bytes), `u32 capacity` (tamaño del memfd); luego 4 piezas (arriba, abajo, izquierda,

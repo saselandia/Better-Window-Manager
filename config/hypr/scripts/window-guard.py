@@ -173,7 +173,22 @@ def restore_wallpapers(tries=10):
         time.sleep(0.5)
 
 
-def on_monitors_changed():
+def adopt_new_monitors():
+    """Un monitor sin configuración guardada recibe la escala que le daría KDE
+    (monitor-manager.py adopt-new). Los ya guardados no cambian."""
+    try:
+        out = subprocess.run([sys.executable, os.path.join(HERE, "monitor-manager.py"), "adopt-new"],
+                             capture_output=True, text=True, timeout=20)
+        adopted = json.loads(out.stdout or "{}").get("adopted") or []
+        if adopted:
+            print(f"window-guard: escala de monitores nuevos: {adopted}", file=sys.stderr, flush=True)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"window-guard: monitores nuevos: {exc}", file=sys.stderr, flush=True)
+
+
+def on_monitors_changed(added=False):
+    if added:
+        adopt_new_monitors()
     # Los outputs de XWayland aparecen un poco después que el monitor
     time.sleep(1.5)
     xwayland_primary.apply_retrying(tries=5)
@@ -231,6 +246,7 @@ def keep_wallpaper(checks=None, sleep=time.sleep):
 def watch():
     threading.Thread(target=keep_shell, daemon=True).start()
     threading.Thread(target=keep_wallpaper, daemon=True).start()
+    adopt_new_monitors()
     xwayland_primary.apply_retrying()
     restore_wallpapers()
     check_all()
@@ -251,6 +267,7 @@ def watch():
                     buf += chunk
                     *lines, buf = buf.split(b"\n")
                     monitors_changed = False
+                    monitor_added = False
                     for line in lines:
                         name, _, data = line.partition(b">>")
                         if name == b"openwindow":
@@ -269,8 +286,9 @@ def watch():
                                 _fullscreened.difference_update({k for k in _fullscreened if k[0] == addr})
                         elif name in MONITOR_EVENTS:
                             monitors_changed = True
+                            monitor_added = monitor_added or name == b"monitoradded"
                     if monitors_changed:
-                        threading.Thread(target=on_monitors_changed, daemon=True).start()
+                        threading.Thread(target=on_monitors_changed, args=(monitor_added,), daemon=True).start()
         except OSError:
             pass
         except Exception as exc:  # que quede rastro en el log y se siga vigilando

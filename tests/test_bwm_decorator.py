@@ -330,6 +330,56 @@ class BwmDecoratorTest(unittest.TestCase):
         top = image.crop((0, 0, image.width, int(w.geometry["borders"][1])))
         self.assertGreater(sum(1 for p in top.getdata() if p[3] > 0), top.width * 2, "barra vacía")
 
+    def test_drawn_bottom_radius(self):
+        """Radius the theme draws when it declares none: 0 for Breeze (declares 5) and for
+        square Aurorae corners, about the arc for rounded ones (BWM_CONTEXT §419)."""
+        h = self.helper(kdeglobals=scheme("BreezeDark"))
+        w = h.client.create(1)
+        h.client.wait_frame(1)
+        h.client.settle(0.3)
+        self.assertGreater(w.geometry["radius"][2], 0)
+        self.assertEqual(w.geometry["drawnRadius"], (0.0, 0.0))
+        h.close()
+        data = Path(tempfile.mkdtemp(prefix="bwm-aurorae-"))
+        self.addCleanup(shutil.rmtree, data, ignore_errors=True)
+        piece = '<rect id="decoration-{0}" x="{1}" y="{2}" width="{3}" height="{4}" fill="#336699"/>'
+        def corner(name, x, y, rounded):
+            if not rounded:
+                return piece.format(name, x, y, 8, 8)
+            # quarter circle of radius 8 anchored at the outer bottom corner
+            if name == "bottomleft":
+                d = f"M {x} {y} H {x + 8} V {y + 8} A 8 8 0 0 1 {x} {y} Z"
+            else:
+                d = f"M {x} {y} H {x + 8} A 8 8 0 0 1 {x} {y + 8} Z"
+            return f'<path id="decoration-{name}" d="{d}" fill="#336699"/>'
+        for name, rounded in (("Square", False), ("Round", True)):
+            theme = data / "aurorae" / "themes" / name
+            theme.mkdir(parents=True)
+            body = [piece.format("topleft", 0, 0, 8, 24), piece.format("top", 10, 0, 8, 24),
+                    piece.format("topright", 20, 0, 8, 24), piece.format("left", 0, 30, 8, 8),
+                    piece.format("center", 10, 30, 8, 8), piece.format("right", 20, 30, 8, 8),
+                    corner("bottomleft", 0, 40, rounded), piece.format("bottom", 10, 40, 8, 8),
+                    corner("bottomright", 20, 40, rounded)]
+            (theme / "decoration.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="30" height="50">'
+                                                  + "".join(body) + "</svg>")
+            (theme / f"{name}rc").write_text("[General]\nShadow=false\n[Layout]\nBorderBottom=8\nBorderLeft=8\n"
+                                             "BorderRight=8\nBorderTop=24\nTitleHeight=16\nPaddingBottom=0\n"
+                                             "PaddingLeft=0\nPaddingRight=0\nPaddingTop=0\n")
+            (theme / "metadata.desktop").write_text(f"[Desktop Entry]\nName={name}\nX-KDE-PluginInfo-Name={name}\n")
+        measured = {}
+        for name in ("Square", "Round"):
+            h = self.helper(kdeglobals=scheme("BreezeDark"), library="org.kde.kwin.aurorae",
+                            theme=f"__aurorae__svg__{name}", data=str(data))
+            w = h.client.create(1)
+            self.assertIsNotNone(h.client.wait_frame(1, timeout=8))
+            h.client.settle(0.6)
+            self.assertEqual(w.geometry["radius"][2:], (0.0, 0.0))
+            measured[name] = w.geometry["drawnRadius"]
+            h.close()
+        self.assertEqual(measured["Square"], (0.0, 0.0), measured)
+        for value in measured["Round"]:
+            self.assertAlmostEqual(value, 8, delta=1.0, msg=measured)
+
     def test_aurorae_shadow_includes_borders_for_window_created_active(self):
         """Aurorae crea su sombra en init(), antes de los bordes, y sólo la rehace al cambiar de
         activa: como KWin, el auxiliar crea la decoración inactiva y la activa después."""

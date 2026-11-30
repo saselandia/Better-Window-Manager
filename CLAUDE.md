@@ -672,6 +672,11 @@ siendo el nombre del escritorio original que imita Breeze.
   diario todavía. El ensayo gráfico necesita una salida virtual anfitriona: el workspace
   oculto no recibe fotogramas y el headless del hijo falla GBM NVIDIA. XWayland apagado en
   ese fixture (con DISPLAY a demanda se bloqueó la carga); no anunciar XWayland probado.
+- **Estados xdg de Hyprland 0.56.2 (§420):** manda a todo `xdg_toplevel` los cuatro `TILED_*` y
+  `MAXIMIZED` y no los retira: GTK/Firefox dibujan esquinas rectas y sin sombra propia. Quitarlos
+  deja que el cliente elija su tamaño y Hyprland no lo adopta en ventanas flotantes (cajas
+  descuadradas): no hacerlo sin adoptar también el tamaño del cliente. Las barras de breezebars
+  son `WP` sobre `UniquePtr`: recorrerlas con `get()`, nunca `lock()`.
 - Kitty recuerda también el estado maximizado: `remember_window_size no` evita restaurarlo. La regla global
   `suppress-maximize-events` bloquea peticiones de maximizado de apps (también botones CSD); el compositor
   conserva el control manual y las peticiones de fullscreen de juegos/vídeo siguen permitidas.

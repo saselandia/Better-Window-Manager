@@ -29,6 +29,12 @@ class Containment;
 class Applet;
 }
 
+// ScriptEngine::V1::gridUnit and the height the "Default Panel" template gives a new
+// panel (plasma-workspace/plasma-desktop 6.7.5). Logical pixels; the output scale
+// adapts them to each monitor, as in Plasma.
+int plasmaGridUnit();
+int plasmaDefaultPanelThickness();
+
 class LayoutTemplateWidget : public QObject {
     Q_OBJECT
     Q_PROPERTY(QStringList currentConfigGroup READ currentConfigGroup WRITE setCurrentConfigGroup)

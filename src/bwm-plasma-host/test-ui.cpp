@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include "layouttemplate.h"
 #include "configurationsession.h"
 #include "catalog.h"
 #include "surfaces.h"
@@ -2037,6 +2038,26 @@ private Q_SLOTS:
         QCOMPARE(runtime.view(dId)->visibilityMode(),1);QVERIFY(runtime.setSkin("retro"));QVERIFY(!runtime.view(bId));
         QVERIFY(runtime.setSkin("plasma"));QTRY_COMPARE(zone(bId),44);QTRY_COMPARE(zone(cloned),-1);QTRY_COMPARE(zone(dId),-1);
         QVERIFY(runtime.setSkin("default"));
+    }
+    void runtimeDefaultThicknessFollowsPlasmaTemplate() {
+        // A panel without a stored thickness takes the Default Panel template height in
+        // logical pixels; a stored one (edit mode, KDE) still wins.
+        TestOutput out("DP-196","Thickness A","T1",{0,0,1920,1080});
+        const QString desc="BWM Test Thickness A T1";
+        const QDir config(qEnvironmentVariable("XDG_CONFIG_HOME"));const auto prefs=config.filePath("bwm-thickness-plasmashellrc");QFile::remove(prefs);
+        ViewCorona corona;corona.setKPackage(KPackage::PackageLoader::self()->loadPackage("Plasma/Shell",QStringLiteral(BWM_SHELL_SOURCE_DIR)));
+        corona.loadLayout(config.filePath("bwm-thickness-layout"));
+        auto *a=corona.createContainment("org.kde.panel");auto *b=corona.createContainment("org.kde.panel");QVERIFY(a && b);
+        for(auto *c:{a,b}){c->setLocation(Plasma::Types::BottomEdge);c->setFormFactor(Plasma::Types::Horizontal);c->createApplet("org.kde.plasma.analogclock");}
+        {KConfig cfg(prefs,KConfig::SimpleConfig);cfg.group("PlasmaViews").group(QString("Panel %1").arg(b->id())).group("Defaults").writeEntry("thickness",32);cfg.sync();}
+        const int expected=plasmaDefaultPanelThickness();
+        QCOMPARE(expected,2*int(std::ceil(plasmaGridUnit()*2.5/2)));QVERIFY(expected>=16 && expected!=48);
+        PanelRuntime runtime(&corona,prefs,true,nullptr,true);runtime.setDefaultThickness(expected);
+        QVERIFY(runtime.setAssignments({{a->id(),desc},{b->id(),desc}}));QVERIFY(runtime.setSkin("plasma"));
+        QTRY_VERIFY(runtime.view(a->id()));QTRY_COMPARE(runtime.view(a->id())->thickness(),expected);
+        QCOMPARE(runtime.view(a->id())->viewSettings().value("thickness").toInt(),expected);
+        QTRY_VERIFY(runtime.view(b->id()));QTRY_COMPARE(runtime.view(b->id())->thickness(),32);
+        QVERIFY(runtime.setSkin("retro"));
     }
     void adjacentEdgesCornersAndAvailableRect() {
         TestOutput out("DP-195","Corners A","C1",{0,0,1536,864});

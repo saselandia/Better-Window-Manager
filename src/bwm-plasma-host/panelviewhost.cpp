@@ -297,6 +297,10 @@ bool PanelViewHost::load(Plasma::Containment *c) {
     updateTouchingWindow();
     reflow();animateFloating();updateMask();setError({});return true;
 }
+void PanelViewHost::setDefaultThickness(int value) {
+    if(containment() || value<16 || value>256)return;
+    m_requestedThickness=value;m_thickness=value;
+}
 void PanelViewHost::setThickness(int value) {
     if(value<16 || value>256){setError(tr("Preview panel thickness must be between 16 and 256 logical pixels."));return;}
     if(m_userConfiguring && m_settings){applyViewSettings({{"thickness",value}});emit geometryPolicyChanged();return;}

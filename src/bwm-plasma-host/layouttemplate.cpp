@@ -28,6 +28,7 @@
 #include <QJSValueIterator>
 #include <condition_variable>
 #include <thread>
+#include <cmath>
 
 using namespace Qt::StringLiterals;
 
@@ -53,6 +54,18 @@ int gridUnit()
     }
     return unit;
 }
+}
+
+int plasmaGridUnit()
+{
+    return gridUnit();
+}
+
+int plasmaDefaultPanelThickness()
+{
+    // org.kde.plasma.desktop.defaultPanel/contents/layout.js (plasma-desktop 6.7.5):
+    // panel.height = 2 * Math.ceil(gridUnit * 2.5 / 2), in logical pixels.
+    return 2 * int(std::ceil(gridUnit() * 2.5 / 2));
 }
 
 LayoutTemplatePanel::LayoutTemplatePanel(Plasma::Containment *containment, int screen, const QVariantMap &current, QObject *parent)
