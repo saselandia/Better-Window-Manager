@@ -380,6 +380,7 @@ class BridgeTest(unittest.TestCase):
         out = subprocess.run([lua, "-e", harness], capture_output=True, text=True, check=True)
         self.assertEqual(out.stdout.split(), ["true", "4", "8", "0", "0.12"])
         self.assertEqual(self.m.kwin_settings()["blurSaturation"], 150)
+        self.assertEqual(self.m.kwin_settings()["blurNoise"], 5)
         # Saturation 100 %: KWin applies an identity matrix, so no vibrancy
         self.write(self.config / "kwinrc", "[Effect-blur]\nSaturation=100\n")
         self.m.reconcile()
@@ -395,6 +396,26 @@ class BridgeTest(unittest.TestCase):
         # Out of range strengths are clamped like the KCM slider
         self.write(self.config / "kwinrc", "[Effect-blur]\nBlurStrength=99\n")
         self.assertEqual(self.m.kwin_settings()["blurStrength"], 15)
+
+    def test_native_blur_uses_kde_settings_and_retains_old_plugin_fallback(self):
+        lua = shutil.which("lua5.4") or shutil.which("lua")
+        if not lua:
+            self.skipTest("lua interpreter not available")
+        self.write(self.config / "kwinrc", "[Plugins]\nblurEnabled=false\n\n[Effect-blur]\nBlurStrength=6\nSaturation=180\nNoiseStrength=7\n")
+        self.m.enter()
+        self.assertEqual(self.m.kwin_settings()["blurNoise"], 7)
+        path = ROOT / "config/hypr/skins/plasma/hypr/kwin.lua"
+        for response, optimized in (("return true", "false"), ("return false", "true"), ("error('unavailable')", "true")):
+            harness = (
+                "local seen, blur\n"
+                "hl = {plugin={breezebars={blur_config=function(t) seen=t; " + response + " end}}, "
+                "config=function(t) if t.decoration then blur=t.decoration.blur end end}\n"
+                f"dofile({json.dumps(str(path))})\n"
+                "print(tostring(seen.enabled),seen.strength,seen.saturation,seen.noise,tostring(blur.new_optimizations))\n"
+            )
+            with self.subTest(response=response):
+                out = subprocess.run([lua, "-e", harness], capture_output=True, text=True, check=True)
+                self.assertEqual(out.stdout.split(), ["false", "6", "180", "7", optimized])
 
     def test_kwin_default_animations_and_duration_factor(self):
         if not shutil.which("lua"):

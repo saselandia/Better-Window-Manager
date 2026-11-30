@@ -54,6 +54,7 @@
 #include "barRemote.hpp"
 #include "KdeShadow.hpp"
 #include "KWinScale.hpp"
+#include "KWinBlur.hpp"
 
 extern "C" {
 #include <lua.h>
@@ -942,8 +943,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pGlobalState->pReloadedListener  = Event::bus()->m_events.config.reloaded.listen([] { onConfigReloaded(); });
 
     // F7: install negotiation callbacks before attaching decorations.
-    try { initDecorationDetection(); initKdeShadows(); initKWinScale(); }
-    catch (...) { finishKWinScale(); finishKdeShadows(); closeDecorationDetection(); throw; }
+    try { initDecorationDetection(); initKdeShadows(); initKWinScale(); initKWinBlur(); }
+    catch (...) { finishKWinBlur(); finishKWinScale(); finishKdeShadows(); closeDecorationDetection(); throw; }
 
     // add deco to existing windows
     for (auto& w : Desktop::windowState()->windows()) {
@@ -985,6 +986,7 @@ static void dropOwnDecorations() {
 
 APICALL EXPORT void PLUGIN_EXIT() {
     dropOwnDecorations();
+    finishKWinBlur();
     finishKWinScale();
     finishKdeShadows();
     g_kwinAfterInput.reset();

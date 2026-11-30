@@ -52,6 +52,12 @@ def main():
     p.add_argument('--capture-dir',type=Path)
     p.add_argument('--effects',action='store_true',help='Measure native half-window blur on a private checkerboard')
     p.add_argument('--native-theme-blur',action='store_true',help='Measure an original Plasma window over a pattern, including its own requested blur and alpha')
+    p.add_argument('--kwin-blur',action='store_true',help='Enable the candidate region-local KWin blur renderer in the disposable Hyprland only')
+    p.add_argument('--blur-strength',type=int,default=15)
+    p.add_argument('--blur-saturation',type=int,default=150)
+    p.add_argument('--blur-noise',type=int,default=0,help='KWin additive noise strength; zero makes pixel comparisons deterministic')
+    p.add_argument('--fixture-size',default='180,120',help='Native popup/dialog logical size W,H (maximum 800,450)')
+    p.add_argument('--partial-damage',action='store_true',help='Change a small background patch while the native popup stays open')
     p.add_argument('--disable-native-blur',action='store_true',help='Disable blur in both compositors using the native KDE setting')
     p.add_argument('--svg-prefix',default='dialogs/background',help='Original PlasmaWindow resource, e.g. widgets/tooltip or widgets/background (popup kind)')
     p.add_argument('--qml-policy-import-path',type=Path,help='Test the Quickshell QML adapter with a private org.bwm.kcm build instead of the C++ policy')
@@ -59,13 +65,17 @@ def main():
     p.add_argument('--helper',type=Path,default=ROOT/'src/bwm-decorator/bwm-decorator',help='bwm-decorator for the decorated kind (Hyprland side)')
     p.add_argument('--trace',action='store_true',help='Retain only this fixture client protocol log beside its captures')
     p.add_argument('--hypr-blur',default='',help='Extra Lua fields for the nested Hyprland decoration.blur table (e.g. "size=8,passes=4")')
-    p.add_argument('--blur-pattern',choices=('checker','edge','distant'),default='checker',help='Background behind blur; distant checks contamination outside KWin capture bounds')
+    p.add_argument('--blur-pattern',choices=('checker','edge','color-edge','distant'),default='checker',help='Background behind blur; distant checks contamination outside KWin capture bounds')
     p.add_argument('--user-no-blur',action='store_true',help='Add a user no_blur rule for the decorated window: Hyprland must not blur it even when asked')
     p.add_argument('--backends',default='hyprland,kwin',help='Compositors to run; comparisons need both')
     a=p.parse_args();scales=[float(v) for v in a.scales.split(',')];themes=a.themes.split(',')
+    fixture_width,fixture_height=[int(v) for v in a.fixture_size.split(',')]
+    if not (1<=fixture_width<=800 and 1<=fixture_height<=450):p.error('Fixture does not fit the private output')
+    if a.partial_damage and (not a.native_theme_blur or a.blur_pattern not in ('edge','color-edge')):p.error('--partial-damage needs native theme blur over edge or color-edge')
     if a.native_theme_blur and (a.effects or a.kind not in ('dialog','popup')):p.error('--native-theme-blur needs --kind dialog|popup without --effects')
     if a.effects and a.kind in ('dialog','popup'):p.error('The half-window blur fixture uses the tiles or decorated client; native windows use --native-theme-blur')
     if a.disable_native_blur and not a.native_theme_blur:p.error('--disable-native-blur needs --native-theme-blur')
+    if a.kwin_blur and not (a.effects or a.native_theme_blur):p.error('--kwin-blur needs a blur fixture')
     if a.user_no_blur and (not a.effects or a.kind!='decorated' or a.backends!='hyprland'):p.error('--user-no-blur needs --effects --kind decorated --backends hyprland')
     module=a.module.resolve();binary=a.binary.resolve()
     if not module.is_file() or not binary.is_file():p.error('Build and atomically install the candidate in build/ first')
@@ -127,10 +137,14 @@ def main():
                 if a.effects:env['BWM_R6_EFFECTS_PATTERN']=a.blur_pattern
                 if a.native_theme_blur:env.update(BWM_R6_NATIVE_THEME_BLUR='1',BWM_R6_EFFECTS_PATTERN=a.blur_pattern)
                 env['BWM_R6_CLIENT_KIND']=a.kind
+                env.update(BWM_R6_WIDTH=str(fixture_width),BWM_R6_HEIGHT=str(fixture_height))
                 env['BWM_R6_SVG_PREFIX']=a.svg_prefix
                 if a.disable_native_blur:
                     kwinrc=root/'config/kwinrc'
                     kwinrc.write_text((kwinrc.read_text() if kwinrc.exists() else '')+'\n[Plugins]\nblurEnabled=false\n')
+                if a.kwin_blur:
+                    kwinrc=root/'config/kwinrc'
+                    kwinrc.write_text((kwinrc.read_text() if kwinrc.exists() else '')+f'\n[Effect-blur]\nBlurStrength={a.blur_strength}\nSaturation={a.blur_saturation}\nNoiseStrength={a.blur_noise}\n')
                 vendor=Path('/usr/share/glvnd/egl_vendor.d/10_nvidia.json')
                 if vendor.is_file():env.update(GBM_BACKEND='nvidia-drm',__EGL_VENDOR_LIBRARY_FILENAMES=str(vendor))
                 config=root/'bus.conf';config.write_text('<busconfig><type>session</type><listen>unix:path='+str(root/'runtime/bus')+'</listen><auth>EXTERNAL</auth><policy context="default"><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>')
@@ -162,6 +176,13 @@ def main():
                     if abs(outputs[0]['scale']-scale)>.02:raise AssertionError('Wrong Hyprland scale')
                     if hypr('plugin','load',str(module),instance=signature,timeout=45).strip()!='ok':raise RuntimeError('Candidate load failed')
                     hypr('eval','hl.config({plugin={breezebars={enabled=true}}})',instance=signature)
+                    if a.kwin_blur:
+                        settings=root/'state/bwm/plasma/kwin.lua';settings.parent.mkdir(parents=True,exist_ok=True)
+                        settings.write_text('return {blur='+('false' if a.disable_native_blur else 'true')+
+                            f',blurStrength={a.blur_strength},blurSaturation={a.blur_saturation},blurNoise={a.blur_noise}'+'}\n')
+                        hypr('eval','dofile('+json.dumps(str(ROOT/'config/hypr/skins/plasma/hypr/kwin.lua'))+')',instance=signature)
+                        status=json.loads(hypr('breezebars-blur',instance=signature))
+                        if not status['supported']:raise AssertionError('Native blur hooks unavailable')
                     output=outputs[0]['name']
                     hypr('dispatch','hl.dsp.cursor.move({x=2,y=2})',instance=signature)
                   else:
@@ -191,6 +212,9 @@ def main():
                   if a.effects:commands=[('plain',{'shadow':False,'blur':False}),('blur',{'blur':True}),('blur-removed',{'blur':False})]
                   elif a.kind=='decorated':commands=[('active',{}),('inactive',{'second':True}),('reactivated',{'second':False})]
                   elif a.kind in ('dialog','popup'):commands=[('normal',{}),('recreated',{'recreate':True}),('small',{'size':[17,11]}),('hidden',{'visible':False}),('restored',{'size':[180,120],'visible':True}),('opacity',{'opacity':.5}),('opacity-restored',{'opacity':1.0})]
+                  if a.kind in ('dialog','popup'):
+                    commands=[(name,dict(command,size=[fixture_width,fixture_height]) if name=='restored' else command) for name,command in commands]
+                    if a.partial_damage:commands[2:2]=[('patch',{'patch':True}),('patch-restored',{'patch':False})]
                   for name,command in commands:
                     sequence+=1
                     target=root/'command.json';tmp=root/'next.json';tmp.write_text(json.dumps(dict(command,sequence=sequence)));tmp.replace(target)
@@ -221,7 +245,7 @@ def main():
                     with Image.open(path) as im:
                         # Exclude compositor notifications/cursor, not any shadow:
                         # a 128-logical-pixel margin encloses the complete native tiles.
-                        region=tuple(round(v*scale) for v in (192,92,628,468))
+                        region=tuple(round(v*scale) for v in (192,92,320+fixture_width+128,220+fixture_height+128))
                         rgb=im.convert('RGB')
                         if a.kind=='decorated' and a.effects:
                             # Translucent #80707070 over the checkerboard. Qt clears with the
@@ -253,6 +277,11 @@ def main():
                             state.setdefault('contentBox',list(box))
                         result[name]=rgb.crop(region)
                   images[backend]=result;states[backend]=backend_states
+                  if backend=='hyprland' and a.kwin_blur:
+                    status=json.loads(hypr('breezebars-blur',instance=signature))
+                    report.setdefault('nativeBlur',[]).append(dict(theme=theme,scale=scale,**status))
+                    if not a.disable_native_blur and not a.user_no_blur and not status['frames']:raise AssertionError('Native blur renderer was never exercised: '+str(status))
+                    if status['shaderFailed'] or status['glError']:raise AssertionError('Native blur shader failed: '+str(status))
                   if backend=='hyprland' and a.native_theme_blur and a.disable_native_blur:
                     cycle=[]
                     for enabled in (True,False):
@@ -268,6 +297,7 @@ def main():
                   if backend=='hyprland':
                     def released():
                         state=json.loads(hypr('-j','breezebars-shadows',instance=signature))
+                        if a.kwin_blur and json.loads(hypr('breezebars-blur',instance=signature))['captures']:return None
                         return state if not any(state[key] for key in ('surfaces','objects','applied','queued')) else None
                     empty=wait(released,'Shadow resources survived the native client')
                     report.setdefault('resourceCleanup',[]).append(dict(theme=theme,scale=scale,**empty))
@@ -316,6 +346,8 @@ def main():
                 raise AssertionError(f'{theme}: original theme resource differs from KWin in {name}')
               if a.native_theme_blur and a.disable_native_blur and name!='opacity' and entry['maxChannelError']>1:
                 raise AssertionError(f'{theme}: native theme alpha differs from KWin in {name}: {entry["maxChannelError"]}/255')
+              if a.kwin_blur and entry['maxChannelError']>((10 if name=='opacity' else 8)+a.blur_noise):
+                raise AssertionError(f'{theme}: native blur differs from KWin in {name}: {entry["maxChannelError"]}/255')
             if a.kind=='decorated' and not a.effects and len(images)==2:
               # Shadow presence must match KWin: some Aurorae themes ship none.
               counts={}
@@ -340,8 +372,12 @@ def main():
               if a.kind in ('dialog','popup'):
                 own=images[backend]
                 if ImageChops.difference(own['opacity'],own['normal']).getbbox() is None:raise AssertionError(backend+': native opacity was not applied')
+                if a.partial_damage:
+                  changed=sum(any(v) for v in ImageChops.difference(own['patch'],own['normal']).get_flattened_data())
+                  if not changed:raise AssertionError(backend+': patch has no visible effect; choose a translucent fixture style')
+                  report.setdefault('partialRepaints',[]).append({'backend':backend,'theme':theme,'scale':scale,'changedPixels':changed})
                 lifecycle={}
-                for name in ('recreated','restored','opacity-restored'):
+                for name in ('recreated','restored','opacity-restored',*(['patch-restored'] if a.partial_damage else [])):
                   lifecycle[name]=max(v[1] for v in ImageChops.difference(own[name],own['normal']).getextrema())
                   if lifecycle[name]>1:raise AssertionError(backend+': native dialog lifecycle changed its image: '+name)
                 report.setdefault('nativeDialogs',[]).append({'backend':backend,'theme':theme,'scale':scale,
@@ -379,6 +415,7 @@ def main():
               report.setdefault('profiles',[]).append({'backend':backend,'theme':theme,'scale':scale,'changedPixels':affected,'bounds':changes.getbbox(),
                   'horizontalAlphaProfile':[round(max(changes.getpixel((x,round((280-92)*scale))))/128,6) for x in range(round((270-192)*scale),round((550-192)*scale))]})
         report['passed']=True
+        report['nativeBlurParityVerified']=bool(a.kwin_blur and len(images)==2 and report['cases'])
         report['gpuParityWithinOneChannelUnit']=all(case['maxChannelError']<=1 for case in report['cases'])
         report['nativeThemeAlphaVerified']=bool(a.native_theme_blur and a.disable_native_blur and len(images)==2
             and all(case['maxChannelError']<=1 for case in report['cases'] if case['case']!='opacity'))

@@ -5,7 +5,19 @@ local ok, settings = pcall(dofile, state)
 local k = ok and type(settings) == "table" and settings or {}
 local follows = k.focus ~= nil and k.focus ~= "ClickToFocus"
 local native_snap = not (hl.plugin and hl.plugin.breezebars and hl.plugin.breezebars.snap_config)
+local native_blur = false
+if hl.plugin and hl.plugin.breezebars and hl.plugin.breezebars.blur_config then
+    local configured, available = pcall(hl.plugin.breezebars.blur_config, {
+        enabled = k.blur ~= false, strength = k.blurStrength or 15,
+        saturation = k.blurSaturation or 150, noise = k.blurNoise or 5,
+    })
+    native_blur = configured and available == true
+end
 
+-- KWinBlur.cpp handles requested native surfaces with KWin's region-local capture,
+-- QSize pyramid rounding, sampling kernels, saturation and additive noise.
+-- The settings below also retain the previous Hyprland approximation for old
+-- plugin builds and render targets that the native path cannot handle.
 -- KWin's blur effect (plugins/blur, 6.7.5): only surfaces that ask for it are blurred
 -- (ext_background_effect_v1; Hyprland does the same for layers). Both are dual Kawase with the
 -- different sampling offsets and capture bounds. Keep KWin's iteration count:
@@ -30,7 +42,10 @@ hl.config({
         size = math.floor(blur_step[2] + 0.5),
         noise = 0, contrast = 1, brightness = 1,
         vibrancy = math.max(0, 0.24 * ((k.blurSaturation or 150) / 100 - 1)), vibrancy_darkness = 1,
-        new_optimizations = true, ignore_opacity = true, xray = false, popups = false,
+        -- The KWin renderer needs the background behind each requesting surface,
+        -- not Hyprland's shared precomputed full-monitor blur. Older plugins keep
+        -- the existing approximation until the next login adopts the new ABI.
+        new_optimizations = not native_blur, ignore_opacity = true, xray = false, popups = false,
     } },
     general = { snap = {
         enabled = native_snap and ((k.borderSnap or 10) > 0 or (k.windowSnap or 10) > 0),

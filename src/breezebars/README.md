@@ -327,3 +327,33 @@ La traza distingue ambos valores. No se compensa esta diferencia alterando speed
 Ensayos y límites en `docs/BREEZE_R7_RESULTS.md`; `check-r7-animations.py --module` carga
 únicamente un candidato separado en el compositor hijo, antes de clientes. El plugin diario
 se despliega sólo mediante make install atómico y entra en vigor al iniciar sesión de nuevo.
+
+
+## Desenfoque local de KWin (KWinBlur)
+
+`KWinBlur.cpp` adapta los kernels GPL de KWin 6.7.5 al backend GL de Hyprland
+0.56.2. Sólo interviene al recibir `breezebars.blur_config` de la skin Breeze y
+una superficie que pide blur. Tabla nativa de 15 intensidades, captura lógica
+por superficie/salida, redondeo QSize y de la máscara respecto al recorte,
+saturación lineal y ruido aditivo. `KdeShadow` compone blur → sombra original →
+SVG; no se desenfoca la propia sombra ni se pinta dos veces el cliente.
+
+El puente lee `BlurStrength`, `Saturation` y `NoiseStrength` de `kwinrc`.
+`blur_config({enabled, strength, saturation, noise})` devuelve si la ABI de los
+hooks está disponible. La Lua de Breeze conserva el comportamiento anterior si
+no existe la función o si devuelve false; la configuración del usuario se carga
+después. Desactivar la skin/efecto desactiva la intervención. El control
+`breezebars-blur` informa disponibilidad, ejecuciones, fondos preparados antes
+de sombras, fallbacks, capturas y errores GL.
+
+La caché guarda sólo el fondo sin filtrar y actualiza el daño, con referencias
+débiles y límites de 32 vistas/16 millones de píxeles. No hay sondeo ni procesos
+dentro del compositor. Los render targets HDR, rotaciones, transformaciones
+activas, recortes fuera de la salida y shader_blur_blend explícito conservan Hyprland; no se promete paridad
+en esas rutas. El ruido tiene distribución/rango nativos y semilla propia.
+
+Ensayos en `check-r6-surfaces.py --native-theme-blur --kwin-blur` (opcionalmente
+`--partial-damage --fixture-size 600,320 --blur-pattern color-edge`). Candidato
+separado instalado con `make PLUGIN_DIR=/ruta/build install`, cargado sólo antes
+de los clientes de un Hyprland desechable. En la sesión diaria: únicamente
+`make install` atómico y próximo login, nunca unload/load.

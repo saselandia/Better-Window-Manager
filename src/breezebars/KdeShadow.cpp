@@ -50,6 +50,7 @@
 #include "globals.hpp"
 #include "barDeco.hpp"
 #include "KdeShadow.hpp"
+#include "KWinBlur.hpp"
 #include "KdeShadowGeometry.hpp"
 #include "KdeShadowPixels.hpp"
 #include "kde-shadow-server.h"
@@ -240,8 +241,9 @@ void commitSurface(CWLSurfaceResource *surface,SSurfaceState &state){
 }
 class ShadowPass final:public IPassElement {
 public:
-    ShadowPass(std::shared_ptr<Image> image,std::vector<BwmKde::Quad> quads,PHLMONITOR monitor,float alpha,CBox box)
-        :image(std::move(image)),quads(std::move(quads)),monitor(monitor),alpha(alpha),box(box){}
+    ShadowPass(std::shared_ptr<Image> image,std::vector<BwmKde::Quad> quads,PHLMONITOR monitor,float alpha,CBox box,
+        const CSurfacePassElement::SRenderData &target,CBox surfaceBox)
+        :image(std::move(image)),quads(std::move(quads)),monitor(monitor),alpha(alpha),box(box),target(target),surfaceBox(surfaceBox){}
     bool needsLiveBlur()override{return false;}bool needsPrecomputeBlur()override{return false;}
     const char *passName()override{return PASS;}ePassElementType type()override{return EK_CUSTOM;}
     std::optional<CBox> boundingBox()override{return box;}
@@ -250,6 +252,7 @@ public:
         auto tile=image->atlas;if(!tile)return {};
         if(!tile->texture)tile->texture=g_pHyprRenderer->createTexture(DRM_FORMAT_ARGB8888,tile->pixels.data(),tile->width*4,{double(tile->width),double(tile->height)});
         if(!tile->texture)return {};
+        renderKWinBlurBeforeShadow(target,surfaceBox);
         const auto &offset=image->offset;
         const double originX=std::round((box.x+offset.left)*m->m_scale)+std::round(-offset.left*m->m_scale);
         const double originY=std::round((box.y+offset.top)*m->m_scale)+std::round(-offset.top*m->m_scale);
@@ -268,6 +271,7 @@ public:
     }
 private:
     std::shared_ptr<Image> image;std::vector<BwmKde::Quad> quads;PHLMONITORREF monitor;float alpha;CBox box;
+    CSurfacePassElement::SRenderData target;CBox surfaceBox;
 };
 }
 void initKdeShadows(){
@@ -319,7 +323,7 @@ void insertKdeShadows(){
         // KWin's alpha-modifier belongs to SurfaceItemWayland, not its sibling
         // ShadowItem. Compositor window/fade opacity still affects the shadow.
         const float opacity=d.alpha*d.fadeAlpha*(view ? view->m_overallOpacity : 1.F);
-        inserts.emplace_back(i,makeUnique<ShadowPass>(image,std::move(quads),monitor,opacity,box));
+        inserts.emplace_back(i,makeUnique<ShadowPass>(image,std::move(quads),monitor,opacity,box,d,tex));
     }
     for(auto it=inserts.rbegin();it!=inserts.rend();++it)elements.insert(elements.begin()+it->first,Render::CRenderPass::SPassElementData{.element=std::move(it->second)});
 }

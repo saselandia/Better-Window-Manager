@@ -98,24 +98,67 @@ usar recursos originales como `widgets/tooltip`.
 
 ### Cuando el desenfoque está activo
 
-El ajuste anterior añadía tres pasadas a las iteraciones de KWin. Con una región
-pequeña sobre un tablero parecía coincidir, pero el desenfoque global de Hyprland
-mezclaba colores mucho más lejanos que la captura limitada de KWin. En el patrón
-`distant`, una zona amarilla a 210 px de la región daba un error máximo de 37/255
-con siete pasadas, frente a 2/255 con cuatro. Ahora se conserva el número de
-iteraciones de KWin, sin las tres adicionales.
+El nuevo `src/breezebars/KWinBlur.cpp` reproduce la captura local de KWin 6.7.5
+para las superficies que publican una petición de desenfoque. Conserva sus 15
+intensidades, offsets, dimensiones lógicas y kernels downsample/upsample. La
+división de QSize redondea: 180/8 da 23, no 22. La máscara se escala y redondea
+respecto al origen del recorte, como el `effectiveShape` de KWin, y se aplica
+sólo al fondo; el SVG mantiene sus bordes suavizados originales.
 
-Esto mejora la localidad; no hace equivalentes los renderizadores. En el patrón
-de cuadrantes el máximo pasa de 2/255 a 17/255, y en tablero el máximo es 6/255 a
-escala 1 y 5/255 a 1,5. Hyprland no reproduce la captura por región, el muestreo,
-el ruido ni la matriz de saturación de KWin. Los valores de brillo y contraste
-siguen neutros; no se vuelve a recortar por alfa ni a ampliar las máscaras.
+El orden también importa: KWin filtra el fondo **antes** de pintar la sombra de
+la propia ventana. `KdeShadow` prepara ese fondo antes de componer los ocho tiles
+originales. La superficie posterior pinta su SVG una sola vez. Capturar la sombra
+y filtrarla aclaraba esquinas de Nordic hasta 32/255, aunque el interior pareciese
+correcto. No se corrige cambiando opacidades del tema ni con radios propios.
 
-Los ensayos están en `src/breezebars/check-r6-surfaces.py --effects`, con patrones
-`checker`, `edge` y `distant`, siempre en compositores aislados. El ensayo de
-tablero superó las comprobaciones de píxeles y limpieza, pero su comprobación
-global de sesión detectó movimiento del cursor; ese informe completo no se marca
-como aprobado.
+La captura sin filtrar se conserva por superficie y salida y se actualiza sólo
+en lo dañado: volver a capturar el framebuffer completo en un repintado parcial
+realimentaría contenido anterior de la propia ventana. La caché tiene límites
+de 32 vistas y 16 millones de píxeles lógicos; invalida geometría, formato e
+identidad y libera las superficies destruidas por eventos de renderizado.
+Los estados GL se restituyen, incluida la caché de viewport del compositor.
+
+El puente conserva las preferencias KDE `BlurStrength`, `Saturation` y
+`NoiseStrength`. El renderer usa la matriz lineal de saturación y ruido aditivo
+gris repetido en 256×256, con semilla propia por proceso. Como KWin también usa
+una semilla de tiempo, no se espera identidad píxel a píxel del ruido aleatorio.
+Las comparaciones deterministas lo desactivan en ambos compositores.
+
+**Comprobado:** Sweet, Nordic, Layan, default y Blur-Glassy, escalas 1 y 1,5,
+fondo de colores contrastados,
+ventana de 600×320, recreación, tamaño pequeño, opacidad y modificación/restauración
+de una zona de 12×12 del fondo: 90 comparaciones con máximo 2/255, sin errores GL,
+con liberación de capturas, cierre del compositor con sombras vivas y sesión
+anfitriona sin cambios. El ensayo usa el `kwin.lua` real de la skin, con estado y
+compositores privados, y no sólo una configuración manual del renderer.
+
+La ruta nueva admite renderizado SDR de 8 bits en salidas sin rotación. HDR,
+recortes que salen de la salida, transformaciones de salida/efectos y la opción explícita
+`render:use_shader_blur_blend=true` conservan el renderer de Hyprland. Los plugins
+anteriores también conservan esa aproximación; no se instalan ni cargan en caliente.
+Su ajuste de cuatro pasadas evitaba la contaminación de fondo lejano de las siete
+pasadas anteriores (37/255 frente a 2/255 en `distant`), pero no equivalía a KWin.
+
+Las pruebas están en `check-r6-surfaces.py --native-theme-blur --kwin-blur`;
+`--partial-damage --fixture-size 600,320 --blur-pattern color-edge` comprueba los
+repintados parciales. `--effects` conserva los ensayos de regiones solicitadas y
+del veto de desenfoque por reglas del usuario. Sólo usan escenas de prueba.
+
+Además pasan 28 comparaciones de `widgets/tooltip` (Sweet/Layan a escalas 1,25 y 2),
+14 de fondo lejano (máximo 1/255), 14 con intensidad 6 y saturación 100 (máximo 4/255)
+y siete con ruido 5 (máximo 4/255 entre semillas distintas). El ruido añade entre
+0 y 2 niveles tras la capa Sweet, con media ~0,61, acorde con su alfa.
+El efecto desactivado conserva alfa/recursos en siete casos (máximo 1/255 y cero
+ejecuciones del renderer). En una ventana decorada se comprueba la región pedida,
+su retirada sin restos y el veto de una regla `no_blur`; esto no certifica paridad
+de todos los píxeles de las decoraciones. La prueba de daño usa una subsuperficie
+raster de 12×12 y deja quietos el padre EGL y la ventana Plasma.
+
+**Despliegue:** instalado mediante `make install` atómico, con el mismo SHA256 del
+candidato ensayado. El compositor diario conserva el módulo anterior hasta el
+próximo inicio de sesión; no se ha usado unload/load ni cerrado aplicaciones.
+Su preferencia `blurEnabled=false` sigue igual. `breezebars-blur` estará disponible
+al adoptar el módulo nuevo. No se certifican todos los efectos/plugins de KWin.
 
 ## Dolphin: estilo en vivo e identidad de las carpetas
 
@@ -157,7 +200,8 @@ Esta corrección no implementa efectos, scripts o plugins de KWin que Hyprland n
 tiene. Tampoco convierte todas las preferencias de las capturas de los autores
 en contenido de un tema global.
 
-Fuentes primarias: [KSvg 6.29, FrameSvg](https://github.com/KDE/ksvg/blob/v6.29.0/src/ksvg/framesvg.cpp),
+Fuentes primarias: [KWin 6.7.5, blur y shaders](https://github.com/KDE/kwin/tree/v6.7.5/src/plugins/blur),
+[KSvg 6.29, FrameSvg](https://github.com/KDE/ksvg/blob/v6.29.0/src/ksvg/framesvg.cpp),
 [selectores de libplasma 6.7.5](https://github.com/KDE/libplasma/blob/v6.7.5/src/plasma/private/theme_p.cpp),
 [observador del efecto](https://github.com/KDE/libplasma/blob/v6.7.5/src/plasma/private/blureffectwatcher.cpp),
 [ToolTipDialog original](https://github.com/KDE/libplasma/blob/v6.7.5/src/declarativeimports/core/tooltipdialog.cpp),

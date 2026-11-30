@@ -335,6 +335,11 @@ siendo el nombre del escritorio original que imita Breeze.
   ImageSet compartido con `kwinrc`, sin modificar temas. Comparar capturas exige comprobar el
   efecto cargado en KWin y el recurso realmente elegido, no sólo el nombre del tema. Los tooltips
   conservan `widgets/tooltip` sin desenfoque, como el original, sin forzar un diálogo sólido.
+  **Blur nativo (§415):** KWin filtra antes de la sombra de la propia ventana; no incluirla en
+  la captura. QSize divide redondeando y la máscara se redondea respecto al recorte lógico.
+  `KWinBlur` conserva esos contratos; validar con `check-r6-surfaces.py --kwin-blur` aislado.
+  Los elementos del pase también pueden ser UniquePtr: usar el weak.get() sólo durante el
+  callback, nunca weak.lock() ni retener ese puntero entre fotogramas. C++ nuevo al próximo login.
 - **Sombras KDE en breezebars (R6):** el estado de una superficie lo posee un `UniquePtr`: nunca
   `weak.lock()` sobre él (aborta). No llamar a `xcb_connect` al cargar el plugin: bloquea el XWayland
   a demanda. Con layer-shell, Qt informa la posición (0,0): usar la geometría del anclaje.

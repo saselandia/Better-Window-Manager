@@ -106,6 +106,22 @@ end-4/illogical-impulse), con tres estilos que cambian todo el escritorio y las 
 
 ### 2.4 Breeze (Kde plasma): port sobre Hyprland
 
+* **Desenfoque local de KWin (§415):** `KWinBlur.cpp` reproduce recorte lógico, kernels,
+  redondeos, saturación y ruido nativos; prepara el fondo antes de `KdeShadow`, sin filtrar
+  la sombra de la propia ventana. 90 comparaciones de cinco estilos a escalas 1/1,5:
+  máximo 2/255; además ayudas a 1,25/2 y daños raster parciales. Módulo compilado e instalado
+  atómicamente, **pendiente del próximo login**: el compositor actual sigue con el anterior.
+  No se cambió `blurEnabled=false`. HDR/rotación/transformaciones/recortes fuera de salida
+  y shader_blur_blend explícito conservan Hyprland. No es paridad universal de efectos KDE.
+
+* **Transparencia y variantes nativas (§414):** `ThemeEffectPolicy` mantiene los selectores KSvg
+  según `kwinrc` tanto en el anfitrión como en Quickshell (`org.bwm.kcm` API 3). Evita elegir
+  `translucent/` sólo porque Hyprland anuncia el protocolo con el efecto apagado. Tooltips con
+  `widgets/tooltip`, sin sustitución sólida; búsqueda de variantes/fallbacks nativa.
+  Perfil diario con `blurEnabled=false` para igualar la VM de referencia, que no tiene cargado
+  blur; no se cambia el valor por defecto distribuido. Paridad de alfa comprobada sin blur,
+  no paridad exacta de los renderizadores con blur activo. Informe en `docs/BREEZE_THEME_COMPATIBILITY.md`.
+
 * **Compatibilidad visual de temas (§413):** corregida la máscara antigua de KSvg al cambiar de
   estilo; el host usa un lector de máscara nativo renovado, sin alterar SVG, radios ni márgenes.
   Matriz offscreen: 15 estilos, 17 pasos, panel y desplegables; sin bucles en los cuatro bordes.
@@ -8118,3 +8134,115 @@ git status; git log --oneline -5; git push origin main
   cargarlo; no hay inyección ni cierre automático. No cubre Qt 5/Flatpak automáticamente ni
   cambios internos de SVG Kvantum sin tocar el selector. No instala dependencias ausentes ni
   efectos/plugins KWin no portados. Informe: `docs/BREEZE_THEME_COMPATIBILITY.md`.
+
+
+### 414. Transparencias: referencia sin blur y selección nativa de variantes (2026-11-30)
+
+* **Referencia comprobada:** consulta de sólo lectura de la VM del usuario (KWin/libplasma
+  6.8.0, KSvg 6.31.0): blur compatible pero sin cargar. El SVG de Sweet tiene el mismo SHA256
+  que el del equipo y alfa 0,7 en el centro. BWM tenía blur activo; se estableció la preferencia
+  nativa `kwinrc [Plugins] blurEnabled=false` con notificación para igualar esa referencia.
+  Es configuración del perfil, no un valor forzado para todos ni un cambio al tema.
+* **Fallo adicional reproducido:** Hyprland anuncia efectos de fondo incluso con blur apagado.
+  El observador de libplasma seleccionaba `translucent/` después de su temporizador; Blur-Glassy
+  evidenció un recurso distinto al de KWin al recrear la ventana. `ThemeEffectPolicy` adapta los
+  selectores públicos del ImageSet compartido a la preferencia KDE y disponibilidad del efecto.
+  Por eventos de tema, imagen y configuración (incluidas escrituras atómicas), sin sondeo,
+  cambios de SVG ni excepciones por tema/applet. Se comparte con Quickshell mediante
+  `ThemeEffects` de `org.bwm.kcm` API 3, cargado sólo en Breeze; requisitos y tabla actualizados.
+* **Ayudas/OSD/cambiador:** se retira el recurso sólido impuesto al tooltip sin blur; usa
+  `widgets/tooltip`, como ToolTipDialog. `BlurPath` conserva la interfaz de los adaptadores,
+  pero deja de construir rutas `translucent/`: KSvg resuelve las variantes y fallbacks nativos.
+* **Pruebas reforzadas:** el interior opaco del antiguo cliente R6 ocultaba el alfa del marco.
+  Ahora Dialog/PopupPlasmaWindow tienen contenido transparente; fondo contrastado, efecto
+  desactivado en ambos compositores privados, comparación de píxeles y hash del SVG elegido.
+  Popup: Sweet/Nordic/Layan/default/Blur-Glassy a escalas 1 y 1,5, 70 comparaciones con máximo
+  1/255 por canal y diez ciclos de selectores activo/inactivo correctos. El informe global
+  queda en false por movimiento de foco/cursor durante el ensayo; no por píxeles o limpieza.
+  Ayudas originales con el adaptador QML real: Sweet/Blur-Glassy, ambas escalas, 28 comparaciones
+  y cuatro ciclos correctos; informe completo aprobado, limpieza y sesión sin cambios.
+  Informes locales ignorados en build/theme-{popup,tooltip}-alpha-policy.json.
+* **Revisión tras la continuación con Gemini:** se encontró el trabajo recogido en `08b8b9e`.
+  Auxiliar QML instalado API 3 y cargado en la única instancia Quickshell `ii` (PID 439487);
+  anfitrión PID 439915 ready, ejecutable idéntico al build de producción instalado, sin
+  configerrors. El build de pruebas tiene otro hash; no se confunden ambos. Se añadió una
+  prueba de floatingness al entrar/salir una ventana del panel. Sin nuevos reinicios ni
+  despliegues durante esta revisión. La comparación de sesión de los 70 casos no se convierte
+  retrospectivamente en una aprobación global.
+* **Validación de la revisión:** recompilado `test-paneltasks`; CTest
+  `isolated-local-configuration` aprobado en 58,55 s. PanelTaskTest: 5/5, incluida la nueva
+  comprobación de floatingness, sin omisiones. Informe con `sessionModified=false`,
+  `networkUsed=false` y limpieza verificada. Durante la revisión sólo se completó este contexto;
+  no se cambiaron código, temas ni preferencias.
+* **Límite conservado:** igualar alfa y recursos sin blur no resuelve las diferencias de
+  captura/muestreo/shaders de Hyprland frente a KWin cuando el efecto está activo (§413).
+  No se declara compatibilidad total con todo tema o efecto de KDE.
+
+
+### 415. Desenfoque local de KWin, redondeos y sombra en su orden nativo (2026-11-30)
+
+* **Petición:** continuar después de revisar el trabajo anterior. Se abordó la diferencia que
+  quedaba con blur activo, sin modificar temas ni la preferencia diaria desactivada.
+* **Fuente original comprobada:** KWin v6.7.5 `plugins/blur/blur.cpp`, shaders y `core/rect.h`.
+  **Corrección de §412:** `expandSize=150` amplía repintados bajo regiones opacas; no es el
+  margen de la textura capturada. La captura tiene el boundingRect lógico solicitado, con
+  clamp-to-edge. QSize divide redondeando (180/8=23), no mediante desplazamiento de bits.
+  El effectiveShape se redondea después de trasladarlo al origen de ese recorte, algo visible
+  en ventanas pequeñas a escala fraccionaria. No se extrapoló el ajuste de un solo tablero.
+* **Implementación:** nuevo `src/breezebars/KWinBlur.{cpp,h}`, invocado sólo en Breeze mediante
+  `blur_config` y superficies que piden el efecto. Tres hooks de ABI comprobada del renderer
+  de Hyprland 0.56.2; conserva el backend original si no están disponibles. Captura local,
+  tabla nativa de 15 intensidades, kernels downsample/upsample, matriz lineal de saturación
+  y ruido aditivo gris repetido de 256×256 con semilla propia. `kwinrc` sigue siendo autoridad;
+  el puente exporta además `NoiseStrength` como blurNoise. El kwin.lua real usa esa API y
+  desactiva el preblur compartido cuando está disponible; sin ella mantiene la aproximación
+  anterior. Configuración del usuario al final, sin cambios a sus archivos.
+* **Causa de Nordic reproducida:** filtrar la sombra de la propia ventana aclaraba píxeles
+  de sus esquinas hasta 32/255. KWin filtra antes de pintar su ShadowItem. `KdeShadow` prepara
+  ahora el fondo antes de componer los ocho tiles del cliente; después el SVG se pinta una
+  sola vez. Sin cambiar alfa, geometría, radios ni recursos. La ruta de ventanas sin sombra
+  publicada conserva la composición normal por petición de blur.
+* **Vida y estado:** capturas débiles por superficie/salida, invalidadas por geometría,
+  escala/formato y cierre; caché acotada a 32 vistas y 16 Mpx lógicos. Actualización sólo del
+  daño, sin realimentar el contenido anterior de la ventana. Se restituye estado GL y su
+  caché de viewport, y se retiran hooks/recursos antes del cierre. El primer prototipo abortó
+  sólo un compositor anidado al intentar weak.lock() sobre un elemento UniquePtr; corregido
+  con get() y vida limitada al callback. Nunca se cargó ese prototipo en el compositor diario.
+* **Matriz de referencia:** compositores privados Hyprland/KWin, tema nativo y kwin.lua real
+  con estado privado. Sweet, Nordic, Layan, default y Blur-Glassy, escalas 1/1,5, superficie
+  600×320, fondo de colores contrastados, recreación, reducción a 17×11, ocultación/restauración,
+  opacidad y cambios del fondo: 90 comparaciones, máximo 2/255 (Sweet/Layan 1, otros 2), cero
+  fallbacks/errores GL, diez limpiezas y diez cierres con sombra viva correctos. Informe completo
+  aprobado, sin cambios de sesión. `build/native-blur-final-matrix.json`.
+* **Daño realmente parcial:** reforzado el cliente de ensayo con una subsuperficie raster
+  de 12×12 lógicos, dejando quietos el padre EGL y la ventana Plasma. Sweet/Nordic a 1/1,5:
+  36 comparaciones aprobadas. Trazas Wayland comprueban el daño pequeño de ese hijo (12×12
+  físicos a escala 1; a 1,5, Qt raster anuncia 24×24 en Hyprland y 18×18 en KWin).
+  La señal visible cambia en ambos, y las ocho combinaciones restauran con error 0.
+  Se registra visibilidad del parche en el arnés; informes raster-damage y verified en build/.
+  El smoke final con el cliente limpio y la aserción de cambio visible también pasa a 1,5
+  (nueve casos, máximo 1/255); la imagen se restaura sin rastros.
+* **Más cobertura:** widgets/tooltip original con Sweet/Layan a 1,25/2: 28 comparaciones,
+  máximo 2/255. Fondo lejano: 14, máximo 1. Intensidad 6/saturación 100: 14, máximo 4.
+  Ruido 5: siete, máximo 4 entre semillas distintas; añade media ~0,61 y rango 0–2 tras la
+  capa de Sweet, acorde con su alfa. Efecto desactivado: siete, máximo 1 y cero ejecuciones.
+  Ventana decorada: regiones de blur coincidentes (38 304/86 184 píxeles dentro, 0 fuera,
+  retirada exacta) a 1/1,5; no es comparación de todo el marco píxel a píxel. Regla no_blur
+  en ventana decorada con efecto global activo: cero píxeles afectados y cero ejecuciones
+  del renderer. Todos esos informes completos aprobados, sesión y limpieza verificadas.
+* **Validación adicional:** 36 pruebas Python de puente, sombras y manifiestos, incluida
+  propagación de preferencias KDE y API antigua/indisponible. Sintaxis Python y diff propios
+  correctos; sin símbolos GNU_UNIQUE. Procedencia y GPL de los kernels KDE documentadas,
+  conservando los avisos BSD de la base hyprbars. No se añadieron dependencias nuevas.
+* **Instalación verificada:** sólo make install atómico. Fuente compilada, candidato ensayado
+  y config/hypr/plugins/breezebars.so tienen SHA256
+  `2c58bac03b454a7445a24f5cde489147b3267b8dab3ccd092f3e4368a0f6bed7`.
+  **Pendiente de próximo login:** el compositor diario responde unknown request a
+  breezebars-blur (aún carga el módulo anterior); no se hizo unload/load, reinicio de sesión,
+  de Quickshell ni del host. Una sola instancia ii PID 439487 y host PID 439915 ready,
+  configerrors vacío y blurEnabled=false conservado. El puente adoptará blurNoise al arrancar
+  de nuevo. No se afirma una comparación visual diaria con el módulo nuevo. Sin commit/push.
+* **Límites expresos:** SDR de 8 bits, salida sin rotación y recorte dentro de esa salida.
+  HDR, transformaciones de salida/efectos, recorte fuera de salida o shader_blur_blend explícito
+  conservan Hyprland; el ruido tiene semilla propia. No es una certificación universal de
+  efectos/scripts/plugins KDE. Informe y comandos en docs/BREEZE_THEME_COMPATIBILITY.md.

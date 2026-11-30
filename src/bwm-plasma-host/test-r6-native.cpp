@@ -6,6 +6,8 @@
 #include <QQmlEngine>
 #include <QQmlComponent>
 #include <QQuickItem>
+#include <QBackingStore>
+#include <QPainter>
 #include <QFile>
 #include <QFileInfo>
 #include <QDir>
@@ -70,19 +72,25 @@ int main(int argc,char **argv){
         require(bool(qmlEffectPolicy),qPrintable(policy.errorString()));
     }
     QQuickWindow backdrop;backdrop.setColor(QColor("#808080"));backdrop.resize(1280,800);
+    // A separate raster subsurface produces real small wl_surface damage;
+    // changing a QQuickItem can make its full-screen EGL parent repaint fully.
+    QWindow patchWindow(&backdrop);patchWindow.setFlags(Qt::SubWindow|Qt::FramelessWindowHint);
+    patchWindow.setSurfaceType(QSurface::RasterSurface);patchWindow.setGeometry(410,260,12,12);
+    QBackingStore patchStore(&patchWindow);
     const bool effects=qEnvironmentVariableIsSet("BWM_R6_EFFECTS");
     std::unique_ptr<QObject> pattern;
     if(effects || qEnvironmentVariableIsSet("BWM_R6_NATIVE_THEME_BLUR")) {
         // BWM_R6_EFFECTS_PATTERN=edge: four large quadrants crossing the blurred half of the
         // fixture (320,220 180x120): the blurred step profile measures the blur radius.
         const QByteArray quadrants="import QtQuick\nItem { width: 1280; height: 800; Repeater { model: 4; Rectangle { required property int index; x: index % 2 ? 365 : 0; y: index < 2 ? 0 : 280; width: index % 2 ? 915 : 365; height: index < 2 ? 280 : 520; color: (index === 0 || index === 3) ? '#202020' : '#e0e0e0' } } }";
+        QByteArray colored=quadrants;colored.replace("#202020","#283c86");colored.replace("#e0e0e0","#cda52d");
         const QByteArray squares="import QtQuick\nItem { width: 1280; height: 800; Repeater { model: 640; Rectangle { required property int index; x: (index % 32)*40; y: Math.floor(index / 32)*40; width: 40; height: 40; color: (index % 32 + Math.floor(index / 32)) % 2 ? '#404040' : '#c0c0c0' } } }";
         // A bright area 210 logical px away from the requested region: KWin's
         // region + 150 px capture must not mix it into this dark surface. The
         // old tiny checker/quadrant fixture hid an excessively wide blur kernel.
         const QByteArray distant="import QtQuick\nRectangle { width: 1280; height: 800; color: '#202020'; Rectangle { y: 550; width: 1280; height: 250; color: '#ffe000' } }";
         const auto patternName=qgetenv("BWM_R6_EFFECTS_PATTERN");
-        QQmlComponent checker(&engine);checker.setData(patternName=="edge"?quadrants:patternName=="distant"?distant:squares,QUrl());
+        QQmlComponent checker(&engine);checker.setData(patternName=="color-edge"?colored:patternName=="edge"?quadrants:patternName=="distant"?distant:squares,QUrl());
         pattern.reset(checker.create());auto *p=qobject_cast<QQuickItem*>(pattern.get());require(p,"Checkerboard fixture did not load");p->setParentItem(backdrop.contentItem());
     }
     auto *background=LayerShellQt::Window::get(&backdrop);
@@ -100,10 +108,12 @@ int main(int argc,char **argv){
     if(dialogMode)holder=std::make_unique<PlasmaQuick::Dialog>();
     else if(popupMode)holder=std::make_unique<PlasmaQuick::PopupPlasmaWindow>(nativePrefix);
     else holder=std::make_unique<QQuickWindow>();
+    const int fixtureWidth=qEnvironmentVariableIntValue("BWM_R6_WIDTH")?qEnvironmentVariableIntValue("BWM_R6_WIDTH"):180;
+    const int fixtureHeight=qEnvironmentVariableIntValue("BWM_R6_HEIGHT")?qEnvironmentVariableIntValue("BWM_R6_HEIGHT"):120;
     auto &window=*holder;window.setColor(decoratedMode?QColor("#2a6f97"):QColor(Qt::transparent));
     // Decorated + effects: a translucent normal window over the pattern, to check which windows
     // get blur (KWin: only those that ask for it).
-    if(decoratedMode&&effects){QSurfaceFormat format=window.format();format.setAlphaBufferSize(8);window.setFormat(format);window.setColor(QColor("#80707070"));}window.resize(decoratedMode?QSize(360,240):QSize(180,120));
+    if(decoratedMode&&effects){QSurfaceFormat format=window.format();format.setAlphaBufferSize(8);window.setFormat(format);window.setColor(QColor("#80707070"));}window.resize(decoratedMode?QSize(360,240):QSize(fixtureWidth,fixtureHeight));
     if(decoratedMode)window.setTitle("BWM R6");
     else {
     auto *layer=LayerShellQt::Window::get(&window);layer->setLayer(LayerShellQt::Window::LayerTop);
@@ -114,7 +124,7 @@ int main(int argc,char **argv){
     // A native frame must remain visible through its content. The old opaque
     // fixture rectangle tested shadows but hid the theme's interior alpha.
     if(dialogMode || popupMode)item->setProperty("color",QColor(Qt::transparent));
-    item->setSize(window.size());item->setImplicitWidth(180);item->setImplicitHeight(120);
+    item->setSize(window.size());item->setImplicitWidth(fixtureWidth);item->setImplicitHeight(fixtureHeight);
     if(dialogMode) {
         BwmSurface::ensureNativeEffectsCommit(&window);
         auto *dialog=static_cast<PlasmaQuick::Dialog*>(&window);
@@ -154,6 +164,21 @@ int main(int argc,char **argv){
         const auto doc=QJsonDocument::fromJson(command.readAll()).object();const int next=doc["sequence"].toInt(-1);if(next<=sequence)return;
         if(doc["quit"].toBool()){app.quit();return;}
         sequence=next;
+        if(doc.contains("patch")){
+            patchWindow.setVisible(doc["patch"].toBool());
+            QTimer::singleShot(50,&app,[&]{
+                if(patchWindow.isVisible()){
+                    patchStore.resize(patchWindow.size());
+                    const QRegion dirty(QRect(QPoint(),patchWindow.size()));patchStore.beginPaint(dirty);
+                    {QPainter paint(patchStore.paintDevice());paint.fillRect(QRect(QPoint(),patchWindow.size()),QColor("#bd2376"));}
+                    patchStore.endPaint();patchStore.flush(dirty);
+                }
+                // Latch a synchronized child without repainting/damaging the
+                // unchanged EGL parent, or the foreground Plasma window.
+                auto *parent=static_cast<wl_surface*>(QGuiApplication::platformNativeInterface()->nativeResourceForWindow("surface",&backdrop));
+                if(parent)wl_surface_commit(parent);
+            });
+        }
         if(doc.contains("blurSetting")) {
             auto config=KSharedConfig::openConfig(QStringLiteral("kwinrc"));
             KConfigGroup group(config,QStringLiteral("Plugins"));
@@ -182,7 +207,7 @@ int main(int argc,char **argv){
         if(doc["recreate"].toBool()){shadow.destroy();window.hide();window.destroy();window.show();}
         if(doc.contains("visible"))window.setVisible(doc["visible"].toBool());
         if(doc.contains("blur"))KWindowEffects::enableBlurBehind(&window,doc["blur"].toBool(),QRegion(0,0,window.width()/2,window.height()));
-        const bool created=applyShadow();window.update();
+        const bool created=applyShadow();if(!doc.contains("patch"))window.update();
         QTimer::singleShot(doc.contains("blurSetting")?1000:250,&app,[&,created,next]{
             QJsonArray sizes;for(const auto &tile:tiles)sizes.append(QJsonArray{tile->image().width(),tile->image().height()});
             const auto p=shadow.padding();

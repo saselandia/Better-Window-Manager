@@ -319,6 +319,7 @@ def kwin_settings():
         "blurStrength": int(number(w.get("Effect-blur", {}).get("BlurStrength"), 15, 1, 15)),
         # KWin 6.7.5 blur: colorTransformMatrix(Saturation/100, 1.0); kcfg default 150, no contrast.
         "blurSaturation": int(number(w.get("Effect-blur", {}).get("Saturation"), 150, 0, 300)),
+        "blurNoise": int(number(w.get("Effect-blur", {}).get("NoiseStrength"), 5, 0, 255)),
         # KWin 6.7.5 default animation effects (R7): enabled unless explicitly disabled in [Plugins]
         "scaleEnabled": w.get("Plugins", {}).get("scaleEnabled", "true").lower() != "false",
         "scaleDuration": int(number(w.get("Effect-scale", {}).get("Duration"), 200, 0, 5000)) or 200,
