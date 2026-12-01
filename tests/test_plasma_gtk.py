@@ -21,6 +21,8 @@ class GtkPolicy(unittest.TestCase):
         self.g.VARIANT=self.root/'variant';self.module.STATE=self.root/'state'
         self.base=self.root/'Breeze';(self.base/'gtk-3.0').mkdir(parents=True)
         (self.base/'gtk-3.0/gtk.css').write_text('/* original */')
+        (self.base/'gtk-4.0').mkdir(parents=True)
+        (self.base/'gtk-4.0/gtk.css').write_text('/* original gtk4 */')
         self.settings=self.g.GTK3/'settings.ini';self.settings.write_text('[Settings]\ngtk-theme-name=BWM-1\ngtk-cursor-theme-name=mine\ngtk-cursor-theme-size=48\n')
         self.values={'gtk-theme':'BWM-1'}
         def setting(key,value=None):
@@ -35,6 +37,10 @@ class GtkPolicy(unittest.TestCase):
         self.assertIn(first,self.module.NAMES)
         css=(self.g.THEMES/first/'gtk-3.0/gtk.css').read_text()
         self.assertIn((self.base/'gtk-3.0/gtk.css').as_uri(),css);self.assertNotIn('adw-',css)
+        css4=(self.g.THEMES/first/'gtk-4.0/gtk.css').read_text()
+        self.assertIn((self.base/'gtk-4.0/gtk.css').as_uri(),css4)
+        self.assertIn((self.module.STATE/'gtk-colors.css').as_uri(),css4)
+        self.assertNotIn('.config/gtk-4.0/gtk.css',css4)
         self.assertIn('gtk-cursor-theme-name=mine',self.settings.read_text())
         self.assertIn('gtk-cursor-theme-size=48',self.settings.read_text())
         self.module.apply(['set','dark']);self.assertEqual(self.values['gtk-theme'],first)

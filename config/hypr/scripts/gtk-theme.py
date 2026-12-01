@@ -59,8 +59,9 @@ def write_theme(name: str, variant: str, *, base=None, colors=None):
         (d / "gtk-4.0").mkdir(exist_ok=True)
         (d / "gtk-4.0" / "gtk.css").write_text(
             f'@import url("file://{base}/gtk-4.0/gtk.css");\n'
-            + (f'@import url("{colors.as_uri()}");\n' if native_colors else '')
-            + f'@import url("file://{HOME}/.config/gtk-4.0/gtk.css");\n', encoding="utf-8")
+            + (f'@import url("{colors.as_uri()}");\n'
+               if native_colors else f'@import url("file://{HOME}/.config/gtk-4.0/gtk.css");\n'),
+            encoding="utf-8")
 
 
 def ensure_stub():
