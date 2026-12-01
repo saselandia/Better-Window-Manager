@@ -34,20 +34,44 @@ ShellRoot {
     // Cambiar de skin conserva el proceso, los servicios y sus cachés. Sólo se recrean paneles.
     Timer {
         id: skinReloadTimer
-        interval: 120
+        interval: 40
         onTriggered: {
+            skinPrepareSafetyTimer.stop()
             MaterialThemeLoader.reapplyTheme()
             OmarchyPlugins.reload()
             root.panelsEnabled = true
         }
     }
 
+    // Seguridad: si una transición se interrumpe tras prepare(), nunca dejar paneles ocultos.
+    Timer {
+        id: skinPrepareSafetyTimer
+        interval: 10000
+        onTriggered: {
+            if (!root.panelsEnabled) {
+                Config.reload()
+                MaterialThemeLoader.reapplyTheme()
+                OmarchyPlugins.reload()
+                root.panelsEnabled = true
+            }
+        }
+    }
+
     IpcHandler {
         target: "bwmSkin"
-        function reload(): void {
+        function prepare(): void {
+            skinReloadTimer.stop()
             root.panelsEnabled = false
+            skinPrepareSafetyTimer.restart()
+        }
+        function reload(): void {
             Config.reload()
-            skinReloadTimer.restart()
+            if (root.panelsEnabled) {
+                MaterialThemeLoader.reapplyTheme()
+                OmarchyPlugins.reload()
+            } else {
+                skinReloadTimer.restart()
+            }
         }
     }
 

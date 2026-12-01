@@ -84,6 +84,8 @@ Singleton {
         if (!silent) silentUntil = 0;
         if (!root._syncingDndFromHost && root.nativePlasmaHostActive && root.nativeHostReady) {
             hostDndSetter.apply(root.silent);
+        } else if (!root._syncingDndFromHost && Appearance.isRetro) {
+            omarchyDndSetter.apply(root.silent);
         }
     }
     function setSilentFor(minutes) {
@@ -193,7 +195,9 @@ Singleton {
     property bool swayncChecked: false
     property bool swayncInstalled: false
     readonly property string _nativeHostHelper: FileUtils.trimFileProtocol(Quickshell.shellPath("../..")) + "/hypr/skins/plasma/scripts/plasma-host.py"
+    readonly property string _omarchyNotifHelper: FileUtils.trimFileProtocol(Quickshell.shellPath("../..")) + "/hypr/skins/retro/scripts/omarchy-notifications.py"
     readonly property string _dndStateFile: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/bwm-plasma-dnd"
+    readonly property string _omarchyDndStateFile: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/bwm-omarchy-dnd"
     property bool nativeHostChecked: false
     property bool nativeHostReady: false
     property bool _nativeHostClaiming: false
@@ -242,6 +246,39 @@ Singleton {
                 const next = pendingState;
                 command = ["python3", root._nativeHostHelper, "dnd-set", next];
                 running = true;
+            }
+        }
+    }
+    Process {
+        id: omarchyDndSetter
+        property string pendingState: ""
+        function apply(enabled) {
+            pendingState = enabled ? "true" : "false";
+            if (running) return;
+            command = ["python3", root._omarchyNotifHelper, "dnd-set", pendingState];
+            running = true;
+        }
+        onExited: {
+            const sent = command[3];
+            if (pendingState && pendingState !== sent) {
+                const next = pendingState;
+                command = ["python3", root._omarchyNotifHelper, "dnd-set", next];
+                running = true;
+            }
+        }
+    }
+    FileView {
+        id: omarchyDndFileView
+        path: Appearance.isRetro ? Qt.resolvedUrl(root._omarchyDndStateFile) : ""
+        watchChanges: Appearance.isRetro
+        onFileChanged: reload()
+        onLoaded: {
+            if (!Appearance.isRetro) return;
+            const state = text().trim() === "true";
+            if (root.silent !== state) {
+                root._syncingDndFromHost = true;
+                root.silent = state;
+                root._syncingDndFromHost = false;
             }
         }
     }

@@ -122,14 +122,6 @@
         },
         "float": false
     },
-    "dev_vencord_vesktop": {
-        "name": "persist_dev_vencord_vesktop",
-        "description": "dev.vencord.Vesktop",
-        "match": {
-            "class": "^dev\\.vencord\\.Vesktop$"
-        },
-        "float": true
-    },
     "steam_app_3951882152": {
         "name": "persist_steam_app_3951882152",
         "description": "steam_app_3951882152",
@@ -152,14 +144,6 @@
         "description": "org.kde.dolphin",
         "match": {
             "class": "^org\\.kde\\.dolphin$"
-        },
-        "float": false
-    },
-    "firefox_bin": {
-        "name": "persist_firefox_bin",
-        "description": "firefox-bin",
-        "match": {
-            "class": "^firefox\\-bin$"
         },
         "float": true
     },
@@ -185,6 +169,30 @@
         "description": "antigravity",
         "match": {
             "class": "^antigravity$"
+        },
+        "float": true
+    },
+    "firefox_bin": {
+        "name": "persist_firefox_bin",
+        "description": "firefox-bin",
+        "match": {
+            "class": "^firefox\\-bin$"
+        },
+        "float": true
+    },
+    "dev_vencord_vesktop": {
+        "name": "persist_dev_vencord_vesktop",
+        "description": "dev.vencord.Vesktop",
+        "match": {
+            "class": "^dev\\.vencord\\.Vesktop$"
+        },
+        "float": true
+    },
+    "org_telegram_desktop": {
+        "name": "persist_org_telegram_desktop",
+        "description": "org.telegram.desktop",
+        "match": {
+            "class": "^org\\.telegram\\.desktop$"
         },
         "float": true
     }

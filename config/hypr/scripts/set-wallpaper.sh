@@ -22,7 +22,7 @@ if [ ! -f "$WALLPAPER" ]; then
 fi
 
 # Breeze nativo: la misma entrada que los selectores y la IPC, sobre Plasma.
-CURRENT_THEME="$(python3 "$HOME/.config/hypr/scripts/bwm-theme-manager.py" get 2>/dev/null || echo default)"
+CURRENT_THEME="${BWM_TARGET_SKIN:-$(python3 "$HOME/.config/hypr/scripts/bwm-theme-manager.py" get 2>/dev/null || echo default)}"
 if [[ "$CURRENT_THEME" == "plasma" ]] && python3 "$HOME/.config/hypr/skins/plasma/scripts/wallpaper-sync.py" route "$WALLPAPER"; then
     exit 0
 fi
@@ -40,35 +40,45 @@ if "$VIDEO_WALLPAPER" is-video "$WALLPAPER"; then
     }
 fi
 
-# 1. Asegurar que el demonio swww-daemon esté en ejecución
+# 1–2. Cambiar fondo (la animación es la de cada skin)
 # swww cambió de nombre a awww (mismo uso y opciones): vale cualquiera de los dos
 WALL_BIN="$(command -v swww || command -v awww || echo swww)"
 WALL_DAEMON="$(basename "$WALL_BIN")-daemon"
-if ! pgrep -x "$WALL_DAEMON" > /dev/null 2>&1; then
-    echo "Iniciando $WALL_DAEMON..."
-    "$WALL_DAEMON" &
-    # Esperar hasta que el demonio responda
-    TIMEOUT=20
-    COUNT=0
-    until "$WALL_BIN" query > /dev/null 2>&1 || [ "$COUNT" -ge "$TIMEOUT" ]; do
-        sleep 0.1
-        COUNT=$((COUNT + 1))
-    done
-fi
-
-# 2. Cambiar fondo (la animación es la de cada skin)
-CURRENT_THEME="$(python3 /home/sasel/.config/hypr/scripts/bwm-theme-manager.py get 2>/dev/null || echo "default")"
 
 echo "Aplicando wallpaper: $WALLPAPER"
 # default (end-4) y Retro pintan el fondo en el shell, como sus originales (end-4: Background.qml;
 # Omarchy: su plugin background con su transición): swww sólo queda debajo, sin animación.
-# Breeze (Kde plasma) sigue con swww y su transición
-if [[ "${BWM_SKIN_SWITCH:-0}" == "1" || "$CURRENT_THEME" != "plasma" ]]; then
-    "$WALL_BIN" img "$STILL" --transition-type none
+# Durante un cambio de skin hacia default/Retro, swww arranca y pinta en segundo plano sin frenar
+# la paleta ni la aparición de la nueva skin.
+if [[ "${BWM_SKIN_SWITCH:-0}" == "1" && "$CURRENT_THEME" != "plasma" ]]; then
+    setsid -f bash -c '
+        if ! pgrep -x "$1" >/dev/null 2>&1; then
+            "$1" >/dev/null 2>&1 &
+            for _ in $(seq 1 100); do
+                "$2" query >/dev/null 2>&1 && break
+                sleep 0.02
+            done
+        fi
+        "$2" img "$3" --transition-type none >/dev/null 2>&1 || true
+    ' _ "$WALL_DAEMON" "$WALL_BIN" "$STILL" >/dev/null 2>&1
 else
-    "$WALL_BIN" img "$STILL" \
-        --transition-type grow --transition-pos center --transition-step 90 \
-        --transition-duration 2 --transition-fps 60
+    if ! pgrep -x "$WALL_DAEMON" > /dev/null 2>&1; then
+        echo "Iniciando $WALL_DAEMON..."
+        setsid -f "$WALL_DAEMON" >/dev/null 2>&1
+        TIMEOUT=100
+        COUNT=0
+        until "$WALL_BIN" query > /dev/null 2>&1 || [ "$COUNT" -ge "$TIMEOUT" ]; do
+            sleep 0.02
+            COUNT=$((COUNT + 1))
+        done
+    fi
+    if [[ "${BWM_SKIN_SWITCH:-0}" == "1" || "$CURRENT_THEME" != "plasma" ]]; then
+        "$WALL_BIN" img "$STILL" --transition-type none
+    else
+        "$WALL_BIN" img "$STILL" \
+            --transition-type grow --transition-pos center --transition-step 90 \
+            --transition-duration 2 --transition-fps 60
+    fi
 fi
 
 # Retro: el fondo de Omarchy sigue ~/.local/state/omarchy/current/background y se le pide la
@@ -117,7 +127,7 @@ fi
 # Motor de vídeo de la skin activa, o ninguno con una imagen
 if [[ "$IS_VIDEO" == "1" ]]; then
     "$VIDEO_WALLPAPER" play "$WALLPAPER" || true
-elif [[ -z "${INTRO:-}" ]]; then
+elif [[ -z "${INTRO:-}" ]] && pgrep -x 'mpvpaper|owed|owe-video' >/dev/null 2>&1; then
     "$VIDEO_WALLPAPER" stop || true
 fi
 

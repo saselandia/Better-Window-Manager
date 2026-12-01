@@ -1,80 +1,98 @@
-import qs
-import qs.services
-import qs.modules.common
-import "." as Local
+// SPDX-FileCopyrightText: 2026 BWM contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import Quickshell.Hyprland
+import org.kde.kirigami as Kirigami
+import org.kde.ksvg as KSvg
+import org.kde.plasma.components as PC3
+import org.kde.plasma.extras as PlasmaExtras
 
 /**
- * Plasma "Global Theme" style picker for the BWM skins (Default, Retro, Plasma),
- * recreated in Breeze Dark: header + list of cards with a live-colored mini preview,
- * current theme marked with the accent border and a check.
- * - Opened from the palette button of the Plasma taskbar (left click) or Alt+T.
- * - IPC: quickshell -c ii ipc call plasmaThemePicker toggle|open|close
+ * Selector rápido de estilos (skins) de BWM para la skin Breeze (Alt+T).
+ * Usa los elementos nativos del estilo de Plasma activo (dialogs/background,
+ * widgets/viewitem, PlasmoidHeading, PC3 y Kirigami.Theme) y las vistas previas
+ * declaradas por cada skin en bwm_skins.
+ *
+ * IPC: quickshell -c ii ipc call plasmaThemePicker toggle|open|close
  */
 Scope {
     id: root
 
     property bool opened: false
     property string screenName: ""
-    property real anchorX: -1
-    property string current: "plasma"
-    property int highlighted: 0   // row under the keyboard cursor (arrows, or hover)
-    readonly property string manager: "/home/sasel/.config/hypr/scripts/bwm-theme-manager.py"
+    property var items: []
+    property string activeId: "plasma"
+    property string applyingId: ""
+    property bool loading: false
+    property int selectedIndex: 0
+    property int columns: 3
 
-    readonly property var themes: [
-        {
-            id: "default", title: "default (end-4)", subtitle: "Colores dinámicos del fondo de pantalla",
-            bg: "#1c1b1f", window: "#2b2930", titlebar: "#36343b", accent: "#d0bcff", panel: "#2b2930", panelPos: "floating"
-        },
-        {
-            id: "retro", title: "Retro (Omarchy)", subtitle: "Cyberpunk con acentos neón",
-            bg: "#0f0f09", window: "#14140c", titlebar: "#1b1b10", accent: "#fffd02", panel: "#0f0f09", panelPos: "top"
-        },
-        {
-            id: "plasma", title: "Breeze (Kde plasma)", subtitle: "Estilo KDE Plasma 6",
-            bg: "#1b1e20", window: "#31363b", titlebar: "#2a2e32", accent: "#3daee9", panel: "#24292e", panelPos: "bottom"
-        }
-    ]
+    readonly property string listScript: Quickshell.env("HOME") + "/.config/hypr/skins/plasma/scripts/skin-list.py"
+    readonly property string managerScript: Quickshell.env("HOME") + "/.config/hypr/scripts/bwm-theme-manager.py"
+    readonly property string bwmenuScript: Quickshell.env("HOME") + "/.config/hypr/scripts/bwm-menu.py"
 
-    // Opened without a taskbar button (Alt+T / IPC): show it on the monitor that has
-    // the focus (where the mouse is), at the right edge like Plasma's tray popups
     function open() {
         root.screenName = Hyprland.focusedMonitor?.name ?? "";
-        root.anchorX = -1;
-        root.highlighted = root.indexOfCurrent();
-        current_proc.running = true;
+        root.applyingId = "";
         root.opened = true;
-    }
-    function close() { root.opened = false; }
-    function toggle() { root.opened ? close() : open(); }
-    function apply(id) {
-        root.close();
-        if (id !== root.current) Quickshell.execDetached([root.manager, "set", id]);
-    }
-    function indexOfCurrent() { return Math.max(0, root.themes.findIndex(t => t.id === root.current)); }
-    function moveHighlight(step) {
-        root.highlighted = Math.max(0, Math.min(root.themes.length - 1, root.highlighted + step));
+        refreshList();
+        Qt.callLater(() => keyScope.forceActiveFocus());
     }
 
-    onOpenedChanged: if (opened) {
-        current_proc.running = true;
-        // The layer surface takes the keyboard only once mapped: grab focus after this frame
-        Qt.callLater(() => keys.forceActiveFocus());
+    function close() {
+        root.opened = false;
+    }
+
+    function toggle() {
+        root.opened ? close() : open();
+    }
+
+    function refreshList() {
+        root.loading = true;
+        listProc.running = false;
+        listProc.running = true;
+    }
+
+    function applySkin(skinId) {
+        if (!skinId || root.applyingId !== "") return;
+        if (skinId === root.activeId) {
+            root.close();
+            return;
+        }
+        root.applyingId = skinId;
+        root.close();
+        Quickshell.execDetached([root.managerScript, "set", skinId]);
+    }
+
+    function moveSelection(delta) {
+        const n = root.items.length;
+        if (n === 0) return;
+        let next = root.selectedIndex + delta;
+        if (next < 0) next = 0;
+        if (next >= n) next = n - 1;
+        root.selectedIndex = next;
+        grid.positionViewAtIndex(next, GridView.Contain);
     }
 
     Process {
-        id: current_proc
-        command: [root.manager, "get"]
+        id: listProc
+        command: ["python3", root.listScript, "list"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const t = text.trim();
-                if (t.length > 0) {
-                    root.current = t;
-                    root.highlighted = root.indexOfCurrent();
+                root.loading = false;
+                try {
+                    const data = JSON.parse(this.text || "{}");
+                    if (data.active) root.activeId = data.active;
+                    root.items = data.items || [];
+                    const activeIdx = root.items.findIndex(item => item.id === root.activeId || item.active);
+                    root.selectedIndex = activeIdx >= 0 ? activeIdx : (root.items.length > 0 ? 0 : -1);
+                } catch (e) {
+                    root.items = [];
+                    root.selectedIndex = -1;
                 }
             }
         }
@@ -87,194 +105,280 @@ Scope {
         function close(): void { root.close(); }
     }
 
-    Local.PickerWindow {
-        opened: root.opened
-        anchorX: root.anchorX
-        screenName: root.screenName
-        namespace: "quickshell:plasmaThemePicker"
-        popupWidth: 400
-        popupHeight: 44 + root.themes.length * 96 + 12 + 30
-        onCloseRequested: root.close()
+    PanelWindow {
+        id: win
+        visible: root.opened || dialogFrame.opacity > 0
+        screen: Quickshell.screens.find(s => s.name === root.screenName) ?? Quickshell.screens[0]
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "quickshell:plasmaThemePicker"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: root.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        anchors { top: true; bottom: true; left: true; right: true }
 
-        // Keyboard: Up/Down move the highlight, Enter applies it, Escape closes
-        Item {
-            id: keys
+        Rectangle {
             anchors.fill: parent
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_Down) root.moveHighlight(1);
-                else if (event.key === Qt.Key_Up) root.moveHighlight(-1);
-                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.apply(root.themes[root.highlighted].id);
-                else if (event.key === Qt.Key_Escape) root.close();
-                else return;
-                event.accepted = true;
+            color: Qt.rgba(0, 0, 0, root.opened ? 0.28 : 0.0)
+            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: root.close()
             }
         }
 
-        ColumnLayout {
-            anchors.fill: parent
-            spacing: 0
+        KSvg.FrameSvgItem {
+            id: dialogFrame
+            imagePath: "dialogs/background"
+            readonly property int colsCount: Math.max(1, Math.min(3, root.items.length || 3))
+            readonly property int rowsCount: Math.max(1, Math.ceil((root.items.length || 3) / colsCount))
+            readonly property int maxW: Math.max(520, Math.min(920, Math.round(win.width * 0.68)))
+            readonly property int idealCellW: Math.floor((maxW - dialogFrame.margins.left - dialogFrame.margins.right - Kirigami.Units.smallSpacing * 2) / colsCount)
+            readonly property int idealCellH: Math.round(idealCellW * 9 / 16) + Kirigami.Units.gridUnit * 2.6
+            readonly property int idealH: header.implicitHeight + dialogFrame.margins.top + dialogFrame.margins.bottom + Kirigami.Units.smallSpacing * 2 + rowsCount * idealCellH + 8
+            width: maxW
+            height: Math.min(Math.round(win.height * 0.72), Math.max(290, idealH))
+            anchors.centerIn: parent
 
-            Local.PickerHeader {
-                Text {
-                    Layout.fillWidth: true
-                    text: "Estilo BWM"
-                    color: Local.Palette.text
-                    font.family: Local.Palette.fontFamily
-                    font.pixelSize: 14
-                    font.weight: Font.DemiBold
+            opacity: root.opened ? 1 : 0
+            scale: root.opened ? 1.0 : 0.97
+            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic } }
+
+            MouseArea { anchors.fill: parent }
+
+            FocusScope {
+                id: keyScope
+                anchors.fill: parent
+                focus: true
+
+                Keys.onEscapePressed: root.close()
+                Keys.onLeftPressed: event => { root.moveSelection(-1); event.accepted = true; }
+                Keys.onRightPressed: event => { root.moveSelection(1); event.accepted = true; }
+                Keys.onUpPressed: event => { root.moveSelection(-root.columns); event.accepted = true; }
+                Keys.onDownPressed: event => { root.moveSelection(root.columns); event.accepted = true; }
+                Keys.onReturnPressed: {
+                    if (root.selectedIndex >= 0 && root.selectedIndex < root.items.length) {
+                        root.applySkin(root.items[root.selectedIndex].id);
+                    }
                 }
-            }
+                Keys.onEnterPressed: {
+                    if (root.selectedIndex >= 0 && root.selectedIndex < root.items.length) {
+                        root.applySkin(root.items[root.selectedIndex].id);
+                    }
+                }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.margins: 6
-                spacing: 4
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: dialogFrame.margins.left
+                    anchors.rightMargin: dialogFrame.margins.right
+                    anchors.topMargin: dialogFrame.margins.top
+                    anchors.bottomMargin: dialogFrame.margins.bottom
+                    spacing: 0
 
-                Repeater {
-                    model: root.themes
-                    delegate: Rectangle {
-                        id: card
-                        required property var modelData
-                        required property int index
-                        readonly property bool selected: root.current === modelData.id
+                    PlasmaExtras.PlasmoidHeading {
+                        id: header
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 92
-                        radius: 4
-                        color: (area.containsMouse || index === root.highlighted) ? Local.Palette.hover : (selected ? Local.Palette.accentSubtle : "transparent")
-                        border.width: selected ? 1 : 0
-                        border.color: Local.Palette.accentBorder
+                        position: PlasmaExtras.PlasmoidHeading.Header
+                        contentItem: RowLayout {
+                            spacing: Kirigami.Units.smallSpacing
 
-                        RowLayout {
+                            Kirigami.Icon {
+                                source: "preferences-desktop-theme"
+                                Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                                Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                            }
+
+                            PC3.Label {
+                                text: "Estilos de BWM"
+                                font.bold: true
+                                font.pointSize: Kirigami.Theme.defaultFont.pointSize + 1
+                                color: Kirigami.Theme.textColor
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            PC3.ToolButton {
+                                icon.name: "get-hot-new-stuff"
+                                display: PC3.AbstractButton.IconOnly
+                                focusPolicy: Qt.NoFocus
+                                PC3.ToolTip.text: "Añadir skins en BWMenu"
+                                PC3.ToolTip.visible: hovered
+                                PC3.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                onClicked: {
+                                    root.close();
+                                    Quickshell.execDetached(["python3", root.bwmenuScript]);
+                                }
+                            }
+
+                            PC3.ToolButton {
+                                icon.name: "view-refresh"
+                                display: PC3.AbstractButton.IconOnly
+                                focusPolicy: Qt.NoFocus
+                                PC3.ToolTip.text: "Recargar estilos"
+                                PC3.ToolTip.visible: hovered
+                                PC3.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                onClicked: root.refreshList()
+                            }
+
+                            PC3.ToolButton {
+                                icon.name: "window-close"
+                                display: PC3.AbstractButton.IconOnly
+                                focusPolicy: Qt.NoFocus
+                                PC3.ToolTip.text: "Cerrar (Esc)"
+                                PC3.ToolTip.visible: hovered
+                                PC3.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                onClicked: root.close()
+                            }
+                        }
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.margins: Kirigami.Units.smallSpacing
+
+                        GridView {
+                            id: grid
                             anchors.fill: parent
-                            anchors.margins: 8
-                            spacing: 12
+                            clip: true
+                            readonly property int cols: dialogFrame.colsCount
+                            onColsChanged: root.columns = cols
+                            Component.onCompleted: root.columns = cols
+                            cellWidth: Math.floor(width / cols)
+                            cellHeight: Math.round(cellWidth * 9 / 16) + Kirigami.Units.gridUnit * 2.6
+                            model: root.items
+                            currentIndex: root.selectedIndex
+                            boundsBehavior: Flickable.StopAtBounds
 
-                            // Mini desktop preview in the theme's own colors
-                            Rectangle {
-                                Layout.preferredWidth: 128
-                                Layout.fillHeight: true
-                                radius: 3
-                                color: card.modelData.bg
-                                border.width: 1
-                                border.color: Local.Palette.buttonBorder
-                                clip: true
-
-                                // Window with titlebar
-                                Rectangle {
-                                    x: 16; y: card.modelData.panelPos === "top" ? 16 : 8
-                                    width: 70; height: 40
-                                    radius: card.modelData.id === "retro" ? 0 : 3
-                                    color: card.modelData.window
-                                    border.width: card.modelData.id === "retro" ? 1 : 0
-                                    border.color: card.modelData.accent
-                                    Rectangle {
-                                        width: parent.width; height: 9
-                                        radius: parent.radius
-                                        color: card.modelData.titlebar
-                                    }
-                                    Rectangle {
-                                        x: parent.width - 11; y: 2.5; width: 4; height: 4; radius: 2
-                                        color: card.modelData.accent
-                                    }
-                                    Rectangle { x: 6; y: 16; width: 36; height: 3; radius: 1; color: card.modelData.accent; opacity: 0.8 }
-                                    Rectangle { x: 6; y: 23; width: 50; height: 2; radius: 1; color: "#80ffffff"; opacity: 0.35 }
-                                    Rectangle { x: 6; y: 29; width: 42; height: 2; radius: 1; color: "#80ffffff"; opacity: 0.35 }
-                                }
-                                // Second, smaller window
-                                Rectangle {
-                                    x: 60; y: card.modelData.panelPos === "top" ? 30 : 22
-                                    width: 56; height: 32
-                                    radius: card.modelData.id === "retro" ? 0 : 3
-                                    color: card.modelData.window
-                                    border.width: 1
-                                    border.color: card.modelData.id === "retro" ? card.modelData.accent : card.modelData.titlebar
-                                    Rectangle { width: parent.width; height: 8; radius: parent.radius; color: card.modelData.titlebar }
-                                }
-                                // Panel
-                                Rectangle {
-                                    readonly property bool floating: card.modelData.panelPos === "floating"
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    y: card.modelData.panelPos === "top" ? 0 : parent.height - height - (floating ? 4 : 0)
-                                    width: floating ? parent.width - 40 : parent.width
-                                    height: 10
-                                    radius: floating ? 5 : 0
-                                    color: card.modelData.panel
-                                    Row {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        anchors.left: parent.left
-                                        anchors.leftMargin: 4
-                                        spacing: 3
-                                        Rectangle { width: 5; height: 5; radius: 2.5; color: card.modelData.accent }
-                                        Rectangle { width: 5; height: 5; radius: 1; color: "#80ffffff"; opacity: 0.5 }
-                                        Rectangle { width: 5; height: 5; radius: 1; color: "#80ffffff"; opacity: 0.5 }
-                                    }
-                                }
+                            PC3.ScrollBar.vertical: PC3.ScrollBar {
+                                policy: PC3.ScrollBar.AsNeeded
                             }
 
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.alignment: Qt.AlignVCenter
-                                spacing: 2
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: card.modelData.title
-                                    elide: Text.ElideRight
-                                    color: Local.Palette.text
-                                    font.family: Local.Palette.fontFamily
-                                    font.pixelSize: 14
-                                    font.weight: Font.DemiBold
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: card.modelData.subtitle
-                                    wrapMode: Text.WordWrap
-                                    color: Local.Palette.textMuted
-                                    font.family: Local.Palette.fontFamily
-                                    font.pixelSize: 12
-                                }
-                            }
+                            delegate: Item {
+                                id: cell
+                                required property var modelData
+                                required property int index
+                                width: grid.cellWidth
+                                height: grid.cellHeight
 
-                            // Check mark for the active theme
-                            Rectangle {
-                                Layout.alignment: Qt.AlignVCenter
-                                Layout.preferredWidth: 20
-                                Layout.preferredHeight: 20
-                                radius: 10
-                                visible: card.selected
-                                color: Local.Palette.accent
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "✓"
-                                    color: "#232629"
-                                    font.pixelSize: 13
-                                    font.bold: true
+                                readonly property bool isSelected: index === root.selectedIndex
+                                readonly property bool isActive: modelData.id === root.activeId
+                                readonly property bool isHovered: mouseArea.containsMouse
+
+                                KSvg.FrameSvgItem {
+                                    anchors.fill: parent
+                                    anchors.margins: 3
+                                    imagePath: "widgets/viewitem"
+                                    prefix: cell.isSelected ? "selected" : (cell.isHovered ? "hover" : "normal")
+                                    visible: cell.isSelected || cell.isHovered
                                 }
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 8
+                                    spacing: 5
+
+                                    Item {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            radius: 4
+                                            color: Kirigami.Theme.alternateBackgroundColor
+                                            border.width: cell.isActive ? 2 : 1
+                                            border.color: cell.isActive
+                                                ? Kirigami.Theme.highlightColor
+                                                : Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.16)
+                                            clip: true
+
+                                            Kirigami.Icon {
+                                                anchors.centerIn: parent
+                                                width: Kirigami.Units.iconSizes.large
+                                                height: width
+                                                source: "preferences-desktop-theme"
+                                                visible: previewImg.status !== Image.Ready
+                                                opacity: 0.6
+                                            }
+
+                                            Image {
+                                                id: previewImg
+                                                anchors.fill: parent
+                                                anchors.margins: cell.isActive ? 2 : 1
+                                                source: cell.modelData.preview ? ("file://" + cell.modelData.preview) : ""
+                                                sourceSize.width: 480
+                                                sourceSize.height: 270
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                                cache: true
+                                            }
+
+                                            Rectangle {
+                                                visible: cell.isActive
+                                                anchors.right: parent.right
+                                                anchors.top: parent.top
+                                                anchors.margins: 6
+                                                width: 22
+                                                height: 22
+                                                radius: 11
+                                                color: Kirigami.Theme.highlightColor
+                                                Kirigami.Icon {
+                                                    anchors.centerIn: parent
+                                                    width: 14
+                                                    height: 14
+                                                    source: "checkmark"
+                                                    color: Kirigami.Theme.highlightedTextColor
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    PC3.Label {
+                                        Layout.fillWidth: true
+                                        text: cell.modelData.name
+                                        elide: Text.ElideMiddle
+                                        horizontalAlignment: Text.AlignHCenter
+                                        color: cell.isSelected ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                                        font.bold: cell.isActive || cell.isSelected
+                                        maximumLineCount: 1
+                                    }
+
+                                    PC3.Label {
+                                        Layout.fillWidth: true
+                                        text: cell.modelData.imitates || ""
+                                        visible: text.length > 0
+                                        elide: Text.ElideRight
+                                        horizontalAlignment: Text.AlignHCenter
+                                        color: cell.isSelected ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.disabledTextColor
+                                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                        maximumLineCount: 1
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: mouseArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.selectedIndex = cell.index;
+                                        root.applySkin(cell.modelData.id);
+                                    }
+                                }
+
+                                PC3.ToolTip.visible: cell.isHovered && Boolean(cell.modelData.description)
+                                PC3.ToolTip.text: cell.modelData.description || ""
+                                PC3.ToolTip.delay: Kirigami.Units.toolTipDelay
                             }
                         }
 
-                        MouseArea {
-                            id: area
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onContainsMouseChanged: if (containsMouse) root.highlighted = card.index
-                            onClicked: root.apply(card.modelData.id)
+                        PC3.BusyIndicator {
+                            anchors.centerIn: parent
+                            running: root.loading && root.items.length === 0
+                            visible: running
                         }
                     }
                 }
-            }
-
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Local.Palette.border }
-            Text {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 28
-                verticalAlignment: Text.AlignVCenter
-                horizontalAlignment: Text.AlignHCenter
-                text: "Alt+T · Seleccionar estilo"
-                color: Local.Palette.textMuted
-                font.family: Local.Palette.fontFamily
-                font.pixelSize: 11
             }
         }
     }

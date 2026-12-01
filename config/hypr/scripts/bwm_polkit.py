@@ -28,8 +28,12 @@ def executable(skin):
     return next((shutil.which(p) for p in candidates if shutil.which(p)),None)
 
 def active_skin():
-    result=subprocess.run([sys.executable,str(ROOT/'scripts/bwm-theme-manager.py'),'get'],capture_output=True,text=True,timeout=5)
-    return result.stdout.strip() if result.returncode==0 else None
+    cfg = Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config')) / 'illogical-impulse' / 'config.json'
+    try:
+        return json.loads(cfg.read_text(encoding='utf-8')).get('appearance', {}).get('bwmTheme', 'default')
+    except (OSError, ValueError):
+        result=subprocess.run([sys.executable,str(ROOT/'scripts/bwm-theme-manager.py'),'get'],capture_output=True,text=True,timeout=5)
+        return result.stdout.strip() if result.returncode==0 else None
 
 
 def session_matches(process):
@@ -66,7 +70,7 @@ def configure(skin):
     deadline=time.monotonic()+2
     while stopped and time.monotonic()<deadline:
         stopped=[p for p in stopped if (p/'exe').exists()]
-        if stopped:time.sleep(0.05)
+        if stopped:time.sleep(0.02)
     if stopped:return False
     if command and not running:
         # A shell-owned agent is disabled by its skin condition before the replacement registers.

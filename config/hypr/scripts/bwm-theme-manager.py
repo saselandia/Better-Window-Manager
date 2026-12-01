@@ -834,7 +834,20 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
         return
 
     import bwm_transition
+    from concurrent.futures import ThreadPoolExecutor
+
     with lock_fd, bwm_transition.skin_change():
+        profile_on = os.environ.get("BWM_PROFILE") == "1"
+        t_start = time.monotonic()
+        t_last = t_start
+
+        def _mark(label: str) -> None:
+            nonlocal t_last
+            if profile_on:
+                now = time.monotonic()
+                print(f"[BWM_PROFILE] {label:32s}: +{(now - t_last)*1000:6.1f} ms (total {(now - t_start)*1000:6.1f} ms)", file=sys.stderr)
+                t_last = now
+
         curr_theme = get_current_theme()
         cfg = THEMES[theme_name]
         import bwm_settings_hooks
@@ -855,149 +868,22 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
         original_clients = bwm_windows.hypr_json("clients")  # antes de que las reglas cambien floating/geometría
         if bwm_windows.is_traditional(curr_theme) and not bwm_windows.is_traditional(theme_name):
             bwm_windows.remember_traditional(curr_theme, original_clients)
+        _mark("snapshot")
 
-        # El puente se detiene y retira sus exportaciones antes de guardar kdeglobals y de
-        # que otra skin escriba el suyo. Sólo restaura claves que siguen teniendo su valor.
-        kde_bridge = [sys.executable, str(PLASMA_SCRIPTS / "kde-config-bridge.py")]
-        if curr_theme == "plasma" and not cfg.get("is_plasma"):
-            subprocess.run([sys.executable, str(PLASMA_SCRIPTS / "desktop-actions.py"), "zoom", "leave"], check=False)
-            subprocess.run(kde_bridge + ["import", "--no-reload"], check=True)
-            subprocess.run(kde_bridge + ["leave"], check=True)
-            # Auxiliar de decoraciones de KDE (F6a) y anfitrión nativo de Plasma (R4–R5): sólo en Breeze
-            subprocess.run([sys.executable, str(PLASMA_SCRIPTS / "decorator.py"), "stop"], check=False)
-            subprocess.run([sys.executable, str(PLASMA_SCRIPTS / "plasma-host.py"), "stop"], check=False)
-            # Atajos globales de KDE (T5): fuera de Breeze no hay binds de KDE
-            subprocess.run([sys.executable, str(PLASMA_SCRIPTS / "kde-shortcuts.py"), "stop"], check=False)
-
-        # 1. Guardar la configuración del tema actual antes de cambiar
-        save_current_theme_config(curr_theme)
-
-        # kdeglobals es de Plasma en Breeze (esquema, iconos, fuentes de KDE) y de BWM en las demás
-        # skins (bwm_icons.write_kdeglobals): se guarda al salir de Breeze y se devuelve al entrar
-        plasma_theme = [sys.executable, str(PLASMA_SCRIPTS / "plasma-theme.py")]
-        if curr_theme == "plasma" and not cfg.get("is_plasma"):
-            subprocess.run(plasma_theme + ["save"], check=False)
-
-        # Al salir de Retro: devolver Spicetify, btop y VSCodium a su tema (lo demás lo regenera
-        # matugen en Default o la paleta Breeze en Plasma)
-        if curr_theme == "retro" and not cfg.get("is_retro"):
-            try:
-                import bwm_omarchy
-                bwm_omarchy.restore_non_retro()
-            except Exception as e:
-                print(f"[Warning] No se pudo restaurar el tema de apps de Retro: {e}", file=sys.stderr)
-
-        # 2. Cargar el perfil de configuración aislado del tema seleccionado
-        load_theme_config(theme_name, cfg)
-        # Sólo al entrar desde otra skin: estando ya en Breeze (reinicio de mantenimiento, volver a
-        # elegirla) el kdeglobals actual es el bueno y la copia guardada al salir sería vieja; la
-        # restauración deshacía lo aplicado desde las Preferencias (un esquema de color, iconos…).
-        if cfg.get("is_plasma") and curr_theme != "plasma":
-            subprocess.run(plasma_theme + ["restore"], check=False)
-
-        # 3. Actualizar configuraciones de Hyprland y btop
-        update_hypr_theme_lua(theme_name, cfg)
-        update_btop_conf(theme_name, cfg)
-        if cfg.get("is_plasma"):
-            subprocess.run(kde_bridge + ["enter"], check=True)
-
-        # 4. Aplicar Wallpaper Persistente y Esquema de Colores
-        wp = get_theme_wallpaper(theme_name)
-        set_wp_script = CONFIG_DIR / "hypr" / "scripts" / "set-wallpaper.sh"
-
-        # Actualizar cachés con el wallpaper persistente
-        try:
-            with open(Path.home() / ".cache" / "current_wallpaper", "w", encoding="utf-8") as f:
-                f.write(wp)
-            with open(Path.home() / ".cache" / f"current_wallpaper_{theme_name}", "w", encoding="utf-8") as f:
-                f.write(wp)
-        except Exception:
-            pass
-
-        palette_applied = False
-        if wp and os.path.exists(wp) and set_wp_script.exists():
-            palette_applied = subprocess.run([str(set_wp_script), wp], check=False).returncode == 0
-
-        if not palette_applied:
-            if cfg.get("is_plasma"):
-                apply_plasma_colors()
-            elif cfg.get("is_retro"):
-                apply_retro_wallpaper_colors(wp)
-
-        # Icon theme per BWM skin, like Omarchy's icons.theme (Retro sets it with its accent)
-        if not cfg.get("is_retro"):
-            try:
-                import bwm_icons
-                bwm_icons.apply(theme_name)
-            except Exception as e:
-                print(f"[Warning] No se pudo aplicar el tema de iconos: {e}", file=sys.stderr)
-
-        # Gestor de archivos por skin (Dolphin en default/Breeze, Nautilus en Retro) salvo
-        # que el usuario haya fijado uno único en Ajustes → Aplicaciones predeterminadas.
-        try:
-            subprocess.run(
-                [sys.executable, str(Path(__file__).resolve().parent / "default-apps.py"), "apply-skin", theme_name],
-                check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
-            )
-        except Exception as e:
-            print(f"[Warning] No se pudo actualizar el gestor de archivos de la skin: {e}", file=sys.stderr)
-
-        # Extensiones de Nautilus de Omarchy (LocalSend, Transcode) al activar Retro.
-        if cfg.get("is_retro"):
-            nautilus_setup = CONFIG_DIR / "hypr" / "skins" / "retro" / "scripts" / "setup-nautilus-plugins.sh"
-            if nautilus_setup.is_file():
-                subprocess.run(["bash", str(nautilus_setup), "--templates"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
-
-        # Boot splash / login screen in the new colours (installed by the root service, if set up)
-        subprocess.Popen([sys.executable, str(Path(__file__).resolve().parent / "bwm_boot.py"), "render"],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-
-        # User hooks (~/.config/bwm/hooks/theme-set[.d]) for extra apps; Retro runs them itself
-        # after its palette is written
-        if theme_name != "retro":
-            subprocess.Popen([sys.executable, str(Path(__file__).resolve().parent / "bwm_omarchy.py"), "hook", theme_name],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-
-        # Aplicar en vivo cuando sea posible; los estilos que necesitan reiniciar una app quedan
-        # preparados para su próximo inicio. Un cambio de skin nunca cierra el navegador o el vídeo.
-        if theme_name != curr_theme:
-            for action in ("vesktop-enable",):
-                subprocess.Popen([sys.executable, str(Path(__file__).resolve().parent / "bwm_omarchy.py"), action],
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-            # Las apps que sólo cargan el aspecto al arrancar lo tomarán al abrirse de nuevo.
-            # Regla 16: tampoco programar reinicios para después de la transición.
-
-        # 5. Recargar Hyprland primero para aplicar las reglas del nuevo tema
-        try:
-            subprocess.run(["hyprctl", "reload"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except Exception:
-            pass
-
-        # D-Bus/systemd still remember the startup skin unless explicitly refreshed.
-        # Run the exporter as a child of Hyprland, where the reloaded environment and
-        # final user Lua overrides live; this caller can still have Retro's old env.
-        if not bwm_session.sync_activation_environment():
-            print("[BWM] No se pudo solicitar la actualización del entorno de activación de la sesión.", file=sys.stderr)
-
-        # 6. Sincronizar el estado flotante / mosaico de las ventanas abiertas tras la recarga
-        sync_floating_windows(theme_name, curr_theme, original_clients)
-
-        # 6.1 Demonio de notificaciones (`notifications` de skin.json):
-        #     - default: swaync (externo)
-        #     - retro: OmarchyNotifications (dentro de Quickshell)
-        #     - plasma: bwm-plasma-host (externo si nativeHost está activo y disponible; si no, Quickshell)
-        #     Quickshell's NotificationServer no libera org.freedesktop.Notifications sin reiniciar
-        #     el proceso; sólo reiniciamos el shell si Quickshell posee actualmente el nombre y el
-        #     nuevo dueño es externo (swaync o bwm-plasma-host).
+        # Determinar desde el principio si Breeze usará el anfitrión nativo y si Quickshell
+        # debe reiniciarse (sólo cuando posee org.freedesktop.Notifications y el nuevo dueño
+        # es externo: swaync o bwm-plasma-host).
         plasma_native_host = False
         if cfg.get("is_plasma"):
             try:
-                import importlib.util as _ilu
-                _spec = _ilu.spec_from_file_location("_bwm_plasma_host", PLASMA_SCRIPTS / "plasma-host.py")
-                _mod = _ilu.module_from_spec(_spec) if _spec and _spec.loader else None
-                if _mod is not None:
-                    _spec.loader.exec_module(_mod)
-                    plasma_native_host = bool(_mod.native_host_enabled() and _mod.BINARY.is_file() and os.access(_mod.BINARY, os.X_OK))
+                override = os.environ.get("BWM_PLASMA_NATIVE_HOST")
+                if override is not None:
+                    native_enabled = override == "1"
+                else:
+                    profile_path = CONFIG_PLASMA_JSON if CONFIG_PLASMA_JSON.is_file() else CONFIG_JSON
+                    native_enabled = bool(json.loads(profile_path.read_text(encoding="utf-8")).get("bar", {}).get("plasma", {}).get("nativeHost", True))
+                host_bin = Path.home() / ".local" / "share" / "bwm" / "bin" / "bwm-plasma-host"
+                plasma_native_host = bool(native_enabled and host_bin.is_file() and os.access(host_bin, os.X_OK))
             except Exception:
                 plasma_native_host = False
 
@@ -1021,75 +907,343 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
             except (OSError, ValueError, subprocess.SubprocessError):
                 return False
 
-        try:
-            if bwm_skins.notifications(theme_name) == "shell":
-                subprocess.run(["pkill", "-x", "swaync"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except Exception:
-            pass
-
-        # One external agent selected by the skin; Retro keeps its embedded agent.
-        try:
-            import bwm_polkit
-            bwm_polkit.configure(theme_name)
-        except Exception as error:
-            print(f"No se pudo actualizar el agente polkit: {error}", file=sys.stderr)
-
         need_shell_restart = restart_shell or (external_notif_owner and _quickshell_owns_notifications())
-        if plasma_native_host and not need_shell_restart:
+
+        # Antes de modificar config.json:
+        # - Si toca reiniciar Quickshell (p. ej. al salir de Retro hacia default/plasma), matarlo
+        #   YA en paralelo para que nunca monte la barra nueva antes de morir ni sume espera al final.
+        # - Si NO toca reiniciar, ocultar los paneles actuales con bwmSkin.prepare() para que la
+        #   nueva barra aparezca UNA sola vez al final, ya con colores y estado listos.
+        shell_pool = ThreadPoolExecutor(max_workers=4)
+        shell_stop_future = None
+        retro_restore_future = None
+        plasma_stop_future = None
+        prepared_shell = False
+
+        # Al entrar en Breeze desde otra skin con anfitrión nativo, pre-pintar el wallpaper real
+        # de Breeze en swww desde t=0 (si swww-daemon ya corre) para eliminar cualquier flash negro
+        # mientras bwm-plasma-host arranca.
+        if plasma_native_host and curr_theme != "plasma":
             try:
-                subprocess.run(
-                    ["quickshell", "-c", "ii", "ipc", "call", "bwmNotifications", "setNativeHost", "true"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5, check=False,
-                )
+                plasma_wp_still = ""
+                wp_state = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state"))) / "bwm/plasma-wallpaper.json"
+                if wp_state.is_file():
+                    screens = json.loads(wp_state.read_text(encoding="utf-8")).get("screens") or []
+                    chosen = next((s for s in screens if s.get("primary")), screens[0] if screens else None)
+                    if chosen and chosen.get("still") and Path(chosen["still"]).is_file():
+                        plasma_wp_still = chosen["still"]
+                if not plasma_wp_still:
+                    cand = get_theme_wallpaper("plasma")
+                    if cand and Path(cand).is_file():
+                        plasma_wp_still = cand
+                wall_bin = shutil.which("swww") or shutil.which("awww")
+                if plasma_wp_still and wall_bin and subprocess.run(["pgrep", "-x", Path(wall_bin).name + "-daemon"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+                    subprocess.Popen(
+                        [wall_bin, "img", plasma_wp_still, "--transition-type", "none"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                    )
             except Exception:
                 pass
 
-        # Reconstruir sólo los paneles: conservar el proceso, servicios y cachés del shell.
-        # Instancias antiguas sin este IPC o un relevo de org.freedesktop.Notifications desde
-        # Quickshell hacia un servidor externo reinician el shell limpiamente.
-        refreshed = not need_shell_restart and subprocess.run(
-            ["quickshell", "-c", "ii", "ipc", "call", "bwmSkin", "reload"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4,
-        ).returncode == 0
-        if not refreshed:
+        def _stop_shell_instances() -> None:
             running = bwm_session.shell_instances()
             for instance in running:
-                os.kill(instance["pid"], signal.SIGTERM)
-            for _ in range(40):
+                try:
+                    os.kill(instance["pid"], signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+            for _ in range(100):
                 if not any(Path(f"/proc/{i['pid']}").exists() for i in running):
-                    break
-                time.sleep(0.05)
-            else:
-                raise RuntimeError("El shell anterior sigue activo; no se inicia una segunda instancia")
+                    return
+                time.sleep(0.02)
+            raise RuntimeError("El shell anterior sigue activo; no se inicia una segunda instancia")
 
-        # Arrancar el dueño externo de notificaciones (swaync o bwm-plasma-host) una vez libre el nombre.
+        if need_shell_restart:
+            shell_stop_future = shell_pool.submit(_stop_shell_instances)
+        else:
+            if plasma_native_host:
+                # En Breeze nativo no llamamos bwmSkin.prepare() antes de arrancar el host:
+                # al cambiar config.json, IllogicalImpulseFamily desmonta la barra/fondo viejos
+                # revelando el wallpaper de Breeze ya pintado en swww y carga los overlays de
+                # Plasma en paralelo con bwm-plasma-host (evitando pantalla negra y +600 ms al final).
+                try:
+                    subprocess.run(
+                        ["quickshell", "-c", "ii", "ipc", "call", "bwmNotifications", "setNativeHost", "true"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5, check=False,
+                    )
+                except Exception:
+                    pass
+            else:
+                try:
+                    prepared_shell = subprocess.run(
+                        ["quickshell", "-c", "ii", "ipc", "call", "bwmSkin", "prepare"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5, check=False,
+                    ).returncode == 0
+                except Exception:
+                    prepared_shell = False
+        _mark("shell-prepare")
+
+        # El puente se detiene y retira sus exportaciones antes de guardar kdeglobals y de
+        # que otra skin escriba el suyo. Sólo restaura claves que siguen teniendo su valor.
+        kde_bridge = [sys.executable, str(PLASMA_SCRIPTS / "kde-config-bridge.py")]
+        retro_notif = [sys.executable, str(CONFIG_DIR / "hypr" / "skins" / "retro" / "scripts" / "omarchy-notifications.py")]
+        leaving_plasma = curr_theme == "plasma" and not cfg.get("is_plasma")
+        leaving_retro = curr_theme == "retro" and not cfg.get("is_retro")
+        if leaving_plasma:
+            subprocess.run(kde_bridge + ["leave-skin"], check=True)
+
+        # 1. Guardar la configuración del tema actual antes de cambiar
+        save_current_theme_config(curr_theme)
+
+        # kdeglobals es de Plasma en Breeze (esquema, iconos, fuentes de KDE) y de BWM en las demás
+        # skins (bwm_icons.write_kdeglobals): se guarda al salir de Breeze y se devuelve al entrar
+        plasma_theme = [sys.executable, str(PLASMA_SCRIPTS / "plasma-theme.py")]
+        if leaving_plasma:
+            subprocess.run(plasma_theme + ["save"], check=False)
+
+        # Al salir de Retro: detener el host ligero de notificaciones en paralelo desde el principio
+        # (libera org.freedesktop.Notifications sin reiniciar Quickshell) y restaurar apps.
+        retro_notif_stop_future = None
+        if leaving_retro:
+            retro_notif_stop_future = shell_pool.submit(
+                lambda: subprocess.run(retro_notif + ["stop"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            )
+            def _restore_retro():
+                try:
+                    import bwm_omarchy
+                    bwm_omarchy.restore_non_retro()
+                except Exception as e:
+                    print(f"[Warning] No se pudo restaurar el tema de apps de Retro: {e}", file=sys.stderr)
+            retro_restore_future = shell_pool.submit(_restore_retro)
+
+        # 2. Cargar el perfil de configuración aislado del tema seleccionado
+        load_theme_config(theme_name, cfg)
+
+        # Sólo al entrar desde otra skin: estando ya en Breeze (reinicio de mantenimiento, volver a
+        # elegirla) el kdeglobals actual es el bueno y la copia guardada al salir sería vieja.
+        if cfg.get("is_plasma") and curr_theme != "plasma":
+            subprocess.run(plasma_theme + ["restore"], check=False)
+
+        # 3. Actualizar configuraciones de Hyprland y btop
+        if retro_restore_future is not None:
+            retro_restore_future.result()
+            retro_restore_future = None
+        update_hypr_theme_lua(theme_name, cfg)
+        update_btop_conf(theme_name, cfg)
+        if cfg.get("is_plasma"):
+            subprocess.run(kde_bridge + ["enter", "--skip-palette"], check=True)
+        _mark("config-and-bridge")
+
+        # Preparar cachés de wallpaper
+        wp = get_theme_wallpaper(theme_name)
+        set_wp_script = CONFIG_DIR / "hypr" / "scripts" / "set-wallpaper.sh"
         try:
-            if bwm_skins.notifications(theme_name) == "swaync" and shutil.which("swaync") and subprocess.run(["pidof", "swaync"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
-                bwm_session.spawn(["swaync"])
+            with open(Path.home() / ".cache" / "current_wallpaper", "w", encoding="utf-8") as f:
+                f.write(wp)
+            with open(Path.home() / ".cache" / f"current_wallpaper_{theme_name}", "w", encoding="utf-8") as f:
+                f.write(wp)
         except Exception:
             pass
 
-        if cfg.get("is_plasma"):
-            subprocess.run(kde_bridge + ["start"], check=False)
-            subprocess.run([sys.executable, str(PLASMA_SCRIPTS / "decorator.py"), "start"], check=False)
-            subprocess.run([sys.executable, str(PLASMA_SCRIPTS / "kde-shortcuts.py"), "start"], check=False)
-            subprocess.run([sys.executable, str(PLASMA_SCRIPTS / "plasma-host.py"), "start"], check=False)
+        if bwm_skins.notifications(theme_name) == "shell":
+            try:
+                subprocess.run(["pkill", "-x", "swaync"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
 
-        if not refreshed:
-            # Hijo de Hyprland (sin BWM_SKIN_SWITCH): si fuera hijo de quien llamó al gestor
-            # (terminal, app de Claude…), moriría con él. Arranca tras el host para que su
-            # comprobación inicial vea `ready` y no reclame org.freedesktop.Notifications.
+        # Esperar a que termine la salida de Quickshell (si hacía falta) antes de arrancar el nuevo
+        # dueño externo de notificaciones (bwm-plasma-host o swaync).
+        if shell_stop_future is not None:
+            shell_stop_future.result()
+            shell_stop_future = None
+
+        # Si el destino es default (swaync) y Quickshell se va a reiniciar (p. ej. saliendo de
+        # Retro), arrancar swaync + Quickshell YA en paralelo con set-wallpaper/matugen: Quickshell
+        # tarda ~1.5 s en inicializar Qt/QML y absorbe la paleta nueva al vuelo, ahorrando todo
+        # el tiempo de switchwall.sh en la percepción del usuario.
+        shell_started_early = False
+        if need_shell_restart and not cfg.get("is_plasma"):
+            try:
+                if bwm_skins.notifications(theme_name) == "swaync" and shutil.which("swaync") and subprocess.run(["pidof", "swaync"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+                    bwm_session.spawn(["swaync"])
+            except Exception:
+                pass
             bwm_session.start_shell()
+            shell_started_early = True
+
+        # 4–5. Ejecutar en paralelo paleta/fondo, iconos, polkit y demonios de Breeze.
+        # En Breeze, Hyprland se recarga antes para que bwm-plasma-host/decorator/kglobalaccel
+        # arranquen de inmediato en paralelo con la paleta y las ventanas.
+        # En default/Retro, la paleta actualiza colors.lua/retro_colors.lua antes de hyprctl reload.
+        def _apply_palette_and_icons() -> None:
+            palette_applied = False
+            if not plasma_native_host and wp and os.path.exists(wp) and set_wp_script.exists():
+                env = dict(os.environ, BWM_TARGET_SKIN=theme_name)
+                palette_applied = subprocess.run([str(set_wp_script), wp], check=False, env=env).returncode == 0
+            if not palette_applied:
+                if cfg.get("is_plasma"):
+                    apply_plasma_colors()
+                elif cfg.get("is_retro"):
+                    apply_retro_wallpaper_colors(wp)
+            if not cfg.get("is_retro"):
+                try:
+                    import bwm_icons
+                    bwm_icons.apply(theme_name)
+                except Exception as e:
+                    print(f"[Warning] No se pudo aplicar el tema de iconos: {e}", file=sys.stderr)
+
+        def _configure_polkit() -> None:
+            try:
+                import bwm_polkit
+                bwm_polkit.configure(theme_name)
+            except Exception as error:
+                print(f"No se pudo actualizar el agente polkit: {error}", file=sys.stderr)
+
+        def _reload_hypr() -> None:
+            try:
+                subprocess.run(["hyprctl", "reload"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
+            if not bwm_session.sync_activation_environment():
+                print("[BWM] No se pudo solicitar la actualización del entorno de activación de la sesión.", file=sys.stderr)
+
+        def _timed_task(name: str, fn):
+            if not profile_on:
+                return fn
+            def _wrapped():
+                t0 = time.monotonic()
+                try:
+                    return fn()
+                finally:
+                    print(f"[BWM_PROFILE]   task {name:26s}: {(time.monotonic() - t0)*1000:6.1f} ms", file=sys.stderr)
+            return _wrapped
+
+        if cfg.get("is_plasma"):
+            plasma_colors_path = CONFIG_DIR / "hypr" / "modules" / "plasma_colors.lua"
+            prev_plasma_colors = plasma_colors_path.read_bytes() if plasma_colors_path.is_file() else b""
+            _reload_hypr()
+            _mark("hypr-reload")
+            tasks = [
+                _timed_task("palette+icons", _apply_palette_and_icons),
+                _timed_task("polkit", _configure_polkit),
+                _timed_task("sync_floating", lambda: sync_floating_windows(theme_name, curr_theme, original_clients)),
+            ]
+            for label, cmd in (
+                ("kde-bridge start", kde_bridge + ["start"]),
+                ("decorator start", [sys.executable, str(PLASMA_SCRIPTS / "decorator.py"), "start"]),
+                ("kde-shortcuts start", [sys.executable, str(PLASMA_SCRIPTS / "kde-shortcuts.py"), "start"]),
+                ("plasma-host start", [sys.executable, str(PLASMA_SCRIPTS / "plasma-host.py"), "start"]),
+            ):
+                tasks.append(_timed_task(label, lambda c=cmd: subprocess.run(c, check=False)))
+            with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
+                for fut in [pool.submit(fn) for fn in tasks]:
+                    fut.result()
+            new_plasma_colors = plasma_colors_path.read_bytes() if plasma_colors_path.is_file() else b""
+            if new_plasma_colors != prev_plasma_colors:
+                subprocess.run(["hyprctl", "reload"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            tasks = [
+                _timed_task("palette+icons", _apply_palette_and_icons),
+                _timed_task("polkit", _configure_polkit),
+            ]
+            if leaving_plasma:
+                # plasma-host stop puede tardar 350–900 ms guardando layout; corre en su propio
+                # futuro para no frenar hyprctl reload, el mosaico ni la aparición de la nueva barra.
+                plasma_stop_future = shell_pool.submit(
+                    _timed_task("plasma-host stop", lambda: subprocess.run([sys.executable, str(PLASMA_SCRIPTS / "plasma-host.py"), "stop"], check=False))
+                )
+                for label, cmd in (
+                    ("zoom leave", [sys.executable, str(PLASMA_SCRIPTS / "desktop-actions.py"), "zoom", "leave"]),
+                    ("decorator stop", [sys.executable, str(PLASMA_SCRIPTS / "decorator.py"), "stop"]),
+                    ("kde-shortcuts stop", [sys.executable, str(PLASMA_SCRIPTS / "kde-shortcuts.py"), "stop"]),
+                ):
+                    tasks.append(_timed_task(label, lambda c=cmd: subprocess.run(c, check=False)))
+            with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
+                for fut in [pool.submit(fn) for fn in tasks]:
+                    fut.result()
+            _reload_hypr()
+            _mark("hypr-reload")
+            sync_floating_windows(theme_name, curr_theme, original_clients)
+
+        _mark("parallel-heavy")
+
+        # Tareas secundarias desacopladas (no bloquean el cambio visual ni el foco)
+        try:
+            subprocess.Popen(
+                [sys.executable, str(Path(__file__).resolve().parent / "default-apps.py"), "apply-skin", theme_name],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+            )
+        except Exception as e:
+            print(f"[Warning] No se pudo actualizar el gestor de archivos de la skin: {e}", file=sys.stderr)
+
+        if cfg.get("is_retro"):
+            nautilus_setup = CONFIG_DIR / "hypr" / "skins" / "retro" / "scripts" / "setup-nautilus-plugins.sh"
+            if nautilus_setup.is_file():
+                subprocess.Popen(
+                    ["bash", str(nautilus_setup), "--templates"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                )
+
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve().parent / "bwm_boot.py"), "render"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+        if theme_name != "retro":
+            subprocess.Popen([sys.executable, str(Path(__file__).resolve().parent / "bwm_omarchy.py"), "hook", theme_name],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+        if theme_name != curr_theme:
+            for action in ("vesktop-enable",):
+                subprocess.Popen([sys.executable, str(Path(__file__).resolve().parent / "bwm_omarchy.py"), action],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+        # 6. Activar los paneles nuevos en Quickshell UNA sola vez (o arrancar si se reinició)
+        #    Se activa ANTES de esperar al cierre residual del host de notificaciones de Retro
+        #    para que la barra y el fondo de default aparezcan al instante.
+        refreshed = False
+        if not need_shell_restart:
+            try:
+                refreshed = subprocess.run(
+                    ["quickshell", "-c", "ii", "ipc", "call", "bwmSkin", "reload"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4,
+                ).returncode == 0
+            except Exception:
+                refreshed = False
+            if not refreshed:
+                _stop_shell_instances()
+        if not refreshed and not shell_started_early:
+            bwm_session.start_shell()
+        _mark("shell-show")
+
+        # Arrancar el dueño de notificaciones de la skin destino (swaync en default,
+        # omarchyNotificationsHost en Retro; en Breeze lo lleva bwm-plasma-host).
+        if retro_notif_stop_future is not None:
+            retro_notif_stop_future.result()
+            retro_notif_stop_future = None
+        if plasma_stop_future is not None:
+            plasma_stop_future.result()
+            plasma_stop_future = None
+        shell_pool.shutdown(wait=False)
+        try:
+            if bwm_skins.notifications(theme_name) == "swaync" and shutil.which("swaync") and subprocess.run(["pidof", "swaync"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+                bwm_session.spawn(["swaync"])
+            elif cfg.get("is_retro"):
+                subprocess.Popen(
+                    retro_notif + ["start"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                )
+        except Exception:
+            pass
 
         try:
             import bwm_portals
-            bwm_portals.apply(theme_name)
+            bwm_portals.apply(theme_name, async_restart=True)
         except Exception as error:
             print(f"No se pudo actualizar el portal de archivos: {error}", file=sys.stderr)
         bwm_settings_hooks.skin_changed('after', curr_theme, theme_name)
 
         # Una sola restauración, después de la geometría; los hooks no reinician apps ni restauran focos antiguos.
         bwm_windows.restore_focus(focus)
+        _mark("done")
 
         print(f"✓ Estilo '{theme_name}' aplicado correctamente con configuración aislada.")
 

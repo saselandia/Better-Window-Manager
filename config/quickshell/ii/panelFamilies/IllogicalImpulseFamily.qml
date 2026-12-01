@@ -33,7 +33,6 @@ import qs.modules.ii.altTab
 import qs.modules.ii.omarchyMenu
 import qs.modules.ii.idle
 import qs.modules.ii.screenshotPreview
-import qs.modules.ii.omarchyNotifications
 import qs.omarchyShell
 
 Scope {
@@ -42,7 +41,7 @@ Scope {
     // Kickoff, System Tray, Notifications, Overview and DesktopEditMode. If it is stopped or
     // disabled (bar.plasma.nativeHost=false), Breeze falls back to BWM's common Bar and NotificationPopup.
     property bool _nativeHostReady: false
-    readonly property bool nativePlasmaHost: Appearance.isPlasma && _nativeHostReady && (Config.options?.bar?.plasma?.nativeHost ?? true)
+    readonly property bool nativePlasmaHost: Appearance.isPlasma && (_nativeHostReady || Notifications.nativePlasmaHostActive) && (Config.options?.bar?.plasma?.nativeHost ?? true)
     readonly property string _nativeHostHelper: FileUtils.trimFileProtocol(Quickshell.shellPath("../..")) + "/hypr/skins/plasma/scripts/plasma-host.py"
     Process {
         id: nativeHostProbe
@@ -103,8 +102,8 @@ Scope {
     PanelLoader { extraCondition: Config.ready && Appearance.isRetro && Config.options.dock.omarchy; component: OmarchyDockModule.OmarchyDock {} }
     PanelLoader { component: RegionSelector {} }
     PanelLoader { extraCondition: Appearance.isRetro; component: OmarchyScreenshotPreview {} }
-    // Retro: Omarchy's notification daemon instead of BWM's (services/Notifications.qml)
-    PanelLoader { extraCondition: Config.ready && Appearance.isRetro; component: OmarchyNotifications {} }
+    // Retro's notification daemon runs in its own light host (omarchyNotificationsHost.qml) so
+    // leaving Retro never needs to restart the main Quickshell process.
     PanelLoader { component: ScreenCorners {} }
     PanelLoader { component: ScreenTranslator {} }
     PanelLoader { extraCondition: !Appearance.isPlasma; component: SessionScreen {} }
@@ -119,7 +118,10 @@ Scope {
     PanelLoader { extraCondition: Appearance.isPlasma; source: extraCondition ? Qt.resolvedUrl("../modules/plasma/runtime/NativeThemeEffects.qml") : "" }
     // F9: menús contextuales de ventana de Plasma (Alt+F3 y barra de título de breezebars)
     PanelLoader { extraCondition: Appearance.isPlasma; source: extraCondition ? Qt.resolvedUrl("../modules/plasma/menus/MenuHost.qml") : "" }
+    // Selectores rápidos nativos estilo KDE Plasma 6 (Alt+T, Alt+W, Alt+R)
     PanelLoader { extraCondition: Appearance.isPlasma; source: extraCondition ? Qt.resolvedUrl("../modules/plasma/skinPicker/SkinPicker.qml") : "" }
+    PanelLoader { extraCondition: Appearance.isPlasma; source: extraCondition ? Qt.resolvedUrl("../modules/plasma/wallpaperPicker/WallpaperPicker.qml") : "" }
+    PanelLoader { extraCondition: Appearance.isPlasma; source: extraCondition ? Qt.resolvedUrl("../modules/plasma/themePicker/GlobalThemePicker.qml") : "" }
     // F10: KSvg outline and KWin-format custom tiling editor, Breeze only.
     PanelLoader { extraCondition: Appearance.isPlasma; source: extraCondition ? Qt.resolvedUrl("../modules/plasma/tiling/Outline.qml") : "" }
     PanelLoader { extraCondition: Appearance.isPlasma; source: extraCondition ? Qt.resolvedUrl("../modules/plasma/tiling/TileEditor.qml") : "" }

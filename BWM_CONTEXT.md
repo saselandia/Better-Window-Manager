@@ -9043,3 +9043,219 @@ git status; git log --oneline -5; git push origin main
   activo sin `killDialog` vacío, 37/37 pruebas unitarias (`breezebars`/`CSD`/`decorator`/`GTK`)
   + 48/48 pruebas de compatibilidad de temas Plasma/puente KDE OK, y el usuario confirma que
   `Antigravity` mantiene las esquinas redondeadas al pasar al monitor LG 4K (`scale=1.25`).
+
+### 436. Selector rápido de fondos nativo estilo KDE Plasma 6 para Breeze (`Alt+W`) (2026-12-01)
+
+* **Petición:** sustituir el selector de fondos basado en Rofi en la skin Breeze (`Alt+W`)
+  por un selector rápido con estética nativa de KDE Plasma 6 que se adapte automáticamente
+  al tema de Plasma activo (Sweet, Breeze, Nordic, Se7enAero…), como primer paso de una
+  línea común para los selectores rápidos de fondos, temas y skins.
+* **Implementación modular (sólo skin `plasma`, sin dependencias nuevas):**
+  - `config/hypr/skins/plasma/scripts/wallpaper-list.py`: listado instantáneo en JSON de
+    `~/Pictures/Wallpapers` (imágenes y vídeos), fondo activo y caché de miniaturas
+    (`~/.cache/wallpaper-thumbnails`), más generación paralela en segundo plano (`thumbs`)
+    con escritura atómica.
+  - `config/quickshell/ii/modules/plasma/wallpaperPicker/{WallpaperPicker.qml,qmldir}`:
+    diálogo centrado con `KSvg.FrameSvgItem` (`dialogs/background` y `widgets/viewitem`),
+    cabecera `PlasmaExtras.PlasmoidHeading` (sin pie recargado), buscador `PC3.TextField`,
+    botones `PC3.ToolButton` (`focusPolicy: Qt.NoFocus`; aleatorio, recargar, abrir carpeta,
+    cerrar), cuadrícula 16:9 con insignias de vídeo y fondo activo, teclado (`←/→/↑/↓`,
+    `Enter`, `Shift+Enter` para previsualizar sin cerrar, `Esc`) y ratón. Expone IPC
+    `plasmaWallpaperPicker`.
+  - Corrección de navegación: `thumbsProc` sólo se ejecuta una vez por apertura y sólo
+    refresca si realmente generó miniaturas (`generated > 0`), preservando la selección
+    actual por ruta; se evitó el bucle infinito cuando un archivo dañado (p. ej.
+    `plasma-breeze.png`) fallaba al generar miniatura y devolvía `selectedIndex` al fondo
+    activo. Además, el hover del ratón usa `widgets/viewitem` `"hover"` sin sobrescribir
+    `selectedIndex`, para no pelear con las flechas del teclado.
+  - `config/quickshell/ii/panelFamilies/IllogicalImpulseFamily.qml`: cargado sólo con
+    `extraCondition: Appearance.isPlasma`.
+  - `config/hypr/scripts/wallpaper-picker.sh`: en `plasma`, llama a
+    `qs -c ii ipc call plasmaWallpaperPicker toggle` y conserva Rofi sólo como respaldo.
+  - `config/hypr/skins/plasma/skin.json`: registrados el módulo QML y el script en `parts`.
+
+### 437. Selector rápido de tema global de KDE Plasma para Breeze (`Alt+R`) (2026-12-01)
+
+* **Petición:** crear el selector de temas globales de KDE Plasma en `Alt+R` para la skin
+  Breeze con la misma estética nativa limpia de `Alt+W`.
+* **Implementación modular (sólo skin `plasma`):**
+  - `config/hypr/skins/plasma/scripts/global-theme-list.py`: enumera paquetes
+    `plasma/look-and-feel` en `DATA_DIRS` con nombre/descripción (localizados), miniatura
+    original (`contents/previews/preview.png` o `fullscreenpreview.jpg`) y estado activo
+    leído de `kdeglobals` / `kdedefaults/kdeglobals`.
+  - `config/quickshell/ii/modules/plasma/themePicker/{GlobalThemePicker.qml,qmldir}`:
+    mismo diseño nativo Plasma 6 (`dialogs/background`, `widgets/viewitem`, cabecera
+    `PlasmoidHeading` sin pie, buscador, recargar, acceso directo a Preferencias → Tema
+    global `open-settings.sh globaltheme`, cerrar, cuadrícula 16:9 con insignia activa e
+    indicador de carga al aplicar). Aplica mediante `plasma-theme.py lookandfeel <id>`
+    (`Shift+Enter` / `Shift+clic` deja el diálogo abierto para previsualizar en vivo).
+    Expone IPC `plasmaGlobalThemePicker`.
+  - `config/hypr/keybinds.json` + `keybinds-manager.py reload`: añadido
+    `plasma_global_theme_picker` (`ALT+R`, `"skins": ["plasma"]`, manteniendo intacto el
+    carrusel Omarchy de `ALT+R` para `"retro"`).
+  - Registrado en `IllogicalImpulseFamily.qml` (`extraCondition: Appearance.isPlasma`) y
+    `config/hypr/skins/plasma/skin.json`.
+  - Corrección en `config/hypr/skins/plasma/scripts/plasma-theme.py`:
+    - `apply_lookandfeel()` usa ahora el `lookandfeeltool -a <id>` nativo de Plasma 6 cuando
+      está instalado (exactamente el mismo `KLookAndFeelManager` que Preferencias → Tema global
+      con la casilla de Aspecto marcada y sin `--resetLayout`), restaurando de inmediato
+      `kcminputrc` (cursor común de BWM, regla 14), emitiendo `notify_icons()` y reconciliando
+      con `kde-config-bridge.py import --no-reload` (Kvantum, iconos, paleta de apps).
+    - `kwrite()` pasa `--file <nombre-relativo>` con `XDG_CONFIG_HOME=CONFIG` para que
+      `KConfigWatcher` reciba `/plasmarc`, `/kdeglobals`, `/kwinrc` en D-Bus (antes con ruta
+      absoluta `Plasma::Theme` en `bwm-plasma-host` ignoraba el cambio de `plasmarc`).
+    - El camino de respaldo sin `lookandfeeltool` usa también `apply_desktoptheme()` y
+      `notify_icons()`.
+* **Comprobación:** `qs -c ii ipc show` confirma `plasmaWallpaperPicker` y
+  `plasmaGlobalThemePicker` cargados en vivo sin errores en `quickshell-session.log`;
+  `hyprctl configerrors` vacío y `ALT+R` registrado; `tests/test_skins.py` y
+  `tests/test_plasma_theme.py` (20/20 OK); `lookandfeeltool -a org.kde.breezedark.desktop` +
+  `kde-config-bridge.py import --no-reload` verificado en vivo conservando fondo y cursor.
+
+### 438. Selector rápido de skins estilo KDE Plasma 6 para Breeze (`Alt+T`) (2026-12-01)
+
+* **Petición:** actualizar el selector de estilos (`Alt+T`) en Breeze a la misma estética
+  nativa de KDE Plasma 6 que `Alt+W` y `Alt+R`.
+* **Implementación modular (sólo skin `plasma`):**
+  - `config/hypr/skins/plasma/scripts/skin-list.py`: lee dinámicamente todas las skins desde
+    `bwm_skins.all_skins()` (incluidas las instaladas en `~/.local/share/bwm/skins`) con su
+    `preview` real (en Retro, la del tema Omarchy activo si existe).
+  - `config/quickshell/ii/modules/plasma/skinPicker/SkinPicker.qml`: reescrito con
+    `KSvg.FrameSvgItem` (`dialogs/background`, `widgets/viewitem`), cabecera
+    `PlasmaExtras.PlasmoidHeading` (acceso directo a BWMenu para añadir skins, recargar y
+    cerrar; sin pie), cuadrícula 16:9 con altura ajustada al número de skins, navegación
+    completa por teclado/ratón y el mismo IPC `plasmaThemePicker` usado por `theme-picker.sh`.
+  - Retirados `Palette.qml`, `PickerHeader.qml` y `PickerWindow.qml` (este último fallaba en
+    carga desde T9 por importar `qs.modules.plasma.panel` ya retirado).
+  - Registrado `skin-list.py` en `config/hypr/skins/plasma/skin.json`.
+* **Comprobación:** recarga en vivo en Quickshell con los tres targets activos
+  (`plasmaThemePicker`, `plasmaWallpaperPicker`, `plasmaGlobalThemePicker`) y 0 errores de
+  `skinPicker` en `quickshell-session.log`; `tests/test_skins.py` y
+  `tests/test_plasma_theme.py` (20/20 OK). Pendiente de prueba interactiva del usuario.
+
+### 439. Corrección de conflicto de Quickshell al salir de Breeze y optimización de cambios de skin (2026-12-01)
+
+* **Diagnóstico:**
+  1. **Error/diálogo de Quickshell (`killDialog.qml`) al cambiar de Breeze a `default` (end-4):**
+     - Al salir de Breeze, `bwm-theme-manager.py` ejecutaba `plasma-host.py stop` antes de
+       `load_theme_config("default")`, y `stop_host()` llamaba a `notify_quickshell_host(False)`
+       mientras `Appearance.isPlasma` seguía siendo `true`. Quickshell activaba su fallback
+       `NotificationServer`, reclamaba `org.freedesktop.Notifications` y obligaba a
+       `bwm-theme-manager.py` a matar y relanzar todo Quickshell (~3–4 s extra).
+     - Al arrancar Quickshell de nuevo, `ConflictKiller.qml` encontraba a `kded6` reteniendo
+       `org.kde.StatusNotifierWatcher` sin objeto `/StatusNotifierWatcher` pero con módulos
+       activos (`smbwatcher`, `desktopnotifier`, `audioshortcutsservice`, `ktimezoned`), así que
+       `repair_stale_tray()` no lo tocaba y abría `killDialog.qml`.
+  2. **Lentitud al cambiar hacia/desde Breeze:**
+     - Al salir de Breeze: `kde-config-bridge.py import --no-reload` regeneraba paleta/iconos de
+       Breeze justo antes de abandonarla; `zoom leave` + `decorator stop` + `plasma-host stop` +
+       `kde-shortcuts stop` corrían en serie.
+     - Al entrar en Breeze con `nativeHost`: `kde-config-bridge.py enter` regeneraba paleta e
+       iconos, luego `set-wallpaper.sh` arrancaba `swww-daemon` + `swww img` y repetía
+       `apply-plasma-colors`, luego `bwm_icons.apply("plasma")` se repetía otra vez, y después
+       `plasma-host.py start` mataba `swww` en `resume()`; además los 4 demonios arrancaban en
+       serie y `bwm_portals.apply()` bloqueaba en `systemctl --user daemon-reload && try-restart`.
+* **Cambios aplicados:**
+  - `config/hypr/skins/plasma/scripts/plasma-host.py`: `stop_host()` omite
+    `notify_quickshell_host(False)` con `BWM_SKIN_SWITCH=1`; `start_host()` evita relanzar
+    `wallpaper-sync.py install` cuando el enlace ya coincide, no repite `ensure_tray_watcher()`
+    si ya dio listo, y reduce el polling de 50 ms a 20 ms.
+  - `config/hypr/scripts/bwm-shell-conflicts.py` + `tests/test_shell_conflicts.py`:
+    `activate_stale_kded_watcher()` activa `statusnotifierwatcher` vía D-Bus en `kded6` cuando
+    tiene módulos legítimos cargados y la reserva del watcher está rota, reparando la bandeja sin
+    matar `kded6` ni lanzar `killDialog.qml`.
+  - `config/hypr/skins/plasma/scripts/kde-config-bridge.py`: añadido `--skip-palette` para
+    `import`/`enter` durante cambios de skin.
+  - `config/hypr/scripts/bwm-theme-manager.py`: para los demonios de Breeze en paralelo
+    (`ThreadPoolExecutor`) *después* de `load_theme_config` (cerrando la race condition de
+    notificaciones y evitando el reinicio de Quickshell), usa `--skip-palette`, evita `set-wallpaper.sh`
+    / `swww` + doble paleta cuando `plasma_native_host` está activo, arranca los 4 servicios de
+    Breeze en paralelo, lanza `default-apps.py apply-skin` sin bloquear y usa
+    `bwm_portals.apply(theme_name, async_restart=True)`.
+  - `config/hypr/scripts/bwm_portals.py`: añadido `async_restart` (escribe drop-in síncrono y
+    reinicia `xdg-desktop-portal.service` en segundo plano).
+  - `config/hypr/skins/plasma/scripts/decorator.py` y `kde-shortcuts.py`: polling a 20 ms y
+    respaldo `SIGKILL` tras timeout en `decorator.py stop`.
+  - `config/hypr/scripts/bwm_session.py`: deduplicación de `QML_IMPORT_PATH`.
+  - **Segunda pasada (doble parpadeo de barra, destello de fondo Hyprland y paralelización total):**
+    - `config/hypr/modules/appearance.lua`: `force_default_wallpaper = 0` y
+      `disable_hyprland_logo = true` para evitar que Hyprland muestre su pantalla por defecto
+      en el hueco al cerrarse el fondo de `bwm-plasma-host`.
+    - `config/quickshell/ii/shell.qml`: añadido `bwmSkin.prepare()` (oculta paneles antes de
+      modificar `config.json`, con temporizador de seguridad de 10 s) y `bwmSkin.reload()`
+      reactivando en 40 ms sin doble montaje ni parpadeo.
+    - `config/quickshell/ii/panelFamilies/IllogicalImpulseFamily.qml`: `nativePlasmaHost`
+      considera también `Notifications.nativePlasmaHostActive` para no montar ni un frame la
+      barra común de respaldo sobre el panel de Plasma al entrar en Breeze.
+    - `config/hypr/scripts/set-wallpaper.sh`: acepta `BWM_TARGET_SKIN` para ahorrarse 2
+      invocaciones de `bwm-theme-manager.py get`.
+    - `config/hypr/scripts/bwm_polkit.py`: lee `config.json` directamente sin subproceso y
+      usa polling de 20 ms.
+    - `config/hypr/scripts/bwm-theme-manager.py`: decide `need_shell_restart` antes de
+      `load_theme_config()` (si sale de Retro hacia `default`/`plasma`, detiene Quickshell en
+      paralelo desde el inicio para que nunca pinte la barra de end-4 dos veces); en
+      `retro → default`, arranca `swaync` + `start_shell()` en paralelo con `set-wallpaper.sh`
+      / `switchwall.sh` en vez de esperar al final; solapa en un único bloque paralelo
+      `plasma-host`/`decorator`/`kde-shortcuts`/`kde-bridge` con paleta, iconos, polkit y
+      `sync_floating_windows`; desacopla `setup-nautilus-plugins.sh`; soporta `BWM_PROFILE=1`.
+    - `config/quickshell/ii/scripts/colors/switchwall.sh` y `set-wallpaper.sh`: ejecuta
+      `matugen-fast.py` y `generate_colors_material.py` en paralelo con 1 sola llamada `jq`
+      (`switchwall --colors-only` baja de `1041 ms` a `625 ms` en miss y `148 ms` en hit),
+      lanza `swww-daemon` + `swww img` desacoplado (`setsid -f`) en `BWM_SKIN_SWITCH=1` hacia
+      `default`/Retro y evita `bwm-video-wallpaper stop` si no hay motor de vídeo corriendo.
+    - `config/hypr/skins/default/scripts/matugen-fast.py`: omite el IPC bloqueante
+      `quickshell -c ii ipc call theme reload` durante `BWM_SKIN_SWITCH=1` (evita bloqueo de
+      ~1.9 s contra un Quickshell reiniciándose en `retro → default`).
+    - `config/hypr/skins/default/scripts/palette-cache.py`: caché LRU (16 entradas) de
+      salidas Matugen + `material_colors.scss` + `color.txt` por hash de imagen/ajustes y
+      plantillas; restaura en <50 ms cuando se vuelve a `default` con el mismo fondo.
+    - `config/hypr/skins/plasma/scripts/plasma-host.py` y `wallpaper-sync.py`: `is_host_pid`
+      y `is_daemon_pid` comprueban `cmdline` antes de leer `/proc/<pid>/environ` (evita leer
+      400 entornos cada 20 ms); `start_host()` consulta sólo `ready_pid()` en su bucle,
+      desacopla `_reregister_sni_clients` en un subproceso `reregister-sni` (evita +979 ms en
+      `atexit` de `ThreadPoolExecutor`) y lanza `wallpaper-sync.py resume` sin bloquear cuando
+      no hay petición pendiente; `stop_engines()` sólo llama a `swww kill` / `bwm-video-wallpaper`
+      si el proceso correspondiente existe.
+    - `config/hypr/skins/plasma/scripts/kde-config-bridge.py`: nueva acción `leave-skin`
+      (`import --no-reload --skip-palette` + `leave` en 1 proceso Python).
+* **Comprobación (6/6 transiciones reales medidas en sesión con `BWM_PROFILE=1`):**
+  - `retro → default`: `3126 ms → 769 ms` (**-75 %**, 4.1×)
+  - `retro → plasma`: `4059 ms → 1744 ms` (**-57 %**, 2.3×; ~1.07 s es arranque Qt/Plasma de `bwm-plasma-host`)
+  - `plasma → retro`: `2468 ms → 1066 ms` (**-57 %**, 2.3×)
+  - `default → plasma`: `2791 ms → 1724 ms` (**-38 %**, 1.6×)
+  - `plasma → default`: `2002 ms → 1801–1910 ms` (`palette+icons` bajó de `1266 ms → 381 ms`)
+  - `default → retro`: `940 ms → 793–1109 ms`
+  - 0 errores en `hyprctl configerrors` en las 6 transiciones; `bwm-shell-conflicts.py`
+    devuelve `{"trays": null, "notifications": null}`; 1 sola instancia de Quickshell y 0
+    demonios huérfanos; **98/98 pruebas unitarias OK**.
+
+### 440. Tiempo visual real en cambios de skin: cero reinicios de Quickshell y pre-pintado de Breeze (2026-12-01)
+
+* **Problema percibido por el usuario:**
+  1. En `retro → default` los `769 ms` del script no reflejaban la aparición de la barra,
+     porque salir de Retro reiniciaba el proceso principal `quickshell -c ii` (~2.5–3.0 s
+     de arranque en frío) sólo para soltar `org.freedesktop.Notifications` de `OmarchyNotifications`.
+  2. Al entrar en Breeze (`default/retro → plasma`), ocultar Quickshell al principio dejaba
+     ~1.4 s sin wallpaper ni barra mientras arrancaba `bwm-plasma-host`.
+* **Cambios aplicados:**
+  - `config/quickshell/ii/omarchyNotificationsHost.qml` + `config/hypr/skins/retro/scripts/omarchy-notifications.py`:
+    host ligero dedicado para `OmarchyNotifications` (sólo activo en Retro, igual que `swaync`
+    en `default` y `bwm-plasma-host` en Breeze), con sincronización bidireccional de No
+    Molestar vía `$XDG_RUNTIME_DIR/bwm-omarchy-dnd` en `services/Notifications.qml`. Retirado
+    `OmarchyNotifications` de `IllogicalImpulseFamily.qml` y registrado en `retro/skin.json` y
+    `autostart.sh`. **Resultado:** `quickshell -c ii` nunca reclama `org.freedesktop.Notifications`
+    y **jamás se reinicia** en ninguna de las 6 transiciones; `retro → default` pasa de ~2.5–3.0 s
+    visuales a **`~644 ms` visuales reales** (mismo PID de Quickshell).
+  - `config/hypr/scripts/bwm-theme-manager.py` y `skins/plasma/scripts/plasma-theme.py`:
+    - Al entrar en Breeze con `nativeHost`: pre-pinta desde `t=0` el wallpaper real de Breeze
+      (`plasma-wallpaper.json`) en `swww` si `swww-daemon` corre, no llama a `bwmSkin.prepare()`
+      (los módulos de Plasma en Quickshell se cargan en paralelo mientras arranca `bwm-plasma-host`,
+      bajando `shell-show` de `616 ms → 12–66 ms`), y `plasma-theme.py restore` lanza sus señales
+      D-Bus (`refresh-live`) sin bloquear durante `BWM_SKIN_SWITCH=1`.
+    - Al salir de Breeze hacia `default`/Retro: `plasma-host.py stop` corre en su propio futuro
+      sin bloquear `hyprctl reload`, `sync_floating_windows` ni `bwmSkin.reload()` (esperándose
+      sólo después para arrancar `swaync`/`omarchy-notifications.py`).
+* **Comprobación:** ciclo completo de las 6 transiciones verificado en vivo manteniendo el
+  **mismo PID de `quickshell -c ii` (`445100`) en todas**, con el dueño correcto de
+  `org.freedesktop.Notifications` en cada skin (`swaync`, `omarchyNotificationsHost.qml`,
+  `bwm-plasma-host`) y **98/98 pruebas unitarias OK**.

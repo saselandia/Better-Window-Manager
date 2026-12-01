@@ -3,40 +3,40 @@
 */
 
 /* Accents */
-@define-color accent_color #c50ed2;
-@define-color accent_fg_color #fefefe;
-@define-color accent_bg_color #c50ed2;
-@define-color destructive_bg_color #631e35;
-@define-color destructive_fg_color #d3dae3;
-@define-color destructive_color #ed254e;
+@define-color accent_color #3daee9;
+@define-color accent_fg_color #fcfcfc;
+@define-color accent_bg_color #3daee9;
+@define-color destructive_bg_color #612f36;
+@define-color destructive_fg_color #fcfcfc;
+@define-color destructive_color #da4453;
 @define-color success_bg_color #374B3E;
 @define-color success_fg_color #D1E9D6;
 @define-color success_color #B5CCBA;
 
 /* Base surfaces */
-@define-color window_bg_color #181b28;
-@define-color window_fg_color #d3dae3;
-@define-color headerbar_bg_color #181b28;
-@define-color headerbar_backdrop_color #181b28;
-@define-color headerbar_fg_color #d3dae3;
-@define-color card_bg_color #181b28;
-@define-color card_fg_color #d3dae3;
-@define-color sidebar_bg_color #171a26;
-@define-color sidebar_fg_color #d3dae3;
-@define-color secondary_sidebar_bg_color #161925;
-@define-color secondary_sidebar_fg_color #d3dae3;
+@define-color window_bg_color #202326;
+@define-color window_fg_color #fcfcfc;
+@define-color headerbar_bg_color #202326;
+@define-color headerbar_backdrop_color #202326;
+@define-color headerbar_fg_color #fcfcfc;
+@define-color card_bg_color #202326;
+@define-color card_fg_color #fcfcfc;
+@define-color sidebar_bg_color #1a1c1f;
+@define-color sidebar_fg_color #fcfcfc;
+@define-color secondary_sidebar_bg_color #141618;
+@define-color secondary_sidebar_fg_color #fcfcfc;
 @define-color sidebar_border_color transparent;
 @define-color sidebar_backdrop_color @sidebar_bg_color;
-@define-color view_bg_color #181b28;
-@define-color view_fg_color #d3dae3;
-@define-color overview_bg_color #181b28;
-@define-color overview_fg_color #d3dae3;
+@define-color view_bg_color #202326;
+@define-color view_fg_color #fcfcfc;
+@define-color overview_bg_color #202326;
+@define-color overview_fg_color #fcfcfc;
 
 /* Popups & Dialogs */
-@define-color popover_bg_color #2b2e3b;
-@define-color popover_fg_color #d3dae3;
-@define-color dialog_bg_color #212531;
-@define-color dialog_fg_color #d3dae3;
+@define-color popover_bg_color #36393b;
+@define-color popover_fg_color #fcfcfc;
+@define-color dialog_bg_color #2b2e31;
+@define-color dialog_fg_color #fcfcfc;
 
 /* ==============================================================================
  * Material Design 3 / End_4 Polish for Nautilus (GNOME Files) & Libadwaita
@@ -51,13 +51,13 @@ navigation-sidebar > row {
 }
 
 navigation-sidebar > row:selected {
-    background-color: #431852;
-    color: #d3dae3;
+    background-color: #274657;
+    color: #fcfcfc;
     font-weight: bold;
 }
 
 navigation-sidebar > row:hover:not(:selected) {
-    background-color: #212531;
+    background-color: #2b2e31;
 }
 
 /* Barra de ruta y búsqueda tipo píldora */
@@ -68,17 +68,17 @@ searchbar entry {
 
 /* Vista de archivos con bordes suaves */
 .view {
-    background-color: #181b28;
+    background-color: #202326;
 }
 
 .view:selected {
-    background-color: #551664;
-    color: #d3dae3;
+    background-color: #2a546a;
+    color: #fcfcfc;
 }
 
 /* Botones de acción principales */
 button.suggested-action {
-    background-color: #c50ed2;
-    color: #fefefe;
+    background-color: #3daee9;
+    color: #fcfcfc;
     border-radius: 12px;
 }

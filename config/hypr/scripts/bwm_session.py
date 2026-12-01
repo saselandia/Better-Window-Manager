@@ -86,8 +86,8 @@ def shell_command() -> list:
     Do not use QIcon::setThemeName/QS_ICON_THEME: that bypasses native icon engines.
     """
     qml = str(Path(os.environ.get('XDG_DATA_HOME', Path.home()/'.local/share'))/'bwm/qml')
-    if os.environ.get('QML_IMPORT_PATH'):
-        qml += ':' + os.environ['QML_IMPORT_PATH']
+    qml_parts = [qml] + [p for p in os.environ.get('QML_IMPORT_PATH', '').split(':') if p and p != qml]
+    qml = ':'.join(qml_parts)
     config = Path(os.environ.get('XDG_CONFIG_HOME', Path.home()/'.config'))
     defaults = str(config/'kdedefaults')
     dirs = [defaults] + [p for p in os.environ.get('XDG_CONFIG_DIRS', '/etc/xdg').split(':') if p and p != defaults]

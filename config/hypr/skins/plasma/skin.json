@@ -74,7 +74,9 @@
       "config/quickshell/ii/modules/plasma/lock",
       "config/quickshell/ii/modules/plasma/runtime",
       "config/quickshell/ii/modules/plasma/session",
-      "config/quickshell/ii/modules/plasma/skinPicker"
+      "config/quickshell/ii/modules/plasma/skinPicker",
+      "config/quickshell/ii/modules/plasma/wallpaperPicker",
+      "config/quickshell/ii/modules/plasma/themePicker"
     ],
     "hyprland": [
       "config/hypr/modules/plasma_colors.lua",
@@ -137,6 +139,9 @@
       "config/hypr/skins/plasma/scripts/desktop-actions.py",
       "config/hypr/scripts/bwm_portals.py",
       "config/hypr/skins/plasma/scripts/gtk-theme.py",
+      "config/hypr/skins/plasma/scripts/wallpaper-list.py",
+      "config/hypr/skins/plasma/scripts/global-theme-list.py",
+      "config/hypr/skins/plasma/scripts/skin-list.py",
       "src/bwm-gtk-colors"
     ]
   },

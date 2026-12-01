@@ -50,6 +50,7 @@
       "config/quickshell/ii/modules/ii/omarchyMenu",
       "config/quickshell/ii/modules/ii/omarchyDock",
       "config/quickshell/ii/modules/ii/omarchyNotifications",
+      "config/quickshell/ii/omarchyNotificationsHost.qml",
       "config/quickshell/ii/modules/ii/omarchyOsd",
       "config/quickshell/ii/modules/ii/omarchyPolkit",
       "config/quickshell/ii/modules/ii/omarchyBackground",

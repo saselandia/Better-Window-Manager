@@ -47,32 +47,7 @@ def tray_call(*arguments):
         return None
 
 
-def ensure_tray_watcher():
-    """Activate only a missing watcher object owned by kded, keeping its other modules."""
-    probe = tray_call("get-property", TRAY_SERVICE, "/StatusNotifierWatcher", TRAY_SERVICE,
-                      "RegisteredStatusNotifierItems")
-    if probe is None or probe.returncode == 0 or not any(
-        reason in probe.stderr for reason in ("No such object", "UnknownObject")
-    ):
-        return
-    owner = tray_call("call", "org.freedesktop.DBus", "/org/freedesktop/DBus",
-                      "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", TRAY_SERVICE)
-    try:
-        if owner is None or owner.returncode != 0:
-            return
-        signature, value = owner.stdout.strip().split()
-        process = Path("/proc") / str(int(value))
-        if signature != "u" or process.stat().st_uid != os.getuid() or (process / "exe").resolve(strict=True).name != "kded6":
-            return
-    except (OSError, ValueError):
-        return
-    loaded = tray_call("call", "org.kde.kded6", "/kded", "org.kde.kded6", "loadModule", "s", "statusnotifierwatcher")
-    if loaded is None or loaded.returncode != 0 or loaded.stdout.strip() != "b true":
-        return
-    available = tray_call("get-property", TRAY_SERVICE, "/StatusNotifierWatcher", TRAY_SERVICE,
-                          "RegisteredStatusNotifierItems")
-    if available is None or available.returncode != 0:
-        return
+def _reregister_sni_clients() -> None:
     # Clients saw the bus name before its object existed, so NameOwnerChanged will
     # not make them retry. Re-register existing, same-UID standard SNI endpoints.
     listing = tray_call("list", "--no-legend", "--no-pager")
@@ -100,6 +75,44 @@ def ensure_tray_watcher():
             if name:
                 tray_call("call", TRAY_SERVICE, "/StatusNotifierWatcher", TRAY_SERVICE,
                           "RegisterStatusNotifierItem", "s", name)
+
+
+def ensure_tray_watcher(*, async_reregister: bool = False) -> bool:
+    """Activate only a missing watcher object owned by kded, keeping its other modules."""
+    probe = tray_call("get-property", TRAY_SERVICE, "/StatusNotifierWatcher", TRAY_SERVICE,
+                      "RegisteredStatusNotifierItems")
+    if probe is not None and probe.returncode == 0:
+        return True
+    if probe is None or not any(
+        reason in probe.stderr for reason in ("No such object", "UnknownObject")
+    ):
+        return False
+    owner = tray_call("call", "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                      "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", TRAY_SERVICE)
+    try:
+        if owner is None or owner.returncode != 0:
+            return False
+        signature, value = owner.stdout.strip().split()
+        process = Path("/proc") / str(int(value))
+        if signature != "u" or process.stat().st_uid != os.getuid() or (process / "exe").resolve(strict=True).name != "kded6":
+            return False
+    except (OSError, ValueError):
+        return False
+    loaded = tray_call("call", "org.kde.kded6", "/kded", "org.kde.kded6", "loadModule", "s", "statusnotifierwatcher")
+    if loaded is None or loaded.returncode != 0 or loaded.stdout.strip() != "b true":
+        return False
+    available = tray_call("get-property", TRAY_SERVICE, "/StatusNotifierWatcher", TRAY_SERVICE,
+                          "RegisteredStatusNotifierItems")
+    if available is None or available.returncode != 0:
+        return False
+    if async_reregister:
+        subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), "reregister-sni"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+        )
+    else:
+        _reregister_sni_clients()
+    return True
 
 
 def current_skin() -> str:
@@ -130,6 +143,8 @@ def is_host_pid(pid: int) -> bool:
         if Path(f"/proc/{pid}").stat().st_uid != os.getuid():
             return False
         cmd = Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", "ignore").rstrip("\0").split("\0")
+        if not (cmd and Path(cmd[0]).name == "bwm-plasma-host" and cmd[1:] == ["--session"]):
+            return False
         env = dict(item.split(b"=", 1) for item in Path(f"/proc/{pid}/environ").read_bytes().split(b"\0") if b"=" in item)
         # An isolated host/test or another compositor session must never stop the
         # daily host merely because both use the same executable and --session.
@@ -137,7 +152,7 @@ def is_host_pid(pid: int) -> bool:
             return False
     except OSError:
         return False
-    return bool(cmd) and Path(cmd[0]).name == "bwm-plasma-host" and cmd[1:] == ["--session"]
+    return True
 
 
 def find_running_pids() -> list[int]:
@@ -202,14 +217,28 @@ def build_and_install() -> int:
 
 
 def start_host(force: bool = False) -> int:
+    prof = os.environ.get("BWM_PROFILE") == "1"
+    t0 = time.monotonic()
+    tl = t0
+    def _p(lbl: str):
+        nonlocal tl
+        if prof:
+            now = time.monotonic()
+            print(f"[BWM_PROFILE]     host.{lbl:22s}: +{(now-tl)*1000:6.1f} ms (sum {(now-t0)*1000:6.1f} ms)", file=sys.stderr)
+            tl = now
+
     if not force and not native_host_enabled():
         return 0
     if current_skin() != "plasma":
         return 0
     if not BINARY.is_file() or not os.access(BINARY, os.X_OK):
         return 0
-    subprocess.run([sys.executable, str(SCRIPT_DIR / "wallpaper-sync.py"), "install"], check=True)
-    ensure_tray_watcher()
+    wp_plugin_target = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "plasma/wallpapers/org.bwm.video"
+    wp_plugin_source = SCRIPT_DIR.parent / "share/plasma/wallpapers/org.bwm.video"
+    if not (wp_plugin_target.is_symlink() and wp_plugin_target.resolve() == wp_plugin_source):
+        subprocess.run([sys.executable, str(SCRIPT_DIR / "wallpaper-sync.py"), "install"], check=True)
+    tray_ready = ensure_tray_watcher(async_reregister=True)
+    _p("pre+tray")
     if find_running_pids():
         notify_quickshell_host(True)
         subprocess.run([sys.executable, str(SCRIPT_DIR / "wallpaper-sync.py"), "resume"], check=False, timeout=10)
@@ -217,7 +246,9 @@ def start_host(force: bool = False) -> int:
 
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     READY_FILE.unlink(missing_ok=True)
-    notify_quickshell_host(True)
+    if os.environ.get("BWM_SKIN_SWITCH") != "1":
+        notify_quickshell_host(True)
+    _p("notify-qs")
 
     env = dict(os.environ)
     env.pop("BWM_SKIN_SWITCH", None)
@@ -255,18 +286,30 @@ def start_host(force: bool = False) -> int:
         notify_quickshell_host(False)
         print("No se pudo iniciar el anfitrión de Plasma desde Hyprland.", file=sys.stderr)
         return 1
+    _p("spawn")
 
     deadline = time.monotonic() + 5.0
     while time.monotonic() < deadline:
-        pids = find_running_pids()
         ready = ready_pid()
-        if ready is not None and ready in pids:
+        if ready is not None:
+            _p("ready-wait")
             PID_FILE.write_text(f"{ready}\n")
-            ensure_tray_watcher()
+            if not tray_ready:
+                ensure_tray_watcher(async_reregister=True)
+                _p("tray-post")
             release_quickshell_notifications_if_held(bwm_session)
-            subprocess.run([sys.executable, str(SCRIPT_DIR / "wallpaper-sync.py"), "resume"], check=False, timeout=10)
+            _p("release-qs-notif")
+            pending_wp = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "bwm-plasma-host/wallpaper-request.json"
+            if pending_wp.is_file():
+                subprocess.run([sys.executable, str(SCRIPT_DIR / "wallpaper-sync.py"), "resume"], check=False, timeout=10)
+            else:
+                subprocess.Popen(
+                    [sys.executable, str(SCRIPT_DIR / "wallpaper-sync.py"), "resume"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                )
+            _p("wp-resume")
             return 0
-        time.sleep(0.05)
+        time.sleep(0.02)
     stop_host()
     print(f"El anfitrión de Plasma no confirmó el arranque; consulta {LOG_FILE}.", file=sys.stderr)
     return 1
@@ -323,7 +366,7 @@ def stop_host() -> int:
             pass
     deadline = time.monotonic() + 5.0
     while time.monotonic() < deadline and any(is_host_pid(p) for p in pids):
-        time.sleep(0.05)
+        time.sleep(0.02)
     for pid in pids:
         if is_host_pid(pid):
             try:
@@ -333,7 +376,11 @@ def stop_host() -> int:
     PID_FILE.unlink(missing_ok=True)
     READY_FILE.unlink(missing_ok=True)
     (RUNTIME_DIR / "bwm-plasma-dnd").unlink(missing_ok=True)
-    notify_quickshell_host(False)
+    # Durante un cambio de skin no activar el fallback de notificaciones en Quickshell:
+    # si lo hacemos antes de recargar la nueva skin, Quickshell secuestra
+    # org.freedesktop.Notifications y obliga a matar y reiniciar todo el shell.
+    if os.environ.get("BWM_SKIN_SWITCH") != "1":
+        notify_quickshell_host(False)
     return 0
 
 
@@ -418,6 +465,9 @@ def main(argv: list[str]) -> int:
         return start_host(force="--force" in argv[1:])
     if cmd == "stop":
         return stop_host()
+    if cmd == "reregister-sni":
+        _reregister_sni_clients()
+        return 0
     if cmd == "status":
         return status_host()
     if cmd == "ready":

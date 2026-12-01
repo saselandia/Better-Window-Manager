@@ -57,12 +57,18 @@ def _which(cmd: str) -> str | None:
 
 
 def kwrite(file: str, groups: list[str], key: str, value: str):
-    """Como kwriteconfig6 --notify (que se usa si está): las apps KDE lo ven en vivo."""
+    """Como kwriteconfig6 --notify (que se usa si está): las apps KDE lo ven en vivo.
+
+    Se pasa el nombre relativo (--file plasmarc) con XDG_CONFIG_HOME=CONFIG para que
+    KConfigWatcher reciba la ruta D-Bus estándar (/plasmarc, /kdeglobals, /kwinrc).
+    """
     if _which("kwriteconfig6"):
-        cmd = ["kwriteconfig6", "--file", str(CONFIG / file)]
+        cmd = ["kwriteconfig6", "--file", file]
         for g in groups:
             cmd += ["--group", g]
-        subprocess.run(cmd + ["--key", key, "--notify", value], check=False)
+        env = dict(os.environ)
+        env["XDG_CONFIG_HOME"] = str(CONFIG)
+        subprocess.run(cmd + ["--key", key, "--notify", value], check=False, env=env)
         return
     path = CONFIG / file
     parser = _ini()
@@ -262,15 +268,42 @@ def apply_icons(name: str, sync_after: bool = True) -> int:
 
 
 def apply_lookandfeel(pkg_id: str, sync_after: bool = True) -> int:
-    """Como lookandfeeltool -a, sin la disposición del escritorio, el fondo ni el cursor, y sin
-    escribir gtkrc/Trolltech.conf (GTK lo lleva BWM)."""
+    """Aplica un tema global de KDE Plasma (sólo aspecto, sin tocar disposición del escritorio,
+    fondo ni cursor). Si lookandfeeltool está instalado, usa el mismo KLookAndFeelManager que
+    Preferencias → Tema global (casilla superior marcada) y después reconcilia el puente F2
+    (cursor común de BWM, Kvantum, iconos y paleta de apps)."""
     item = _find(list_lookandfeel(), pkg_id)
     if not item:
         print(f"No existe el tema global «{pkg_id}»", file=sys.stderr)
         return 1
+
+    tool = _which("lookandfeeltool")
+    if tool:
+        kcminputrc = CONFIG / "kcminputrc"
+        prev_kcminput = kcminputrc.read_bytes() if kcminputrc.is_file() else None
+        env = dict(os.environ)
+        env["XDG_CONFIG_HOME"] = str(CONFIG)
+        res = subprocess.run([tool, "-a", item["id"]], check=False, env=env,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if res.returncode == 0:
+            # El cursor es común a todas las skins (regla 14): restaura kcminputrc de inmediato.
+            if prev_kcminput is not None:
+                tmp = kcminputrc.with_suffix(".bwm-tmp")
+                tmp.write_bytes(prev_kcminput)
+                os.replace(tmp, kcminputrc)
+            notify_icons()
+            if sync_after:
+                bridge = Path(__file__).with_name("kde-config-bridge.py")
+                if active_skin() == "plasma" and bridge.is_file():
+                    subprocess.run([sys.executable, str(bridge), "import", "--no-reload"], check=False)
+                else:
+                    sync()
+            return 0
+
     defaults = _ini()
     defaults.read(Path(item["path"]) / "contents" / "defaults", encoding="utf-8")
     colors = None
+    desktop_theme = None
     for section in defaults.sections():
         parts = section.split("][")
         if tuple(parts[:2]) in SKIPPED_DEFAULTS or (parts[0],) in SKIPPED_DEFAULTS or len(parts) < 2:
@@ -280,11 +313,18 @@ def apply_lookandfeel(pkg_id: str, sync_after: bool = True) -> int:
             if (file, groups, key) == ("kdeglobals", ["General"], "ColorScheme"):
                 colors = value
                 continue
+            if (file, groups, key) == ("plasmarc", ["Theme"], "name"):
+                desktop_theme = value
+                continue
             kwrite(file, groups, key, value)
     kwrite("kdeglobals", ["KDE"], "LookAndFeelPackage", item["id"])
+    if desktop_theme:
+        if apply_desktoptheme(desktop_theme) != 0:
+            kwrite("plasmarc", ["Theme"], "name", desktop_theme)
     if colors:
         apply_colors(colors, sync_after=False)
     notify_style()
+    notify_icons()
     if sync_after:
         sync()
     return 0
@@ -357,10 +397,16 @@ def restore() -> int:
         tmp = KDEGLOBALS.with_suffix(".bwm-tmp")
         shutil.copy2(saved, tmp)
         os.replace(tmp, KDEGLOBALS)
-        notify_palette()
-        notify_style()
-        notify_icons()
         write_palette_state(plasma_palette.load(KDEGLOBALS))
+        if os.environ.get("BWM_SKIN_SWITCH") == "1":
+            subprocess.Popen(
+                [sys.executable, str(Path(__file__).resolve()), "refresh-live"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+            )
+        else:
+            notify_palette()
+            notify_style()
+            notify_icons()
         return 0
     if _is_bwm_kdeglobals():
         # Conserva fuentes y demás claves que no son de BWM; quita la marca y la paleta de BWM
@@ -435,7 +481,11 @@ def main(argv: list[str]) -> int:
             print(__doc__)
             return 1
         return handlers[cmd](args[0])
-    if cmd in ("save", "restore", "sync", "translations", "refresh-icons"):
+    if cmd in ("save", "restore", "sync", "translations", "refresh-icons", "refresh-live"):
+        if cmd == "refresh-live":
+            notify_palette()
+            notify_style()
+            return notify_icons()
         return {"save": save, "restore": restore, "sync": sync, "translations": install_translations,
                 "refresh-icons": notify_icons}[cmd]()
     print(__doc__)

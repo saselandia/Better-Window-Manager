@@ -51,13 +51,15 @@ def is_daemon_pid(pid: int) -> bool:
         if Path(f"/proc/{pid}").stat().st_uid != os.getuid():
             return False
         cmd = Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", "ignore").rstrip("\0").split("\0")
+        if not (len(cmd) == 1 and Path(cmd[0]).name == "bwm-kglobalaccel"):
+            return False
         env = dict(item.split(b"=", 1) for item in Path(f"/proc/{pid}/environ").read_bytes().split(b"\0") if b"=" in item)
         # A test daemon (private bus, own runtime directory) is never this session's daemon.
         if env.get(b"XDG_RUNTIME_DIR", b"").decode() != str(RUNTIME_DIR):
             return False
     except OSError:
         return False
-    return len(cmd) == 1 and Path(cmd[0]).name == "bwm-kglobalaccel"
+    return True
 
 
 def find_running_pids() -> list[int]:
@@ -140,7 +142,7 @@ def start_daemon() -> int:
     while time.monotonic() < deadline:
         if daemon_status():
             return 0
-        time.sleep(0.05)
+        time.sleep(0.02)
     print(f"bwm-kglobalaccel no confirmó el arranque; consulta {LOG_FILE}.", file=sys.stderr)
     stop_daemon()
     return 1
@@ -155,7 +157,7 @@ def stop_daemon() -> int:
             pass
     deadline = time.monotonic() + 5.0
     while time.monotonic() < deadline and any(is_daemon_pid(p) for p in pids):
-        time.sleep(0.05)
+        time.sleep(0.02)
     for pid in pids:
         if is_daemon_pid(pid):
             try:

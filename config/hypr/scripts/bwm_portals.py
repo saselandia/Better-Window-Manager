@@ -48,7 +48,7 @@ def _sync_user_symlinks():
         synced = True
     return synced
 
-def apply(skin_id, restart=True):
+def apply(skin_id, restart=True, async_restart=False):
     overrides = bwm_skins.skin(skin_id).get("portals", {})
     config = configparser.ConfigParser(interpolation=None)
     config.optionxform = str
@@ -83,8 +83,14 @@ def apply(skin_id, restart=True):
         DROPIN.unlink()
         changed = True
     if changed and restart:
-        subprocess.run(["systemctl", "--user", "daemon-reload"], check=True, timeout=5)
-        subprocess.run(["systemctl", "--user", "try-restart", "xdg-desktop-portal.service"], check=True, timeout=15)
+        if async_restart:
+            subprocess.Popen(
+                ["sh", "-c", "systemctl --user daemon-reload && systemctl --user try-restart xdg-desktop-portal.service"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+            )
+        else:
+            subprocess.run(["systemctl", "--user", "daemon-reload"], check=True, timeout=5)
+            subprocess.run(["systemctl", "--user", "try-restart", "xdg-desktop-portal.service"], check=True, timeout=15)
     return {"changed": changed, "skin": skin_id, "source": str(source) if source else None, "overrides": overrides}
 
 if __name__ == "__main__":

@@ -201,9 +201,11 @@ class PlasmaThemeTest(unittest.TestCase):
         self.assertEqual(self.mod.apply_colors("NoSuchScheme"), 1)
 
     def test_lookandfeel_skips_cursor_and_wallpaper(self):
-        with mock.patch.object(self.mod, "notify_style") as style:
+        with mock.patch.object(self.mod, "notify_style") as style, \
+             mock.patch.object(self.mod, "notify_icons") as icons:
             self.assertEqual(self.mod.apply_lookandfeel("test.light", sync_after=False), 0)
         style.assert_called_once_with()
+        icons.assert_called_once_with()
         k = ini(self.config / "kdeglobals")
         self.assertEqual(k["General"]["ColorScheme"], "TestLight")
         self.assertEqual(k["Icons"]["Theme"], "test-icons")
@@ -212,6 +214,28 @@ class PlasmaThemeTest(unittest.TestCase):
         self.assertEqual(ini(self.config / "kwinrc")["org.kde.kdecoration2"]["library"], "org.kde.breeze")
         self.assertFalse((self.config / "kcminputrc").exists(), "el cursor es común: lo manda BWM")
         self.assertEqual(self.mod.main(["cursor", "breeze_cursors"]), 2)
+
+    def test_lookandfeel_prefers_native_lookandfeeltool_and_keeps_cursor(self):
+        import subprocess
+        kcminput = self.config / "kcminputrc"
+        kcminput.write_text("[Mouse]\ncursorTheme=bwm-cursor\ncursorSize=32\n")
+        calls = []
+
+        def fake_run(cmd, *args, **kwargs):
+            calls.append(cmd)
+            if cmd and cmd[0] == "/usr/bin/lookandfeeltool":
+                # Simula que lookandfeeltool pisa el cursor
+                kcminput.write_text("[Mouse]\ncursorTheme=breeze_cursors\n")
+                return subprocess.CompletedProcess(cmd, 0)
+            return subprocess.CompletedProcess(cmd, 0)
+
+        with mock.patch.object(self.mod, "_which", side_effect=lambda c: "/usr/bin/lookandfeeltool" if c == "lookandfeeltool" else None), \
+             mock.patch.object(self.mod.subprocess, "run", side_effect=fake_run), \
+             mock.patch.object(self.mod, "notify_icons") as icons:
+            self.assertEqual(self.mod.apply_lookandfeel("test.light", sync_after=False), 0)
+        self.assertIn(["/usr/bin/lookandfeeltool", "-a", "test.light"], calls)
+        icons.assert_called_once_with()
+        self.assertEqual(ini(kcminput)["Mouse"]["cursorTheme"], "bwm-cursor")
 
     def test_lists_use_plasma_folders(self):
         self.assertEqual([i["id"] for i in self.mod.list_colors()], ["TestDark", "TestLight"])

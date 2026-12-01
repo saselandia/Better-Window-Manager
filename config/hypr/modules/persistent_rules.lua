@@ -117,7 +117,7 @@ hl.window_rule({
     match = {
         class = "^org\\.kde\\.dolphin$",
     },
-    float = false,
+    float = true,
 })
 
 -- org.quickshell
@@ -125,6 +125,15 @@ hl.window_rule({
     name  = "persist_org_quickshell",
     match = {
         class = "^org\\.quickshell$",
+    },
+    float = true,
+})
+
+-- org.telegram.desktop
+hl.window_rule({
+    name  = "persist_org_telegram_desktop",
+    match = {
+        class = "^org\\.telegram\\.desktop$",
     },
     float = true,
 })

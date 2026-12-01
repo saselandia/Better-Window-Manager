@@ -127,11 +127,20 @@ def _supervisor_pid() -> int | None:
 def stop() -> int:
     pid = _supervisor_pid()
     if pid:
-        os.kill(pid, signal.SIGTERM)
-        for _ in range(100):
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            return 0
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline:
             if _supervisor_pid() != pid:
-                break
-            time.sleep(0.05)
+                return 0
+            time.sleep(0.02)
+        if _supervisor_pid() == pid:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
     return 0
 
 

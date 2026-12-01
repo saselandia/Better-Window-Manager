@@ -70,3 +70,14 @@ class StaleTrayTest(unittest.TestCase):
         with mock.patch.object(helper, 'conflict', return_value={'pid': 123, 'name': 'kded6'}), mock.patch.object(helper.subprocess, 'run', return_value=mock.Mock(returncode=0)), mock.patch.object(helper.os, 'kill') as kill:
             self.assertFalse(helper.repair_stale_tray())
             kill.assert_not_called()
+
+    def test_activate_stale_kded_watcher_loads_module_without_killing_kded(self):
+        owner = {'pid': 123, 'name': 'kded6'}
+        probe = mock.Mock(returncode=1, stderr='No such object path')
+        loaded = mock.Mock(returncode=0, stdout='b true\n')
+        with mock.patch.object(helper, 'conflict', return_value=owner), \
+             mock.patch.object(helper.subprocess, 'run', side_effect=[probe, loaded]), \
+             mock.patch.object(helper, 'functional_tray_watcher', return_value=True), \
+             mock.patch.object(helper.os, 'kill') as kill:
+            self.assertTrue(helper.activate_stale_kded_watcher())
+            kill.assert_not_called()

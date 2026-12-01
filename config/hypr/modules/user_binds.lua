@@ -105,6 +105,7 @@ hl.bind("ALT + SHIFT + 0", hl.dsp.window.move({ workspace = 10 }), { description
 -- [Lanzadores]
 hl.bind("ALT + T", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/theme-picker.sh"), { description = "Lanzadores: Selector de estilos (BWM)" })
 if active_skin == "retro" then hl.bind("ALT + R", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/omarchy-shims/omarchy-theme-switcher"), { description = "Lanzadores: Galería 3D de temas Retro (Omarchy)" }) end
+if active_skin == "plasma" then hl.bind("ALT + R", hl.dsp.exec_cmd("/usr/bin/qs -c ii ipc call plasmaGlobalThemePicker toggle"), { description = "Lanzadores: Selector de tema global de KDE Plasma (Breeze)" }) end
 -- [Ventanas]
 hl.bind((is_plasma and "CTRL + left" or "SUPER + left"), hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/quick-tile.py left"), { description = "Ventanas: Ajustar ventana a la izquierda (Quick Tile Left)" })
 hl.bind((is_plasma and "CTRL + right" or "SUPER + right"), hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/quick-tile.py right"), { description = "Ventanas: Ajustar ventana a la derecha (Quick Tile Right)" })

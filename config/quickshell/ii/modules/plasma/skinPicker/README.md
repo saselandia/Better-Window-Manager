@@ -1,5 +1,6 @@
-# Selector de skins de Breeze
+# Selector de skins de Breeze (`Alt+T`)
 
-Interfaz anterior de BWM, recuperada por petición del usuario desde cab72f8.
-Vive sólo en Breeze; conserva IPC plasmaThemePicker y usa la paleta PlasmaTheme y geometría
-del panel actuales. No es un KCM de temas globales. Código propio BWM.
+Selector rápido de estilos (skins) de BWM con estética nativa de KDE Plasma 6
+(`dialogs/background`, `widgets/viewitem`, `PlasmoidHeading`, `PC3` y `Kirigami.Theme`).
+Vive sólo en Breeze, lee las skins dinámicamente mediante `skin-list.py` y conserva el
+IPC `plasmaThemePicker`.

@@ -52,12 +52,31 @@ def route(source):
     return 0
 
 
+def _proc_running(names: tuple[str, ...]) -> bool:
+    uid = os.getuid()
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if entry.stat().st_uid != uid:
+                continue
+            comm = (entry / "comm").read_text(encoding="utf-8", errors="ignore").strip()
+            if comm in names:
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def stop_engines():
     # Do not shut down a daemon belonging to another skin during a late export.
     if host.current_skin() != "plasma" or not host.native_host_enabled():
         return
-    subprocess.run([str(SCRIPTS / "bwm-video-wallpaper"), "stop"], check=False, timeout=5)
+    if _proc_running(("mpvpaper", "owed", "owe-video")):
+        subprocess.run([str(SCRIPTS / "bwm-video-wallpaper"), "stop"], check=False, timeout=5)
     for name in ("swww", "awww"):
+        if not _proc_running((f"{name}-daemon",)):
+            continue
         try:
             subprocess.run([name, "kill"], capture_output=True, timeout=2, check=False)
         except (OSError, subprocess.TimeoutExpired):

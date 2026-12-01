@@ -239,8 +239,8 @@ end
 
 hl.config({
     misc = {
-        force_default_wallpaper = -1,    -- Set to 0 or 1 to disable the anime mascot wallpapers
-        disable_hyprland_logo   = false, -- If true disables the random hyprland logo / anime girl background. :(
+        force_default_wallpaper = 0,     -- Sin fondos por defecto de Hyprland entre capas de skin
+        disable_hyprland_logo   = true,  -- Evita el destello del logo de Hyprland al cambiar de skin
         -- Como Omarchy: una app que pide activarse (enlace abierto desde Discord, etc.) toma el foco
         -- y te lleva a su workspace, en vez de quedar sólo marcada como urgente
         focus_on_activate       = true,

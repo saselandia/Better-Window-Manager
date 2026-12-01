@@ -162,6 +162,8 @@ if [[ "$(python3 -c "import sys; sys.path.insert(0, '$HOME/.config/hypr/scripts'
     if command -v swaync >/dev/null 2>&1; then
         swaync >/dev/null 2>&1 &
     fi
+elif [[ "$(python3 "$HOME/.config/hypr/scripts/bwm-theme-manager.py" get 2>/dev/null)" == "retro" ]]; then
+    python3 "$HOME/.config/hypr/skins/retro/scripts/omarchy-notifications.py" start >/dev/null 2>&1 &
 fi
 
 # 7. Demonio de portapapeles (cliphist con wl-paste)

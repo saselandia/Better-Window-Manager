@@ -93,8 +93,8 @@ def apply(args):
         subprocess.run(["matugen", *args, "--config", temp.name], check=True)
     if not current(token):
         return
-    subprocess.run(["quickshell", "-c", "ii", "ipc", "call", "theme", "reload"], check=False)
     if os.environ.get("BWM_SKIN_SWITCH") != "1":
+        subprocess.run(["quickshell", "-c", "ii", "ipc", "call", "theme", "reload"], check=False, timeout=2)
         subprocess.run(["hyprctl", "reload"], check=False)
     if hooks:
         with (STATE / "hooks.log").open("a") as log:

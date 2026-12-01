@@ -522,7 +522,7 @@ def notify_kvantum(meta):
     return False
 
 
-def reconcile(do_import=True, reload=True, native_count_runtime=None):
+def reconcile(do_import=True, reload=True, native_count_runtime=None, skip_palette=False):
     if not active():
         return False
     with lock():
@@ -539,7 +539,7 @@ def reconcile(do_import=True, reload=True, native_count_runtime=None):
         sync_kvantum(meta, merged("kdeglobals"))
         notify_kvantum(meta)
         sig = palette_signature()
-        if do_import and sig != meta.get("palette"):
+        if do_import and not skip_palette and sig != meta.get("palette"):
             # subprocess no hereda la excepción de una transición: no cerrar/reiniciar apps.
             env_prev = os.environ.get("BWM_SKIN_SWITCH")
             os.environ["BWM_SKIN_SWITCH"] = "1"
@@ -568,7 +568,7 @@ def reconcile(do_import=True, reload=True, native_count_runtime=None):
         return True
 
 
-def enter():
+def enter(skip_palette=False):
     if not active():
         return
     with lock():
@@ -576,7 +576,7 @@ def enter():
         # Enter es idempotente: un reinicio no pierde los valores previos a la skin.
         if not meta.get("session"):
             save_json(META, new_session())
-    reconcile(reload=False)
+    reconcile(reload=False, skip_palette=skip_palette)
 
 
 def leave():
@@ -769,9 +769,10 @@ def watch():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("enter", "export", "import", "watch", "start", "stop", "restart", "leave", "guards",
+    parser.add_argument("action", choices=("enter", "export", "import", "watch", "start", "stop", "restart", "leave", "leave-skin", "guards",
                                            "kwin-settings", "capabilities"))
     parser.add_argument("--no-reload", action="store_true")
+    parser.add_argument("--skip-palette", action="store_true")
     args = parser.parse_args()
     try:
         if args.action == "capabilities":
@@ -780,7 +781,12 @@ def main():
             # F11: las páginas de comportamiento leen los mismos valores efectivos que aplica el puente
             print(json.dumps(kwin_settings()))
         elif args.action in ("export", "import"):
-            reconcile(do_import=args.action == "import", reload=not args.no_reload)
+            reconcile(do_import=args.action == "import", reload=not args.no_reload, skip_palette=args.skip_palette)
+        elif args.action == "enter":
+            enter(skip_palette=args.skip_palette)
+        elif args.action == "leave-skin":
+            reconcile(do_import=True, reload=False, skip_palette=True)
+            leave()
         else:
             globals()[args.action]()
     except (OSError, ValueError, RuntimeError) as exc:

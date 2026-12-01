@@ -319,23 +319,58 @@ switch() {
 
     # BWM: shell, apps and terminal theming are always on (end-4's enableAppsAndShell was removed)
 
-    # Set harmony and related properties
+    # Set harmony and related properties (single jq call)
     if [ -f "$SHELL_CONFIG_FILE" ]; then
-        harmony=$(jq -r '.appearance.wallpaperTheming.terminalGenerationProps.harmony' "$SHELL_CONFIG_FILE")
-        harmonize_threshold=$(jq -r '.appearance.wallpaperTheming.terminalGenerationProps.harmonizeThreshold' "$SHELL_CONFIG_FILE")
-        term_fg_boost=$(jq -r '.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost' "$SHELL_CONFIG_FILE")
+        IFS=$'\t' read -r harmony harmonize_threshold term_fg_boost < <(
+            jq -r '[
+                (.appearance.wallpaperTheming.terminalGenerationProps.harmony // ""),
+                (.appearance.wallpaperTheming.terminalGenerationProps.harmonizeThreshold // ""),
+                (.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost // "")
+            ] | @tsv' "$SHELL_CONFIG_FILE" 2>/dev/null || true
+        )
         [[ "$harmony" != "null" && -n "$harmony" ]] && generate_colors_material_args+=(--harmony "$harmony")
         [[ "$harmonize_threshold" != "null" && -n "$harmonize_threshold" ]] && generate_colors_material_args+=(--harmonize_threshold "$harmonize_threshold")
         [[ "$term_fg_boost" != "null" && -n "$term_fg_boost" ]] && generate_colors_material_args+=(--term_fg_boost "$term_fg_boost")
     fi
 
-    # Check dependencies before applying any palette. Keep failures visible to callers.
-    bash "$COLORS_PYTHON" --check >/dev/null || return 1
+    # Fast path: reuse cached Matugen + material_colors outputs when wallpaper, settings and templates match.
     mkdir -p "$STATE_DIR/user/generated"
-    python3 "$XDG_CONFIG_HOME/hypr/skins/default/scripts/matugen-fast.py" "${matugen_args[@]}" || return 1
-    bash "$COLORS_PYTHON" "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" \
-        > "$STATE_DIR"/user/generated/material_colors.scss || return 1
-    "$SCRIPT_DIR"/applycolor.sh
+    local cache_script="$XDG_CONFIG_HOME/hypr/skins/default/scripts/palette-cache.py"
+    local cache_args=(
+        --mode "${mode_flag:-dark}"
+        --scheme "${type_flag:-}"
+        --harmony "${harmony:-}"
+        --threshold "${harmonize_threshold:-}"
+        --boost "${term_fg_boost:-}"
+    )
+    if [[ -n "$color" ]]; then
+        cache_args+=(--color "$color")
+    elif [[ -n "${thumbnail:-}" && -f "${thumbnail:-}" ]]; then
+        cache_args+=(--image "$thumbnail")
+    elif [[ -n "$imgpath" ]]; then
+        cache_args+=(--image "$imgpath")
+    fi
+
+    if [[ -f "$cache_script" ]] && python3 "$cache_script" restore "${cache_args[@]}" 2>/dev/null; then
+        "$SCRIPT_DIR"/applycolor.sh
+    else
+        # Run matugen and generate_colors_material in parallel (independent outputs); keep failures visible.
+        local matugen_pid gen_pid matugen_rc=0 gen_rc=0
+        python3 "$XDG_CONFIG_HOME/hypr/skins/default/scripts/matugen-fast.py" "${matugen_args[@]}" &
+        matugen_pid=$!
+        bash "$COLORS_PYTHON" "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" \
+            > "$STATE_DIR"/user/generated/material_colors.scss &
+        gen_pid=$!
+        wait "$matugen_pid" || matugen_rc=$?
+        wait "$gen_pid" || gen_rc=$?
+        if [[ "$matugen_rc" -ne 0 || "$gen_rc" -ne 0 ]]; then
+            return 1
+        fi
+        if [[ -f "$cache_script" ]]; then
+            python3 "$cache_script" save "${cache_args[@]}" >/dev/null 2>&1 &
+        fi
+        "$SCRIPT_DIR"/applycolor.sh
+    fi
 
     # set-wallpaper.sh already handles the background, profiles and BWM app hooks.
     if [[ "$colors_only" == "1" ]]; then
