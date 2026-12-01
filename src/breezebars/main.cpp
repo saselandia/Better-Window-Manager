@@ -53,6 +53,7 @@
 #include "DecoClient.hpp"
 #include "barRemote.hpp"
 #include "KdeShadow.hpp"
+#include "ClientFrame.hpp"
 #include "KWinScale.hpp"
 #include "KWinBlur.hpp"
 
@@ -97,6 +98,7 @@ static void onNewWindow(PHLWINDOW window) {
     HyprlandAPI::addWindowDecoration(PHANDLE, window, std::move(bar));
     // Sombra de la decoración de KDE (sólo se dibuja con bwm-decorator)
     HyprlandAPI::addWindowDecoration(PHANDLE, window, makeUnique<CBreezeShadow>(window, weak));
+    addClientFrame(window);
 }
 
 // F7: one authoritative frame snapshot for IPC and placement.lua. Addresses always carry PID.
@@ -120,6 +122,9 @@ static SFrameSnapshot frameSnapshot(PHLWINDOW w) {
             s.kind=b->remoteActive()?"kde":"flat";
         }
         if(b->shadowReady())s.shadow=b->remoteActive()?"kde":"shadow-only";
+        if(auto surface=w->resource();surface && hasKdeShadow(surface.get()) && !b->remoteActive())
+            s.shadow=w->m_isX11?"x11-protocol":"wayland-protocol";
+        if(clientFrameBox(w))s.shadow="client-buffer";
         s.active=b->keyboardActive();
         break;
     }
@@ -234,7 +239,9 @@ static std::string csdReport(eHyprCtlOutputFormat format,std::string) {
             if(!first)out+=",";first=false;
             out+=std::format(R"({{"address":"{}","pid":{},"class":"{}","title":"{}","visible":{},"ready":{},"reason":"{}","kind":"{}","shadow":"{}","active":{},"xdgRequested":{},"kdeRequested":{},"sent":{},"applied":{},"observed":{{"x11":{},"xdg":{},"kde":{},"kdeExplicit":{},"gtkFrameExtents":{},"motifNoBorder":{},"special":{},"noBar":{},"decorate":{},"fullscreen":{}}},"borders":{{"left":{},"top":{},"right":{},"bottom":{}}}}})",
                 address,w->getPID(),escapeJSONStrings(w->m_class),escapeJSONStrings(w->m_title),s.visible,d.ready,escapeJSONStrings(reason),s.kind,s.shadow,s.active,d.xdgRequested,d.kdeRequested,d.sent,d.applied,d.observed.x11,d.observed.xdg,d.observed.kde,d.observed.kdeExplicit,d.observed.gtkFrameExtents,d.observed.motifNoBorder,d.observed.overrideRedirect||d.observed.x11Special,d.observed.noBar,d.observed.decorate,d.observed.fullscreen,s.left,s.top,s.right,s.bottom);
-            out.pop_back();out+=",\"kdeMetadata\":"+kdeMetadata(w)+"}";
+            out.pop_back();out+=",\"kdeMetadata\":"+kdeMetadata(w)+
+                std::format(",\"gtkShadowExtents\":{},\"shadowAllowed\":{}",d.observed.gtkShadowExtents,
+                    !w->m_ruleApplicator->noShadow().valueOrDefault() && d.observed.decorate && !d.observed.fullscreen)+"}";
         } else out+=std::format("{} | {} | barra={} ({}) | address={} pid={} | xdg={} kde={} sent={} applied={} | {}\n",w->m_class,w->m_title.substr(0,40),s.visible?"si":"no",s.kind,address,w->getPID(),d.xdgRequested,d.kdeRequested,d.sent,d.applied,reason);
     }
     if(json)out+="]}";
@@ -943,8 +950,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pGlobalState->pReloadedListener  = Event::bus()->m_events.config.reloaded.listen([] { onConfigReloaded(); });
 
     // F7: install negotiation callbacks before attaching decorations.
-    try { initDecorationDetection(); initKdeShadows(); initKWinScale(); initKWinBlur(); }
-    catch (...) { finishKWinBlur(); finishKWinScale(); finishKdeShadows(); closeDecorationDetection(); throw; }
+    try { initDecorationDetection(); initKdeShadows(); initKWinScale(); initKWinBlur(); initClientFrames(); }
+    catch (...) { finishClientFrames(); finishKWinBlur(); finishKWinScale(); finishKdeShadows(); closeDecorationDetection(); throw; }
 
     // add deco to existing windows
     for (auto& w : Desktop::windowState()->windows()) {
@@ -969,8 +976,16 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 // "segfault at X ip X error 14", BWM_CONTEXT §376). Destroy them ourselves while the
 // plugin code is still loaded.
 static void dropOwnDecorations() {
-    const auto own = [](IHyprWindowDecoration* d) { return dynamic_cast<CHyprBar*>(d) || dynamic_cast<CBreezeShadow*>(d); };
-    for (const auto& w : Desktop::windowState()->windows()) {
+    const auto own = [](IHyprWindowDecoration* d) { return dynamic_cast<CHyprBar*>(d) || dynamic_cast<CBreezeShadow*>(d) || d->getDisplayName().starts_with("BwmClientFrame"); };
+    auto windows=Desktop::windowState()->windows();
+    // A closed window may have left WindowState while a render/snapshot still owns it.
+    // Its bars remain observable through their native weak references; retire those
+    // decorations too, before dlclose removes their vtables. Never lock a unique bar.
+    if(g_pGlobalState)for(auto& weak:g_pGlobalState->bars)if(auto* bar=weak.get()) {
+        auto w=bar->getOwner();
+        if(w && std::ranges::find(windows,w)==windows.end())windows.push_back(w);
+    }
+    for (const auto& w : windows) {
         if (!w)
             continue;
         std::erase_if(w->m_decosToRemove, own);
@@ -988,6 +1003,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     dropOwnDecorations();
     finishKWinBlur();
     finishKWinScale();
+    finishClientFrames();
     finishKdeShadows();
     g_kwinAfterInput.reset();
     stopInnerDwellTimer();

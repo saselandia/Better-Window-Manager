@@ -60,7 +60,7 @@ class MonitorMirrorTests(unittest.TestCase):
         self.assertEqual(self.side["workspaces"], "1-9")
         self.assertEqual(self.main["workspaces"], "")
         self.mm.write_monitors_lua([self.main, self.side])
-        self.assertEqual(json.loads(Path(self.mm.WORKSPACE_RULES_PATH).read_text())["primary_monitor"], "DP-1")
+        self.assertEqual(json.loads(Path(self.mm.WORKSPACE_RULES_PATH).read_text())["primary_monitor"], "desc:Maker Side 2")
 
     def test_turning_the_copy_off_gives_the_screen_its_workspace_back(self):
         self.mm.set_mirror([self.main, self.side], self.side, self.main)

@@ -101,6 +101,7 @@ Son las versiones registradas en el entorno local de BWM, no las últimas public
 | GLib (gsettings) | 2.88.2 | — |
 | fontconfig | 2.18.3 | — |
 | PipeWire + WirePlumber | 0.5.18 | — |
+| Breeze GTK original | 6.8.0 | — |
 | inotify-tools | 4.25.9.0 | — |
 | matugen | 4.2.0 | — |
 | rofi (con Wayland) | 1.7.8 | — |
@@ -268,6 +269,8 @@ Imita **KDE Plasma 6 (Breeze)**. Panel flotante, Kickoff, applets de red/Bluetoo
 | Componentes de sesión de Breeze | Interfaz nativa de Plasma en Breeze (F12) | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | `plasma6-workspace` | `plasma-workspace` |
 | Noto Sans | Fuente general original de KDE Plasma (10 pt) | `media-fonts/noto` | `noto-fonts` | `google-noto-sans-fonts` | `google-noto-sans-fonts` | `fonts-noto-core` |
 | Hack | Fuente monoespaciada predeterminada de KDE Plasma | `media-fonts/hack` | `ttf-hack` | `source-foundry-hack-fonts` | `hack-fonts` | `fonts-hack` |
+| Breeze GTK original | Sombras exteriores, radios y widgets GTK originales de Plasma; no sustituirlos por Adwaita | `kde-plasma/breeze-gtk` | `breeze-gtk` | `breeze-gtk` | `gtk3-metatheme-breeze` | `breeze-gtk-theme` |
+| Colores GTK nativos de KDE | Exporta los roles de kde-gtk-config/KColorScheme para Breeze GTK sin un segundo kded ni valores de sombras propios | — | — | — | — | — |
 
 **Recomendado:**
 
@@ -318,6 +321,7 @@ Imita **KDE Plasma 6 (Breeze)**. Panel flotante, Kickoff, applets de red/Bluetoo
 | Widgets adicionales de Plasma | Widgets estándar de KDE: tiempo, calculadora, selector de color y otros | `kde-plasma/kdeplasma-addons` | `kdeplasma-addons` | `kdeplasma-addons` | `plasma6-addons` | `kdeplasma-addons` |
 | Emoji Selector de Plasma | Super+. abre el selector nativo en Breeze | `kde-plasma/plasma-desktop` | `plasma-desktop` | `plasma-desktop` | `plasma6-desktop` | `plasma-desktop` |
 | Portal de archivos KDE | Diálogo de abrir/guardar de KDE en Breeze; las demás skins usan GTK | `kde-plasma/xdg-desktop-portal-kde` | `xdg-desktop-portal-kde` | `xdg-desktop-portal-kde` | `xdg-desktop-portal-kde` | `xdg-desktop-portal-kde` |
+| Compilar los colores GTK nativos | Qt Gui, KConfig, KColorScheme y KColorUtils de KDE | `dev-qt/qtbase` `kde-frameworks/kconfig` `kde-frameworks/kcolorscheme` `kde-frameworks/kguiaddons` `dev-build/cmake` | `qt6-base` `kconfig` `kcolorscheme` `kguiaddons` `cmake` | `qt6-qtbase-devel` `kf6-kconfig-devel` `kf6-kcolorscheme-devel` `kf6-kguiaddons-devel` `cmake` `gcc-c++` `make` | `qt6-gui-devel` `kf6-kconfig-devel` `kf6-kcolorscheme-devel` `kf6-kguiaddons-devel` `cmake` `gcc-c++` `make` | `qt6-base-dev` `libkf6config-dev` `libkf6colorscheme-dev` `libkf6guiaddons-dev` `cmake` `build-essential` |
 
 ## Plugins de barras de título (Breeze (Kde plasma) y Retro)
 

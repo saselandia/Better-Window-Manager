@@ -50,6 +50,7 @@
 #include "globals.hpp"
 #include "barDeco.hpp"
 #include "KdeShadow.hpp"
+#include "X11Shadow.hpp"
 #include "KWinBlur.hpp"
 #include "KdeShadowGeometry.hpp"
 #include "KdeShadowPixels.hpp"
@@ -74,6 +75,7 @@ struct Node {
     std::shared_ptr<Image> image;
     std::optional<CBox> lastBox;
     CHyprSignalListener stateCommit,destroy;
+    bool x11=false;
 };
 struct Record {
     wl_resource *resource=nullptr;
@@ -142,7 +144,7 @@ public:
             for(const auto &[state,value]:queued)if(value.state)++states;
             std::string display;
             if(const char *value=std::getenv("DISPLAY");g_pXWayland && g_pXWayland->enabled() && value && std::regex_match(value,std::regex(":\\d+")))display=value;
-            return std::format("{{\"version\":1,\"waylandProtocolVersion\":2,\"surfaces\":{},\"objects\":{},\"applied\":{},\"queued\":{},\"shm\":true,\"dmabuf\":false,\"x11Hints\":false,\"xwaylandDisplay\":\"{}\"}}",nodes.size(),records.size(),applied,states,display);
+            return std::format("{{\"version\":1,\"waylandProtocolVersion\":2,\"surfaces\":{},\"objects\":{},\"applied\":{},\"queued\":{},\"shm\":true,\"dmabuf\":false,\"x11Hints\":true,\"xwaylandDisplay\":\"{}\"}}",nodes.size(),records.size(),applied,states,display);
         }});
     }
     ~Server(){
@@ -166,7 +168,7 @@ public:
         n->stateCommit=surface->m_events.stateCommit.listen([this,weak=std::weak_ptr<Node>(n)](WP<SSurfaceState> state){
             // SurfaceStateQueue owns states with UniquePtr. Its weak reference
             // must be observed directly; lock() aborts for unique owners.
-            auto n=weak.lock();auto s=state;if(!n || !s)return;
+            auto n=weak.lock();auto s=state;if(!n || !s || n->x11)return;
             std::erase_if(queued,[](const auto &entry){return !entry.second.state;});
             // KWin queues the shadow OBJECT, not a copy of its tile state. Its
             // separate shadow.commit can arrive while the surface waits on a
@@ -225,6 +227,7 @@ public:
     }
     void apply(CWLSurfaceResource *surface,SSurfaceState &state){
         auto it=nodes.find(surface);if(it==nodes.end())return;
+        if(it->second->x11)return; // X11 properties have no wl_surface commit semantics.
         auto n=it->second;std::shared_ptr<Record> record;std::shared_ptr<Image> image;
         auto q=queued.find(&state);
         if(q!=queued.end() && q->second.state){record=q->second.record.lock();image=record?record->image:nullptr;queued.erase(q);}
@@ -290,6 +293,29 @@ void finishKdeShadows(){
 bool hasKdeShadow(CWLSurfaceResource* surface){
     if(!server || !surface)return false;
     auto it=server->nodes.find(surface);return it!=server->nodes.end() && it->second->image;
+}
+void setX11KdeShadow(CWLSurfaceResource* surface,std::shared_ptr<BwmX11::Image> source){
+    if(!server || !surface)return;
+    auto it=server->nodes.find(surface);
+    auto clear=[&] {
+        if(it!=server->nodes.end() && it->second->x11){damage(it->second);it->second->image.reset();}
+    };
+    if(!source) {clear();return;}
+    auto image=std::make_shared<Image>();
+    const auto& o=source->offsets;image->offset={double(int32_t(o[3])),double(int32_t(o[0])),double(int32_t(o[1])),double(int32_t(o[2]))};
+    for(size_t i=0;i<8;++i) {
+        auto& s=source->tiles[i];
+        if(!BwmX11::validGeometry(s.width,s.height,32) || s.pixels.size()!=size_t(s.width)*s.height*4){clear();return;}
+        auto t=std::make_shared<Tile>();t->width=s.width;t->height=s.height;t->pixels=std::move(s.pixels);image->tiles[i]=std::move(t);
+    }
+    if(!packAtlas(*image)){clear();return;}
+    auto node=server->node(surface->getResource()->resource());if(!node)return;
+    damage(node);node->x11=true;node->image=std::move(image);
+    for(auto& w:Desktop::windowState()->windows())if(w->resource().get()==surface) {
+        auto b=w->getWindowMainSurfaceBox();const auto& p=node->image->offset;
+        CBox outer{b.x-p.left,b.y-p.top,b.w+p.left+p.right,b.h+p.top+p.bottom};
+        g_pHyprRenderer->damageBox(outer);g_pHyprRenderer->damageWindow(w,true);break;
+    }
 }
 void insertKdeShadows(){
     if(!server || !g_pGlobalState || !g_pHyprRenderer)return;

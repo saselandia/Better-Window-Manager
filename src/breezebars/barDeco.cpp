@@ -3,6 +3,7 @@
 #include "CSDDetect.hpp"
 #include "KWinSnap.hpp"
 #include "KdeShadow.hpp"
+#include "ClientFrame.hpp"
 
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/state/ViewState.hpp>
@@ -68,28 +69,19 @@ static CHyprColor configColor(Config::INTEGER color) {
 // The bar hides when the client draws its own decorations (detectDecorations().clientDraws).
 // F10: the skin maps no-border to native decorate=false, so later user rules still win.
 
-// BWM extension (not KWin): a Wayland window that negotiated client-side decorations keeps no
-// title bar but gets the shadow of the active KDecoration, so every normal window casts the same
-// theme shadow (active at full strength, inactive at half, as Breeze does). Excluded, as in KWin:
-// no-border/decorate=false, no_bar overrides, fullscreen and X11 windows (Motif decorations=0,
-// _GTK_FRAME_EXTENTS). Also excluded: clients that already draw a shadow, i.e. whose xdg window
-// geometry is inset in the surface (GTK/Chromium CSD), or that publish an org_kde_kwin_shadow.
+// BWM fallback for ordinary CSD windows, Wayland or X11. Preserve the client's buffer/native
+// protocol shadow; otherwise use the active KDecoration's original shadow without its title bar.
+// Decisions use protocol state, extents and window type, never application names.
 static bool wantsShadowOnly(PHLWINDOW window, const SDecoDetection& d) {
-    if (!d.clientDraws || !d.ready)
+    if (!window || !window->m_isMapped)
         return false;
-    const auto& i = d.observed;
-    if (i.noBar || !i.decorate || i.fullscreen || i.x11)
-        return false;
-    if (window->m_isX11 || !window->m_isMapped)
-        return false;
+    bool inset=false;
     if (auto xdg = window->m_xdgSurface.lock()) {
         const auto& g = xdg->m_current.geometry;
-        if (g.x > 0 || g.y > 0)
-            return false;
+        inset=g.x>0 || g.y>0;
     }
-    if (auto surface = window->resource(); surface && hasKdeShadow(surface.get()))
-        return false;
-    return true;
+    auto surface=window->resource();
+    return BwmCsd::shadowOnly(d.observed,d.clientDraws,d.ready,inset,surface&&hasKdeShadow(surface.get()));
 }
 
 // Iconos de la decoración Breeze (KDE Plasma), con la misma geometría que
@@ -1134,6 +1126,7 @@ PHLWINDOW CHyprBar::getOwner() {
 
 
 void CHyprBar::updateRules() {
+    refreshClientFrame(m_pWindow.lock());
     const auto PWINDOW              = m_pWindow.lock();
     if (!PWINDOW)
         return;

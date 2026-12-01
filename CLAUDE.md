@@ -46,7 +46,7 @@ siendo el nombre del escritorio original que imita Breeze.
   editar el repo = editar lo que corre.
 - Usuario: `sasel` (git `saselandia`). Habla **español**: responde en español.
 - Remotos: `git push origin main` sube a GitLab y GitHub a la vez.
-- Monitores (desde 2026-11-04): LG UltraFine 4K (arriba a la derecha, `2560x0`) y MSI MAG 274Q 1440p@240 (`0x720`, principal; antes un HP X24ih 1080p@144).
+- Monitores (desde 2026-11-04): LG UltraFine 4K (a la derecha, `2560x0`, escala 1,25) y MSI MAG 274Q 1440p@240 (`0x288`, principal a la izquierda; perfil restaurado 2026-12-01, §429; antes un HP X24ih 1080p@144).
   **Se identifican por `desc:`**, nunca por `DP-N` (cambian con el orden de arranque de las GPU).
 
 ## 2. Reglas que NO se pueden romper
@@ -347,6 +347,12 @@ siendo el nombre del escritorio original que imita Breeze.
   Ventana activa = `keyboardActive()` (foco de Hyprland y teclado no en una capa/bloqueo), no
   `focusState()->window()`: así la decoración y la sombra pasan a inactivas al abrir el lanzador,
   como en KWin. Las ventanas CSD reciben sólo la sombra de la decoración (`m_shadowOnly`, §399).
+  X11 (§431): no excluir todo Motif sin marco ni confundir GTK_FRAME_EXTENTS válido a cero
+  con una sombra del cliente. El respaldo usa propiedades/tipos, sin nombres de apps;
+  márgenes propios y sombra KDE aplicada tienen prioridad. `X11Shadow.hpp` importa pixmaps
+  de `_KDE_NET_WM_SHADOW` por XCB asíncrono acotado y propietario débil+PID; no esperar
+  respuestas ni abrir otra conexión en render. `x11Hints=true` confirma esta capacidad
+  sólo tras cargar el módulo nuevo al iniciar sesión, nunca por instalar su archivo.
 - **inotify (límite 128 instancias por usuario, por defecto en casi todas las distros)**: cada `FileView` con `watchChanges: true` (y cada `QFileSystemWatcher`) gasta una instancia, también si el archivo no existe. Llegar a 128 rompe otras apps (Obsidian: «EMFILE: too many open files, watch»). No crees un vigilante por elemento de una lista: uno sobre un archivo-marca que reescribe el productor (p. ej. `agents/usage/.updated`). Mide con `find /proc/<pid>/fd -lname 'anon_inode:inotify' | wc -l`.
 - **swww/awww**: GURU publica swww con su nombre nuevo, `awww` (mismo uso). Los scripts usan el que exista.
 - **Luz nocturna**: dos motores (servicio `Hyprsunset.qml` en default (end-4)/Plasma, `nightlight.py` en Retro) con un
@@ -672,11 +678,29 @@ siendo el nombre del escritorio original que imita Breeze.
   diario todavía. El ensayo gráfico necesita una salida virtual anfitriona: el workspace
   oculto no recibe fotogramas y el headless del hijo falla GBM NVIDIA. XWayland apagado en
   ese fixture (con DISPLAY a demanda se bloqueó la carga); no anunciar XWayland probado.
-- **Estados xdg de Hyprland 0.56.2 (§420):** manda a todo `xdg_toplevel` los cuatro `TILED_*` y
-  `MAXIMIZED` y no los retira: GTK/Firefox dibujan esquinas rectas y sin sombra propia. Quitarlos
-  deja que el cliente elija su tamaño y Hyprland no lo adopta en ventanas flotantes (cajas
-  descuadradas): no hacerlo sin adoptar también el tamaño del cliente. Las barras de breezebars
-  son `WP` sobre `UniquePtr`: recorrerlas con `get()`, nunca `lock()`.
+- **Pantallas apagadas no son un perfil nuevo (§429):** no persistir FALLBACK ni probes
+  BWM/headless. `monitor-manager.py` conserva también reglas de dispositivos desconectados;
+  principal/workspaces por `desc:`, no por DP-N. Escritura atómica serializada. `restore-saved`
+  recupera las preferencias; no guardes la colocación automática del instante de reconexión.
+- **Estados xdg de Hyprland 0.56.2 (§420/426):** manda a todo `xdg_toplevel` los cuatro `TILED_*`
+  y `MAXIMIZED`; algunos clientes pierden su sombra. `ClientFrame.cpp`, activado sólo desde la
+  Lua de Breeze con `client_frames`, recupera estados normales junto a geometría confirmada,
+  mínimos/máximos, buffer completo, subsuperficies, daño y coordenadas de entrada. Nunca quitar
+  sólo los estados: descuadra los tamaños. Hooks de ABI completos o respaldo anterior; geometría
+  explícita/opt-out y estados restringidos conservados. Adopción sólo al próximo login, no load
+  en caliente. La región visual de sombra no es la región de entrada: respetar las asas nativas.
+  Oclusión CSD (§432): transformar también las regiones opacas de cada subsuperficie
+  con su caja de textura, no sólo la imagen. Si conservan el origen anterior, recortan
+  la sombra derecha/inferior en rectángulos. Probar contenido opaco de tamaño de marco;
+  un marcador pequeño y comprobar sólo tamaños de Firefox no detectan este fallo.
+  Las barras son `WP` sobre `UniquePtr`: recorrerlas con `get()`, nunca `lock()`. Al terminar,
+  retirar también decoraciones de ventanas cerradas retenidas por render/snapshot, observables
+  desde esas barras aunque ya no estén en WindowState; sus vtables no pueden sobrevivir al plugin.
+- **Sombra/radio nativo no implica referencia correcta (§428):** `client-buffer` sólo identifica
+  el origen. La skin KDE debe usar Breeze GTK, no Adwaita (15 px frente a 5 px de radio).
+  `hooks.gtkTheme` delega al proveedor de Plasma; colores nativos en `src/bwm-gtk-colors`,
+  temas originales y requisitos declarados. Comparar BWM con la base original de la referencia,
+  no sólo el mismo GTK equivocado en ambos compositores; R6 admite `--reference-gtk-theme`.
 - Kitty recuerda también el estado maximizado: `remember_window_size no` evita restaurarlo. La regla global
   `suppress-maximize-events` bloquea peticiones de maximizado de apps (también botones CSD); el compositor
   conserva el control manual y las peticiones de fullscreen de juegos/vídeo siguen permitidas.

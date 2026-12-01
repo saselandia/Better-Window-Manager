@@ -97,6 +97,8 @@ int main(int argc,char **argv){
     background->setLayer(LayerShellQt::Window::LayerBackground);
     background->setAnchors(LayerShellQt::Window::Anchors::fromInt(LayerShellQt::Window::AnchorTop|LayerShellQt::Window::AnchorBottom|LayerShellQt::Window::AnchorLeft|LayerShellQt::Window::AnchorRight));
     background->setExclusiveZone(-1);background->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);background->setScope("bwm-r6-background");backdrop.show();
+    // Controlled backdrop for real toolkit clients in the exterior-shadow comparison.
+    if(qEnvironmentVariable("BWM_R6_CLIENT_KIND")=="background")return app.exec();
     const bool dialogMode=qEnvironmentVariable("BWM_R6_CLIENT_KIND")=="dialog";
     const bool popupMode=qEnvironmentVariable("BWM_R6_CLIENT_KIND")=="popup";
     const QString nativePrefix=qEnvironmentVariable("BWM_R6_SVG_PREFIX",QStringLiteral("dialogs/background"));

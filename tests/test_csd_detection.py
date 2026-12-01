@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,15 @@ spec=importlib.util.spec_from_file_location('quick_tile_csd',ROOT/'config/hypr/s
 qt=importlib.util.module_from_spec(spec);spec.loader.exec_module(qt)
 
 class PolicyTests(unittest.TestCase):
+    def test_x11_colors_match_native_qt_conversion(self):
+        flags=subprocess.run(['pkg-config','--cflags','--libs','Qt6Gui'],capture_output=True,text=True)
+        if flags.returncode:self.skipTest('Qt6Gui development files unavailable')
+        with tempfile.TemporaryDirectory() as folder:
+            binary=Path(folder)/'pixels'
+            subprocess.run([os.environ.get('CXX','g++'),'-std=c++23','-I',str(ROOT/'src/breezebars'),str(ROOT/'tests/x11_shadow_pixels_test.cpp'),'-o',str(binary),*shlex.split(flags.stdout)],capture_output=True,text=True,check=True)
+            result=subprocess.run([str(binary)],capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+            self.assertIn('65536',result.stdout)
     def test_protocol_state_and_properties(self):
         with tempfile.TemporaryDirectory() as folder:
             binary=Path(folder)/'policy'

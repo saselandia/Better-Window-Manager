@@ -22,7 +22,7 @@ int main() {
     const auto pidText=getenv("BWM_TRADITIONAL_PEER_PID"),configText=getenv("BWM_TRADITIONAL_CONFIG");
     if(!pidText||!configText||std::string(getenv("BWM_TRADITIONAL_NESTED")?:"")!="1")return 2;
     const auto config=std::filesystem::weakly_canonical(configText);
-    if(!config.string().starts_with("/tmp/bwm-traditional-")||config.filename()!="hyprland.lua")return 2;
+    if((!config.string().starts_with("/tmp/bwm-traditional-")&&!config.string().starts_with("/tmp/bwm-r6-surface-"))||config.filename()!="hyprland.lua")return 2;
     const pid_t expected=std::atoi(pidText);
     if(expected<=0)return 2;
     auto display=wl_display_connect(nullptr);if(!display)return 3;

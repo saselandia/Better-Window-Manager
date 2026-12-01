@@ -10,7 +10,8 @@ namespace BwmCsd {
 constexpr uint32_t Client=1, Server=2;
 struct Input {
     bool x11=false, overrideRedirect=false, x11Special=false;
-    bool x11Ready=true, motifNoBorder=false, gtkFrameExtents=false;
+    bool shadowSpecial=false; // Extra fallback exclusions; never change SSD negotiation.
+    bool x11Ready=true, motifNoBorder=false, gtkFrameExtents=false, gtkShadowExtents=false;
     bool xdg=false, kde=false, kdeExplicit=false;
     uint32_t requested=0, applied=Server;
     bool noBar=false, decorate=true, fullscreen=false;
@@ -40,6 +41,15 @@ inline uint32_t desiredKde(uint32_t request,bool explicitRequest,bool suppress=f
 }
 inline bool motifHasNoFrame(std::span<const uint32_t> words,uint8_t format) { return format==32&&words.size()>=3&&(words[0]&2)&&words[2]==0; }
 inline bool gtkHasFrameHint(bool cardinal,uint8_t format,size_t words) { return cardinal&&format==32&&words==4; }
+inline bool gtkHasShadowExtents(std::span<const uint32_t> extents) {
+    return extents.size()==4 && std::any_of(extents.begin(),extents.end(),[](auto n){return n>0;});
+}
+// App-independent BWM fallback. A CSD frame does not imply a client shadow.
+// Protocol/buffer shadows take precedence, as do explicit user no-frame rules.
+inline bool shadowOnly(const Input& i,bool clientDraws,bool ready,bool insetBuffer,bool nativeShadow) {
+    return clientDraws && ready && i.decorate && !i.noBar && !i.fullscreen &&
+        !i.overrideRedirect && !i.x11Special && !i.shadowSpecial && !i.gtkShadowExtents && !insetBuffer && !nativeShadow;
+}
 struct LegacyModeState {
     uint32_t applied=Server,pending=Server;bool waiting=false;
     void configure(uint32_t mode){pending=mode;waiting=true;}

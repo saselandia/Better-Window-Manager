@@ -1,4 +1,5 @@
 #include "CSDLogic.hpp"
+#include "X11Shadow.hpp"
 #include "CsdMove.hpp"
 #include <cassert>
 #include <array>
@@ -50,6 +51,43 @@ int main() {
     motif[0]=0;assert(!motifHasNoFrame(motif,32));motif[0]=2;motif[2]=1;assert(!motifHasNoFrame(motif,32));
     motif[2]=0;assert(!motifHasNoFrame({motif.data(),2},32));assert(!motifHasNoFrame(motif,8));
     assert(gtkHasFrameHint(true,32,4));assert(!gtkHasFrameHint(true,32,3));assert(!gtkHasFrameHint(false,32,4));assert(!gtkHasFrameHint(true,8,4));
+    std::array<uint32_t,4> extents{};assert(!gtkHasShadowExtents(extents));
+    for(size_t n=0;n<4;++n){extents[n]=10;assert(gtkHasShadowExtents(extents));extents[n]=0;}
+    assert(!gtkHasShadowExtents({extents.data(),3}));
+    Input shadow;
+    assert(shadowOnly(shadow,true,true,false,false)); // Wayland CSD without a shadow.
+    shadow.x11=true;shadow.motifNoBorder=true;
+    assert(shadowOnly(shadow,true,true,false,false)); // X11 Motif, any app/class.
+    shadow.gtkFrameExtents=true;
+    assert(shadowOnly(shadow,true,true,false,false)); // Valid zero GTK extents still mean CSD.
+    shadow.gtkShadowExtents=true;assert(!shadowOnly(shadow,true,true,false,false));
+    shadow.gtkShadowExtents=false;
+    assert(!shadowOnly(shadow,true,true,true,false)); // Client buffer already owns its margin.
+    assert(!shadowOnly(shadow,true,true,false,true)); // Native KDE tiles take precedence.
+    assert(!shadowOnly(shadow,false,true,false,false)); // SSD draws its own decoration shadow.
+    assert(!shadowOnly(shadow,true,false,false,false)); // Wait for asynchronous properties.
+    shadow.x11Special=true;assert(!shadowOnly(shadow,true,true,false,false));shadow.x11Special=false;
+    Input toolbar;toolbar.x11=true;toolbar.shadowSpecial=true;
+    assert(decide(toolbar).bar); // Fallback exclusions do not alter existing titlebar policy.
+    assert(!shadowOnly(toolbar,true,true,false,false));
+    shadow.overrideRedirect=true;assert(!shadowOnly(shadow,true,true,false,false));shadow.overrideRedirect=false;
+    shadow.noBar=true;assert(!shadowOnly(shadow,true,true,false,false));shadow.noBar=false;
+    shadow.decorate=false;assert(!shadowOnly(shadow,true,true,false,false));shadow.decorate=true;
+    shadow.fullscreen=true;assert(!shadowOnly(shadow,true,true,false,false));
+    std::array<uint32_t,12> hint{1,2,3,4,5,6,7,8,10,10,10,10};
+    assert(BwmX11::validHint(true,32,hint,0));
+    assert(!BwmX11::validHint(false,32,hint,0));assert(!BwmX11::validHint(true,8,hint,0));
+    assert(!BwmX11::validHint(true,32,{hint.data(),11},0));assert(!BwmX11::validHint(true,32,hint,4));
+    hint[0]=0;assert(!BwmX11::validHint(true,32,hint,0));hint[0]=1;
+    hint[8]=8193;assert(!BwmX11::validHint(true,32,hint,0));
+    hint[8]=uint32_t(-10);assert(BwmX11::validHint(true,32,hint,0));
+    hint[8]=uint32_t(-8193);assert(!BwmX11::validHint(true,32,hint,0));
+    assert(BwmX11::validGeometry(12,12,32));assert(!BwmX11::validGeometry(0,12,32));
+    assert(!BwmX11::validGeometry(4097,1,32));assert(!BwmX11::validGeometry(4096,4096,32));
+    assert(!BwmX11::validGeometry(12,12,24));
+    std::array<uint8_t,16> color{255,96,0,96,255,255,255,128,255,255,255,0,255,128,32,255};
+    BwmX11::premultiply(color);
+    assert((color==std::array<uint8_t,16>{96,36,0,96,128,128,128,128,0,0,0,0,255,128,32,255}));
     ModeState initial;initial.deferInitial(Server);initial.deferInitial(Client);
     assert(initial.pending.empty());initial.initialCommit(8);assert(initial.pending.back().second==Client);
     initial.ack(8);initial.commit();assert(initial.applied==Client);

@@ -7,10 +7,54 @@ import sys
 import json
 import argparse
 import subprocess
+import fcntl
+import hashlib
+import tempfile
+from contextlib import contextmanager
+from pathlib import Path
 
 CONFIG_PATH = os.path.expanduser("~/.config/hypr/modules/monitors.lua")
 WORKSPACE_RULES_PATH = os.path.expanduser("~/.config/hypr/workspace_rules.json")
 LAYOUT_PATH = os.path.expanduser("~/.config/hypr/monitors_layout.json")
+
+def transient_output(m):
+    """Emergency/test outputs are not a durable physical display configuration."""
+    name = m.get("name", "")
+    return name == "FALLBACK" or name.startswith(("BWM-", "HEADLESS-", "WL-", "WAYLAND-"))
+
+
+@contextmanager
+def config_lock():
+    # Separate locks for separate configurations: fixtures never lock the live profile.
+    key = hashlib.sha256(os.path.realpath(LAYOUT_PATH).encode()).hexdigest()[:20]
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
+    path = os.path.join(runtime, f"bwm-monitors-{os.getuid()}-{key}.lock")
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
+    try:
+        if os.fstat(fd).st_uid != os.getuid():
+            raise PermissionError("El bloqueo de pantallas pertenece a otro usuario")
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def atomic_text(path, text):
+    target = Path(path).resolve()
+    if target.exists() and target.read_text(encoding="utf-8") == text:
+        return False
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix="." + target.name + ".", dir=target.parent)
+    try:
+        os.fchmod(fd, target.stat().st_mode & 0o777 if target.exists() else 0o644)
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            out.write(text)
+        os.replace(temporary, target)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+    return True
+
 
 def load_workspace_config():
     if os.path.exists(WORKSPACE_RULES_PATH):
@@ -22,12 +66,7 @@ def load_workspace_config():
     return {"primary_monitor": "DP-2", "monitor_workspaces": {"DP-1": "10", "DP-2": "1-9"}}
 
 def save_workspace_config(cfg):
-    try:
-        os.makedirs(os.path.dirname(WORKSPACE_RULES_PATH), exist_ok=True)
-        with open(WORKSPACE_RULES_PATH, "w", encoding="utf-8") as f:
-            json.dump(cfg, f, indent=2)
-    except Exception as e:
-        print(f"Error saving workspace config: {e}", file=sys.stderr)
+    atomic_text(WORKSPACE_RULES_PATH, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
 
 def load_layout_config():
     if os.path.exists(LAYOUT_PATH):
@@ -36,39 +75,10 @@ def load_layout_config():
                 return json.load(f)
         except Exception:
             pass
-    # Initial fallback values based on system configuration
-    return {
-        "desc:LG Electronics LG ULTRAFINE 405NTVS2J655": {
-            "name": "DP-1",
-            "x": 1920,
-            "y": 0,
-            "width": 3840,
-            "height": 2160,
-            "refreshRate": 60.0,
-            "scale": 1.0,
-            "transform": 0,
-            "disabled": False
-        },
-        "desc:HP Inc. HP X24ih 1CR1420TD4": {
-            "name": "DP-2",
-            "x": 0,
-            "y": 1080,
-            "width": 1920,
-            "height": 1080,
-            "refreshRate": 144.0,
-            "scale": 1.0,
-            "transform": 0,
-            "disabled": False
-        }
-    }
+    return {}  # No saved devices: never invent another machine's physical layout.
 
 def save_layout_config(layout):
-    try:
-        os.makedirs(os.path.dirname(LAYOUT_PATH), exist_ok=True)
-        with open(LAYOUT_PATH, "w", encoding="utf-8") as f:
-            json.dump(layout, f, indent=2)
-    except Exception as e:
-        print(f"Error saving layout config: {e}", file=sys.stderr)
+    atomic_text(LAYOUT_PATH, json.dumps(layout, indent=2, ensure_ascii=False) + "\n")
 
 def monitor_selector(m):
     desc = (m.get("description") or "").strip()
@@ -115,7 +125,7 @@ def get_monitors(with_brightness=False):
     primary_name = ws_cfg.get("primary_monitor", "DP-2")
     monitor_workspaces = ws_cfg.get("monitor_workspaces", {})
 
-    connected_names = [m.get("name") for m in data]
+    connected_names = [value for m in data for value in (m.get("name"), monitor_selector(m))]
     # Hyprland reports `mirrorOf` as "none" or the mirrored monitor (name or id); the editors
     # identify screens by description, so hand that over
     description_of = {}
@@ -159,8 +169,8 @@ def get_monitors(with_brightness=False):
             res_list.insert(0, cur_res)
             res_map[cur_res] = [round(float(m.get("refreshRate") or saved.get("refreshRate", 60.0)), 1)]
 
-        is_prim = (m_name == primary_name)
-        assigned_ws = monitor_workspaces.get(m_name, "1-9" if is_prim else "10")
+        is_prim = (primary_name in (m_name, sel))
+        assigned_ws = monitor_workspaces.get(sel, monitor_workspaces.get(m_name, "1-9" if is_prim else "10"))
 
         # Position preservation
         cur_x = m.get("x", 0)
@@ -275,52 +285,65 @@ def set_mirror(monitors, screen, source):
     screen["is_primary"] = False
     screen["workspaces"] = ""
 
+def stored_monitor(selector, saved):
+    result = dict(saved)
+    result["description"] = selector.removeprefix("desc:") if selector.startswith("desc:") else ""
+    result.setdefault("name", selector)
+    return result
+
+
 def write_monitors_lua(monitors):
+    with config_lock():
+        return _write_monitors_lua(monitors)
+
+
+def _write_monitors_lua(monitors):
+    monitors = [m for m in monitors if not transient_output(m)]
+    if not monitors:
+        return False  # Never replace the physical profile with emergency FALLBACK.
     ws_cfg = load_workspace_config()
     layout_cfg = load_layout_config()
-    sanitize_mirrors(monitors)
-    # a mirrored screen shows another one: it has no workspaces and cannot be the primary
+    # Disconnected displays retain their exact rules. A partial/empty live snapshot
+    # must not erase the layout needed when they reconnect.
+    combined = {selector: stored_monitor(selector, saved) for selector, saved in layout_cfg.items()
+                if isinstance(saved, dict) and not transient_output(stored_monitor(selector, saved))}
     for m in monitors:
+        combined[monitor_selector(m)] = m
+    configured = list(combined.values())
+    sanitize_mirrors(configured)
+    for m in configured:
         if m.get("mirrorOf"):
             m["is_primary"] = False
-    active_monitors = [m for m in monitors if not m.get("disabled") and not m.get("mirrorOf")]
-    
-    primary_candidate = next((m["name"] for m in active_monitors if m.get("is_primary")), None)
+    active_monitors = [m for m in configured if not m.get("disabled") and not m.get("mirrorOf")]
+    primary_candidate = next((monitor_selector(m) for m in monitors
+                              if m.get("is_primary") and not m.get("disabled") and not m.get("mirrorOf")), None)
+    previous = ws_cfg.get("primary_monitor", "DP-2")
+    # Migrate legacy connectors using the connected displays, never a disconnected
+    # old screen whose DP-N may now belong to another device.
+    primary = next((monitor_selector(m) for m in monitors if previous in (m.get("name"), monitor_selector(m))), previous)
+    active_selectors = {monitor_selector(m) for m in active_monitors}
     if primary_candidate:
-        ws_cfg["primary_monitor"] = primary_candidate
-    elif ws_cfg.get("primary_monitor") not in [m["name"] for m in active_monitors]:
-        ws_cfg["primary_monitor"] = "DP-2" if any(m["name"] == "DP-2" for m in active_monitors) else (active_monitors[0]["name"] if active_monitors else "DP-2")
-
-    if "monitor_workspaces" not in ws_cfg:
-        ws_cfg["monitor_workspaces"] = {}
-
-    for m in active_monitors:
-        name = m["name"]
-        if "workspaces" in m and m["workspaces"]:
-            ws_cfg["monitor_workspaces"][name] = str(m["workspaces"]).strip()
-        elif name == ws_cfg["primary_monitor"]:
-            ws_cfg["monitor_workspaces"][name] = "1-9"
-        else:
-            ws_cfg["monitor_workspaces"][name] = "10"
-
+        primary = primary_candidate
+    elif primary not in active_selectors:
+        preferred = next((m for m in monitors if m.get("workspaces") == "1-9" and not m.get("disabled") and not m.get("mirrorOf")), None)
+        primary = monitor_selector(preferred or active_monitors[0]) if active_monitors else primary
+    ws_cfg["primary_monitor"] = primary
+    assignments = ws_cfg.setdefault("monitor_workspaces", {})
+    for m in monitors:
+        if m.get("disabled") or m.get("mirrorOf"):
+            continue
+        selector = monitor_selector(m)
+        assignments[selector] = str(m.get("workspaces") or assignments.get(selector) or
+                                    assignments.get(m["name"]) or ("1-9" if selector == primary else "10")).strip()
     save_workspace_config(ws_cfg)
 
-    # Update layout config
     for m in monitors:
-        sel = monitor_selector(m)
-        layout_cfg[sel] = {
-            "name": m.get("name"),
-            "x": m.get("x", 0),
-            "y": m.get("y", 0),
-            "width": m.get("width", 1920),
-            "height": m.get("height", 1080),
-            "refreshRate": m.get("refreshRate", 60.0),
-            "scale": m.get("scale", 1.0),
-            "transform": m.get("transform", 0),
-            "disabled": m.get("disabled", False),
-            "mirrorOf": m.get("mirrorOf", "")
-        }
+        selector = monitor_selector(m)
+        layout_cfg[selector] = {key: m.get(key, default) for key, default in (
+            ("name", selector), ("x", 0), ("y", 0), ("width", 1920), ("height", 1080),
+            ("refreshRate", 60.0), ("scale", 1.0), ("transform", 0), ("disabled", False), ("mirrorOf", ""))}
     save_layout_config(layout_cfg)
+    monitors = configured
 
     lines = [
         "------------------",
@@ -378,8 +401,12 @@ def write_monitors_lua(monitors):
     for m in active_monitors:
         m_name = m["name"]
         sel = monitor_selector(m)
-        is_prim = (m_name == primary_name)
-        ws_str = ws_cfg["monitor_workspaces"].get(m_name, "1-9" if is_prim else "10")
+        is_prim = (sel == primary_name)
+        # Only stable assignments belong in persistent rules; do not bind the
+        # old disconnected HP to the current MSI merely because both used DP-2.
+        ws_str = ws_cfg["monitor_workspaces"].get(sel, "1-9" if is_prim else "")
+        if not ws_str:
+            continue
         
         if ws_str == "1-9":
             lines.append(f"-- Monitor Principal (Workspaces 1 al 9)")
@@ -415,15 +442,16 @@ def write_monitors_lua(monitors):
 
     content = "\n".join(lines)
 
-    os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
-    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
-        f.write(content)
+    changed = atomic_text(CONFIG_PATH, content)
+    if not changed:
+        return False
 
     import bwm_settings_hooks
     bwm_settings_hooks.changed()
 
     # Recargar Hyprland
     subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True
 
 def _has_lid_switch():
     try:
@@ -477,6 +505,11 @@ def is_internal_output(name):
 
 
 def adopt_new_monitors(data=None):
+    with config_lock():
+        return _adopt_new_monitors(data)
+
+
+def _adopt_new_monitors(data=None):
     """Monitores conectados sin configuración guardada: escala como la elegiría KDE.
     Los que ya están en monitors_layout.json (elegidos por el usuario o por esta
     función) no se tocan nunca. Devuelve los monitores adoptados."""
@@ -492,7 +525,7 @@ def adopt_new_monitors(data=None):
         layout_cfg = load_layout_config()
     adopted = {}
     for m in data:
-        if m.get("disabled") or not m.get("width") or not m.get("height"):
+        if transient_output(m) or m.get("disabled") or not m.get("width") or not m.get("height"):
             continue
         if layout_cfg.get(monitor_selector(m)) or layout_cfg.get(m.get("name", "")):
             continue
@@ -502,11 +535,34 @@ def adopt_new_monitors(data=None):
     if not adopted:
         return []
     mons = get_monitors(with_brightness=False)
+    primary = load_workspace_config().get("primary_monitor", "")
     for mon in mons:
+        saved = layout_cfg.get(monitor_selector(mon)) or layout_cfg.get(mon["name"])
+        if saved:
+            name = mon["name"]
+            mon.update(saved)  # Keep known mode/position/scale, not transient runtime placement.
+            mon["name"] = name  # Connectors can change; the description remains the identity.
         if mon["name"] in adopted:
             mon["scale"] = adopted[mon["name"]]
-    write_monitors_lua(mons)
+        if primary.startswith("desc:"):
+            mon["is_primary"] = monitor_selector(mon) == primary
+    _write_monitors_lua(mons)
     return [{"monitor": name, "scale": scale} for name, scale in adopted.items()]
+
+
+def restore_saved_layout():
+    """Explicit repair: regenerate rules from remembered devices, not their fallback placement."""
+    with config_lock():
+        layout = load_layout_config()
+        monitors = get_monitors()
+        for mon in monitors:
+            saved = layout.get(monitor_selector(mon)) or layout.get(mon["name"])
+            if saved:
+                # The description is the identity; retain the CURRENT connector for the UI.
+                name = mon["name"]
+                mon.update(saved)
+                mon["name"] = name
+        return _write_monitors_lua(monitors)
 
 
 def find_target_monitor(monitors, name_or_desc):
@@ -522,6 +578,7 @@ def main():
 
     subparsers.add_parser("list", help="Lista los monitores conectados en JSON")
     subparsers.add_parser("get-state", help="Devuelve el estado completo (monitores, brillo, luz nocturna) en JSON")
+    subparsers.add_parser("restore-saved", help="Restaura la disposición guardada por identidad de pantalla")
     subparsers.add_parser("adopt-new", help="Da a los monitores sin configuración guardada la escala que elegiría KDE")
 
     mode_parser = subparsers.add_parser("set-mode", help="Establece resolución y tasa de refresco")
@@ -595,6 +652,9 @@ def main():
         name = target["name"] if target else args.monitor
         b = get_monitor_brightness(name)
         print(json.dumps({"status": "success", "brightness": b, "monitor": name}))
+
+    elif args.command == "restore-saved":
+        print(json.dumps({"status": "success", "changed": restore_saved_layout()}))
 
     elif args.command == "adopt-new":
         print(json.dumps({"status": "success", "adopted": adopt_new_monitors()}))

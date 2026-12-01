@@ -59,7 +59,8 @@
       "script": "scripts/native_workspaces.py",
       "requiresConfigFile": "bwm/native-desktops.json",
       "intervalMs": 2000
-    }
+    },
+    "gtkTheme": "scripts/gtk-theme.py"
   },
   "parts": {
     "quickshell": [
@@ -134,7 +135,9 @@
       "src/bwm-plasma-host",
       "src/bwm-plasma-desktops",
       "config/hypr/skins/plasma/scripts/desktop-actions.py",
-      "config/hypr/scripts/bwm_portals.py"
+      "config/hypr/scripts/bwm_portals.py",
+      "config/hypr/skins/plasma/scripts/gtk-theme.py",
+      "src/bwm-gtk-colors"
     ]
   },
   "requires": [
@@ -159,7 +162,9 @@
     "milou",
     "breeze-components",
     "font-noto-sans",
-    "font-hack"
+    "font-hack",
+    "breeze-gtk",
+    "bwm-gtk-colors"
   ],
   "recommends": [
     "dolphin",
@@ -206,7 +211,8 @@
     "ksystemstats",
     "kdeplasma-addons",
     "plasma-emojier",
-    "portal-kde"
+    "portal-kde",
+    "bwm-gtk-colors-build"
   ],
   "polkitAgent": [
     "/usr/libexec/polkit-kde-authentication-agent-1",

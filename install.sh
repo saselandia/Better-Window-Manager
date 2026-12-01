@@ -289,6 +289,15 @@ if [[ ${#SKINS[@]} -eq 0 || " ${SKINS[*]} " == *" plasma "* ]]; then
         fi
     fi
     # Auxiliares nativos de Breeze II (se compilan si faltan sus binarios; atómicos, nunca rompen la instalación)
+    if [[ ! -x "$HOME/.local/share/bwm/bin/bwm-gtk-colors" && -f "$SCRIPT_DIR/src/bwm-gtk-colors/Makefile" ]]; then
+        print_step "6a. Compilando los colores GTK nativos de KDE..."
+        if make -C "$SCRIPT_DIR/src/bwm-gtk-colors" install >/dev/null 2>&1; then
+            print_success "bwm-gtk-colors instalado."
+        else
+            print_warn "No se pudo compilar. Repítelo con: make -C $SCRIPT_DIR/src/bwm-gtk-colors install"
+        fi
+    fi
+
     if [[ ! -x "$HOME/.local/share/bwm/bin/bwm-decorator" && -f "$SCRIPT_DIR/src/bwm-decorator/Makefile" ]]; then
         print_step "6a. Compilando bwm-decorator (decoraciones KDecoration3 de Breeze)..."
         if make -C "$SCRIPT_DIR/src/bwm-decorator" install >/dev/null 2>&1; then

@@ -44,6 +44,7 @@
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/view/Window.hpp>
 #include <hyprland/src/xwayland/XSurface.hpp>
+#include <hyprland/src/xwayland/XWayland.hpp>
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/plugins/HookSystem.hpp>
@@ -52,6 +53,8 @@
 #include "CSDDetect.hpp"
 #include "CSDLogic.hpp"
 #include "barDeco.hpp"
+#include "KdeShadow.hpp"
+#include "X11Shadow.hpp"
 
 namespace {
 bool enabled() { return g_pGlobalState&&g_pGlobalState->config.enabled&&g_pGlobalState->config.enabled->value(); }
@@ -205,27 +208,39 @@ struct XState {
     PHLWINDOWREF owner;
     pid_t pid=0;
     unsigned motifSeq=0,gtkSeq=0;
-    bool motifDone=false,gtkDone=false,motifNoBorder=false,gtk=false;
+    bool motifDone=false,gtkDone=false,motifNoBorder=false,gtk=false,gtkShadow=false;
+    BwmX11::Reader shadow;
 };
 xcb_connection_t* connection=nullptr;
 wl_event_source* xsource=nullptr;
 std::string display;
 std::chrono::steady_clock::time_point nextConnectionAttempt{};
-xcb_atom_t motifAtom=0,gtkAtom=0,moveResizeAtom=0;
-unsigned motifAtomSeq=0,gtkAtomSeq=0,moveResizeAtomSeq=0;
+xcb_atom_t motifAtom=0,gtkAtom=0,moveResizeAtom=0,shadowAtom=0;
+unsigned motifAtomSeq=0,gtkAtomSeq=0,moveResizeAtomSeq=0,shadowAtomSeq=0;
 std::unordered_map<uint32_t,XState> xwindows;
+void forget(XState& s) {
+    if(connection) {
+        if(s.motifSeq)xcb_discard_reply(connection,s.motifSeq);
+        if(s.gtkSeq)xcb_discard_reply(connection,s.gtkSeq);
+    }
+    BwmX11::cancel(connection,s.shadow);
+    if(auto owner=s.owner.lock();owner && owner->getPID()==s.pid)
+        if(auto surface=owner->resource())setX11KdeShadow(surface.get(),{});
+}
 void disconnectX() {
     if(xsource)wl_event_source_remove(xsource);xsource=nullptr;
+    for(auto& [id,s]:xwindows)forget(s);
     if(connection)xcb_disconnect(connection);connection=nullptr;
-    motifAtom=gtkAtom=moveResizeAtom=0;motifAtomSeq=gtkAtomSeq=moveResizeAtomSeq=0;xwindows.clear();
+    motifAtom=gtkAtom=moveResizeAtom=shadowAtom=0;motifAtomSeq=gtkAtomSeq=moveResizeAtomSeq=shadowAtomSeq=0;xwindows.clear();
 }
 void query(XState& s,uint32_t xid) {
-    if(!connection||!motifAtom||!gtkAtom)return;
+    if(!connection||!motifAtom||!gtkAtom||!shadowAtom)return;
     if(s.motifSeq)xcb_discard_reply(connection,s.motifSeq);
     if(s.gtkSeq)xcb_discard_reply(connection,s.gtkSeq);
     s.motifDone=s.gtkDone=false;
     s.motifSeq=xcb_get_property(connection,0,xid,motifAtom,XCB_ATOM_ANY,0,5).sequence;
     s.gtkSeq=xcb_get_property(connection,0,xid,gtkAtom,XCB_ATOM_CARDINAL,0,4).sequence;
+    BwmX11::begin(connection,s.shadow,shadowAtom,xid);
     xcb_flush(connection);
 }
 bool reply(unsigned& sequence,void** result) {
@@ -249,19 +264,23 @@ void pumpX() {
             }
         } else if(type==XCB_PROPERTY_NOTIFY) {
             auto e=reinterpret_cast<xcb_property_notify_event_t*>(event);
-            if(e->atom==motifAtom||e->atom==gtkAtom)if(auto it=xwindows.find(e->window);it!=xwindows.end()){query(it->second,e->window);changed=true;}
-        } else if(type==XCB_DESTROY_NOTIFY)xwindows.erase(reinterpret_cast<xcb_destroy_notify_event_t*>(event)->window);
+            if(e->atom==motifAtom||e->atom==gtkAtom||e->atom==shadowAtom)if(auto it=xwindows.find(e->window);it!=xwindows.end()){query(it->second,e->window);changed=true;}
+        } else if(type==XCB_DESTROY_NOTIFY) {
+            auto it=xwindows.find(reinterpret_cast<xcb_destroy_notify_event_t*>(event)->window);
+            if(it!=xwindows.end()){forget(it->second);xwindows.erase(it);changed=true;}
+        }
         free(event);
     }
-    bool atomsReady=motifAtom&&gtkAtom;
+    bool atomsReady=motifAtom&&gtkAtom&&shadowAtom;
     void* raw=nullptr;
     if(reply(motifAtomSeq,&raw)){if(raw)motifAtom=static_cast<xcb_intern_atom_reply_t*>(raw)->atom;free(raw);raw=nullptr;}
     if(reply(gtkAtomSeq,&raw)){if(raw)gtkAtom=static_cast<xcb_intern_atom_reply_t*>(raw)->atom;free(raw);raw=nullptr;}
     if(reply(moveResizeAtomSeq,&raw)){if(raw)moveResizeAtom=static_cast<xcb_intern_atom_reply_t*>(raw)->atom;free(raw);raw=nullptr;}
-    if(!atomsReady&&motifAtom&&gtkAtom)for(auto& [id,s]:xwindows)query(s,id);
+    if(reply(shadowAtomSeq,&raw)){if(raw)shadowAtom=static_cast<xcb_intern_atom_reply_t*>(raw)->atom;free(raw);raw=nullptr;}
+    if(!atomsReady&&motifAtom&&gtkAtom&&shadowAtom)for(auto& [id,s]:xwindows)query(s,id);
     for(auto it=xwindows.begin();it!=xwindows.end();) {
         auto& s=it->second;auto owner=s.owner.lock();
-        if(!owner||owner->getPID()!=s.pid) { if(s.motifSeq)xcb_discard_reply(connection,s.motifSeq);if(s.gtkSeq)xcb_discard_reply(connection,s.gtkSeq);it=xwindows.erase(it);continue; }
+        if(!owner||owner->getPID()!=s.pid||!owner->m_isMapped) {forget(s);it=xwindows.erase(it);continue;}
         if(reply(s.motifSeq,&raw)) {
             s.motifDone=true;s.motifNoBorder=false;
             auto r=static_cast<xcb_get_property_reply_t*>(raw);
@@ -272,7 +291,13 @@ void pumpX() {
             s.gtkDone=true;auto r=static_cast<xcb_get_property_reply_t*>(raw);
             // Presence of a valid 4-CARDINAL hint is CSD, even with zero shadow extents.
             s.gtk=r&&r->bytes_after==0&&BwmCsd::gtkHasFrameHint(r->type==XCB_ATOM_CARDINAL,r->format,xcb_get_property_value_length(r)/4);
+            s.gtkShadow=s.gtk&&BwmCsd::gtkHasShadowExtents({static_cast<uint32_t*>(xcb_get_property_value(r)),4});
             free(raw);raw=nullptr;changed=true;
+        }
+        if(auto result=BwmX11::poll(connection,s.shadow)) {
+            if(auto surface=owner->resource())setX11KdeShadow(surface.get(),*result);
+            s.shadow.image.reset();
+            changed=true;
         }
         ++it;
     }
@@ -297,6 +322,7 @@ void connectX() {
     for(auto& [id,state]:xwindows) {uint32_t mask=XCB_EVENT_MASK_PROPERTY_CHANGE|XCB_EVENT_MASK_STRUCTURE_NOTIFY;xcb_change_window_attributes(connection,id,XCB_CW_EVENT_MASK,&mask);}
     motifAtomSeq=xcb_intern_atom(connection,0,15,"_MOTIF_WM_HINTS").sequence;
     gtkAtomSeq=xcb_intern_atom(connection,0,18,"_GTK_FRAME_EXTENTS").sequence;
+    shadowAtomSeq=xcb_intern_atom(connection,0,sizeof("_KDE_NET_WM_SHADOW")-1,"_KDE_NET_WM_SHADOW").sequence;
     xsource=wl_event_loop_add_fd(g_pCompositor->m_wlEventLoop,xcb_get_file_descriptor(connection),WL_EVENT_READABLE|WL_EVENT_HANGUP|WL_EVENT_ERROR,
         [](int,uint32_t,void*)->int{pumpX();return 0;},nullptr);
     xcb_flush(connection);
@@ -361,15 +387,22 @@ SDecoDetection detectDecorations(PHLWINDOW w) {
     if(input.x11) {
         input.overrideRedirect=w->isX11OverrideRedirect();input.x11Special=w->m_X11DoesntWantBorders;input.x11Ready=false;
         if(auto surface=w->m_xwaylandSurface.lock()) {
+            for(const char* type:{"DESKTOP","DOCK","TOOLBAR","TOPMENU","SPLASH","MENU","DROPDOWN_MENU","POPUP_MENU","TOOLTIP","NOTIFICATION","COMBO","DND"}) {
+                auto a=HYPRATOMS.find(std::string("_NET_WM_WINDOW_TYPE_")+type);
+                if(a!=HYPRATOMS.end() && std::ranges::find(surface->m_atoms,a->second)!=surface->m_atoms.end())input.shadowSpecial=true;
+            }
             {
                 auto id=surface->m_xID;auto it=xwindows.find(id);
                 if(it==xwindows.end()||it->second.owner.lock()!=w||it->second.pid!=w->getPID()) {
+                    if(it!=xwindows.end())forget(it->second);
                     XState state;state.owner=w;state.pid=w->getPID();xwindows[id]=std::move(state);
                     uint32_t mask=XCB_EVENT_MASK_PROPERTY_CHANGE|XCB_EVENT_MASK_STRUCTURE_NOTIFY;
                     if(connection){xcb_change_window_attributes(connection,id,XCB_CW_EVENT_MASK,&mask);query(xwindows[id],id);xcb_flush(connection);}
                     it=xwindows.find(id);
                 }
-                input.x11Ready=it->second.motifDone&&it->second.gtkDone;input.motifNoBorder=it->second.motifNoBorder;input.gtkFrameExtents=it->second.gtk;
+                input.x11Ready=it->second.motifDone&&it->second.gtkDone&&it->second.shadow.done;
+                input.motifNoBorder=it->second.motifNoBorder;input.gtkFrameExtents=it->second.gtk;
+                input.gtkShadowExtents=it->second.gtkShadow;
             }
         }
     } else {

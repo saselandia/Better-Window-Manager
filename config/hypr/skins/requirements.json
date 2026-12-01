@@ -270,6 +270,60 @@
       "check": {"type": "cmd", "any": ["wpctl"]},
       "packages": {"gentoo": "media-video/wireplumber", "arch": "wireplumber", "fedora": "wireplumber", "opensuse": "wireplumber", "debian": "wireplumber"}
     },
+    "breeze-gtk": {
+      "label": "Breeze GTK original",
+      "referenceVersion": "6.8.0",
+      "why": "Sombras exteriores, radios y widgets GTK originales de Plasma; no sustituirlos por Adwaita",
+      "check": {
+        "type": "path",
+        "any": [
+          "/usr/share/themes/Breeze/gtk-3.0/gtk.css",
+          "~/.local/share/themes/Breeze/gtk-3.0/gtk.css",
+          "~/.themes/Breeze/gtk-3.0/gtk.css"
+        ]
+      },
+      "packages": {
+        "gentoo": "kde-plasma/breeze-gtk",
+        "arch": "breeze-gtk",
+        "fedora": "breeze-gtk",
+        "opensuse": "gtk3-metatheme-breeze",
+        "debian": "breeze-gtk-theme"
+      }
+    },
+    "bwm-gtk-colors": {
+      "label": "Colores GTK nativos de KDE",
+      "why": "Exporta los roles de kde-gtk-config/KColorScheme para Breeze GTK sin un segundo kded ni valores de sombras propios",
+      "check": {
+        "type": "path",
+        "any": [
+          "~/.local/share/bwm/bin/bwm-gtk-colors"
+        ]
+      },
+      "provider": "build",
+      "build": "make -C {repo}/src/bwm-gtk-colors install"
+    },
+    "bwm-gtk-colors-build": {
+      "label": "Compilar los colores GTK nativos",
+      "why": "Qt Gui, KConfig, KColorScheme y KColorUtils de KDE",
+      "check": {
+        "type": "pkgconfig",
+        "modules": [
+          "Qt6Gui"
+        ],
+        "cmds": [
+          "cmake",
+          "make",
+          "c++"
+        ]
+      },
+      "packages": {
+        "gentoo": "dev-qt/qtbase kde-frameworks/kconfig kde-frameworks/kcolorscheme kde-frameworks/kguiaddons dev-build/cmake",
+        "arch": "qt6-base kconfig kcolorscheme kguiaddons cmake",
+        "fedora": "qt6-qtbase-devel kf6-kconfig-devel kf6-kcolorscheme-devel kf6-kguiaddons-devel cmake gcc-c++ make",
+        "opensuse": "qt6-gui-devel kf6-kconfig-devel kf6-kcolorscheme-devel kf6-kguiaddons-devel cmake gcc-c++ make",
+        "debian": "qt6-base-dev libkf6config-dev libkf6colorscheme-dev libkf6guiaddons-dev cmake build-essential"
+      }
+    },
     "adw-gtk3": {
       "label": "adw-gtk3",
       "why": "Base de los temas GTK 3 BWM-1/BWM-2 que siguen a la skin en vivo",

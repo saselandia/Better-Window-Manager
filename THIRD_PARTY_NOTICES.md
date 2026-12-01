@@ -7,6 +7,7 @@ Los binarios existentes deben corresponder a su código fuente y avisos antes de
 
 | Componente y rutas | Procedencia y licencia | Distribución y cambios |
 | :--- | :--- | :--- |
+| Colores GTK de Plasma, `src/bwm-gtk-colors/` | [kde-gtk-config v6.8.0, `3310c5ba5aa9`](https://github.com/KDE/kde-gtk-config/blob/v6.8.0/kded/configvalueprovider.cpp), Copyright 2019 Mikhail Zolotukhin; GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL; [textos](src/bwm-gtk-colors/LICENSES/) | Se conserva `ConfigValueProvider::colors()` como exportador CSS sin interfaz ni escritura de ajustes. BWM fija kdeglobals explícitamente y añade stdout/CLI; no modifica roles, mezclas, radios ni sombras. `make install` conserva avisos junto al binario. Breeze GTK es un requisito externo de la skin, no recursos propios de BWM; construcción local v6.8.0 desde fuente oficial con avisos conservados. |
 | Shell illogical-impulse, partes de `config/quickshell/ii/` | [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland), GPL-3.0; [texto](licenses/GPL-3.0.txt) y `config/quickshell/ii/COPYING` | BWM adapta el shell, los servicios y la configuración para sus skins. Los cambios y fechas se detallan en el historial Git de cada archivo. El código derivado se distribuye bajo la GPL correspondiente; los subdirectorios vendorizados con licencia propia conservan sus avisos. La revisión exacta de origen aún debe fijarse. |
 | Outline de KWin en `config/quickshell/ii/modules/plasma/tiling/Outline.qml` | [KWin v6.7.5](https://invent.kde.org/plasma/kwin/-/tree/v6.7.5), `src/qml/outline/plasma/outline.qml`; Martin Gräßlin (2014), Kai Uwe Broulik (2017); GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL (textos KDE en `licenses/`) | BWM sustituye Workspace/outline y la ventana de KWin por geometría IPC y layer-shell de Quickshell; conserva KSvg y bordes del estilo de Plasma. `TileEditor.qml` y los adaptadores Python/Lua de reglas/mosaico son implementaciones propias; referencias de formato KWin `rules.cpp`, `rulesettings.kcfg`, `rulebooksettings*`, `tiles/*` y `workspace.cpp`; el C++ independiente de geometría/magnetismo de breezebars conserva BSD-3-Clause. |
 | hyprbars, `src/breezebars/` (plugin `breezebars`, el de Breeze) y su `.so` en `config/hypr/plugins/breezebars.so` | [hyprwm/hyprland-plugins](https://github.com/hyprwm/hyprland-plugins), Copyright (c) 2023 Hypr Development, BSD-3-Clause; [texto íntegro](licenses/hyprland-plugins-BSD-3-Clause.txt), también en `src/breezebars/LICENSE` | BWM añade decoraciones Breeze, detección CSD, snapping y la composición de las decoraciones de KDE que dibuja `bwm-decorator` (la sombra sigue el algoritmo de `shadowitem.cpp` de KWin, reescrito sin copiar código), adapta la API a Hyprland 0.56 y lo registra como `breezebars`. F7 implementa de forma propia la política de negociación CSD/SSD estudiada en KWin v6.7.5 (`src/xdgshellwindow.cpp`, `src/wayland/{xdgdecoration_v1,server_decoration}.cpp`, `src/x11window.cpp`), sin copiar C++ de KWin; integración sobre las fuentes/SDK de Hyprland 0.56.2 (`XDGDecoration`, `ServerDecorationKDE`, `XDGShell`). `KWinBlur.cpp` tiene procedencia y licencia GPL propias de KDE, indicadas en la fila siguiente. No se implica patrocinio de Hypr Development. El `.so` antiguo `config/hypr/plugins/hyprbars.so` debe cotejarse con su revisión fuente antes de distribuir binarios. |
@@ -848,6 +849,14 @@ superficie y atlas de nueve piezas siguiendo `NinePatchOpenGL::create` de **KWin
 `ShadowItem::buildQuads` de KWin 6.7.5 (`src/scene/shadowitem.cpp`, Vlad Zahorodnii 2021,
 GPL-2.0-or-later) para las ocho piezas del protocolo: bordes ausentes, piezas asimétricas y
 uniones fraccionarias. KDecoration conserva prioridad sobre la sombra del cliente, como KWin.
+
+Ampliación X11 (2026-12-01): `src/breezebars/X11Shadow.hpp` es una implementación BWM
+GPL-2.0-or-later del contrato `_KDE_NET_WM_SHADOW`, estudiado en KWin v6.7.5
+`src/shadow.cpp::readX11ShadowProperty/init` y KWindowSystem v6.29.0
+`src/platforms/xcb/kwindowshadow.cpp`. No copia sus lectores síncronos: usa respuestas XCB
+asíncronas, límites y cancelación propios, y el atlas ya atribuido de `KdeShadow.cpp`.
+No distribuye nuevas bibliotecas ni altera los recursos de temas. El respaldo CSD X11
+es una política de BWM por propiedades, no una política atribuida al original KWin.
 
 `src/bwm-plasma-host/panelshadows{.cpp,_p.h}` es `shell/panelshadows.{cpp,h}` de
 **plasma-workspace 6.7.5** (Aaron Seigo 2011, LGPL-2.0-or-later) con cambios BWM marcados:

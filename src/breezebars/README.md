@@ -62,8 +62,8 @@ ventana con decoración del servidor; el contorno se pasa a `renderBorder` en un
 Sombra en ventanas con marco propio (2026-11-28, extensión de BWM, no de KWin): una ventana Wayland
 que negoció CSD no lleva barra, pero el auxiliar crea para ella una decoración de tamaño fijo cuya
 imagen no se muestra y sólo se usa su sombra (`m_shadowOnly`, la sombra del tema activo envuelve el
-contenido). Excluidas, como en KWin: sin borde/`decorate=false`, `no_bar`, pantalla completa, X11
-(Motif sin marco, `_GTK_FRAME_EXTENTS`) y ventanas que ya pintan su sombra (geometría xdg desplazada
+contenido). Excluidas: sin borde/`decorate=false`, `no_bar`, pantalla completa y ventanas
+que ya pintan su sombra (geometría xdg desplazada
 dentro de la superficie: GTK/Chromium CSD) o publican `org_kde_kwin_shadow`. `no_shadow` del usuario
 manda. Activa como `activeWindow` de KWin (`keyboardActive()`): la ventana con foco deja de estar
 activa mientras una capa (lanzador, desplegable del panel, KRunner) o el bloqueo tienen el teclado,
@@ -71,6 +71,65 @@ así Breeze pinta marco y sombra inactivos (sombra al 50 %). Hyprland ya desacti
 `activated` del cliente en ese caso; no se atenúa el contenido (Atenuar inactivas de KWin viene
 apagado). `hyprctl -j breezebars-csd` añade `shadow` (`kde`/`shadow-only`/`none`) y `active`.
 Ensayo `check-shadow-activation.py` en Hyprland anidado con el auxiliar real.
+
+Desde 2026-12-01, `ClientFrame.cpp` recupera también las sombras que ya dibuja el
+cliente Wayland. Hyprland 0.56.2 anuncia `MAXIMIZED` y los cuatro `TILED_*` incluso
+en ventanas flotantes: algunos clientes suprimen entonces su sombra y BWM sólo
+podía añadir la de KDecoration. Cambiar Sweet por Breeze disimulaba esa pérdida.
+`hl.plugin.breezebars.client_frames({enabled=true})`, cargado por la Lua de Breeze,
+retira esos estados falsos sólo en CSD flotantes libres y adopta su geometría xdg
+confirmada. Conserva el buffer completo, sus UV y su origen para pintar, dañar y
+recibir entrada; los mínimos/máximos siguen las dimensiones xdg sin sumar el margen.
+Dos decoraciones invisibles registran por separado el área visual y la región de
+entrada real del cliente: el halo no captura clics, sus asas de redimensionado sí.
+
+La activación exige todos los hooks de la ABI disponible; si falta alguno, se
+conserva la ruta anterior. Reload/desactivación devuelve el contrato de Hyprland.
+Fullscreen, maximizado/encaje, especiales/minimizadas, geometría explícita y
+`bwm-keep-geometry` conservan su política. Esa ruta CSD no implementa sombras X11 ni inventa una
+intensidad por tema. La ruta `shadow-only` sigue siendo una extensión de BWM para
+clientes sin sombra propia; `shadow=client-buffer` identifica los píxeles nativos.
+
+La ampliación X11 del 2026-12-01 aplica esa política por propiedades y tipo de ventana,
+sin listas de apps: Motif sin marco y GTK con los cuatro márgenes a cero pueden recibir
+la sombra original de KDecoration sin una barra adicional. Márgenes GTK positivos
+conservan el buffer propio. Se excluyen override-redirect, escritorio, docks, menús,
+tooltips y demás superficies especiales, además de las reglas explícitas del usuario.
+Es un respaldo de BWM, no una política universal de KWin.
+
+`X11Shadow.hpp` lee `_KDE_NET_WM_SHADOW` y sus ocho pixmaps ARGB de forma asíncrona,
+premultiplica sus colores para la subida a GPU como KWin,
+con geometría/formatos/bytes/plazo acotados, cancelación por generación y propietario
+débil+PID. `KdeShadow.cpp` los integra en el mismo atlas y composición que el protocolo
+Wayland. Una sombra nativa aplicada tiene prioridad sobre el respaldo; al retirar o
+invalidar la propiedad se retira la imagen anterior y se vuelve a evaluar el caso.
+`breezebars-shadows.x11Hints=true` identifica esta versión; en el informe CSD se añade
+`shadow=x11-protocol`, `gtkShadowExtents` y `shadowAllowed` (política, no prueba de píxeles).
+Las pruebas X11 de `check-r6-nested.py --xwayland` miden píxeles externos, alfa/color,
+mutaciones, límites, destrucción y exclusiones. `--decoration-library/--decoration-theme`
+permiten ensayar otra decoración original en el mismo entorno privado. Requiere
+`make install` atómico e iniciar sesión de nuevo; nunca hot unload/load diario.
+`hyprctl -j breezebars-client-frame` informa disponibilidad, adopciones y geometría
+confirmada frente a la del compositor. `surfaceRegionsVersion=1` identifica la corrección
+de oclusión CSD: cada región opaca usa la misma transformación que su imagen. Sin
+ella, una subsuperficie opaca podía recortar la sombra derecha/inferior en rectángulos.
+No modifica los paquetes de los temas.
+
+`check-r6-surfaces.py --kind csd --gtk-client /ruta/gtk-client --gtk-theme Breeze
+--gtk-theme-dir /ruta/Breeze --input-driver /ruta/input-driver --firefox /ruta/firefox
+--csd-subsurface`
+compara la misma ventana GTK real con KWin privado: sombra exterior completa,
+activo/inactivo/restauración, tamaños y mínimos. Verifica además coordenadas,
+arrastre/asas de redimensionado, posición de una subsuperficie real,
+reload/opt-out/fullscreen y tamaños de Firefox con
+perfil temporal. `--csd-opaque-subsurface` reproduce la estructura de un navegador
+con contenido opaco y marco transparente; debe coincidir con KWin también por fuera.
+`--firefox` añade una página local con perfil desechable y compara píxeles de los
+laterales y la sombra inferior con KWin, además de los tamaños. No certifica el resto
+de ventanas ni todos los estados del navegador. Los binarios salen de `tests/client_frame_gtk.cpp` y
+`tests/traditional_drag_input.cpp`; la entrada exige UID/PID del peer y configuración
+temporal. Las capturas son de clientes sintéticos. `--host-output` permite reutilizar
+una salida virtual de pruebas ya conocida sin añadir monitores al perfil diario.
 
 `hyprctl breezebars-interactive move|resize <dirección>` (F9, «Mover»/«Redimensionar» del menú de la
 ventana): la ventana sigue al puntero hasta el siguiente clic, como KWin. La etiqueta `bwm-no-border`

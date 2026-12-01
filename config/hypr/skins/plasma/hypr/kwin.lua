@@ -6,6 +6,11 @@ local k = ok and type(settings) == "table" and settings or {}
 local follows = k.focus ~= nil and k.focus ~= "ClickToFocus"
 local native_snap = not (hl.plugin and hl.plugin.breezebars and hl.plugin.breezebars.snap_config)
 local native_blur = false
+-- Preserve real client frame/shadow pixels in floating CSD windows. Old plugins retain
+-- their previous fallback until the next session; user Lua still loads after this.
+if hl.plugin and hl.plugin.breezebars and hl.plugin.breezebars.client_frames then
+    hl.plugin.breezebars.client_frames({ enabled = true })
+end
 if hl.plugin and hl.plugin.breezebars and hl.plugin.breezebars.blur_config then
     local configured, available = pcall(hl.plugin.breezebars.blur_config, {
         enabled = k.blur ~= false, strength = k.blurStrength or 15,

@@ -187,6 +187,142 @@ defaults XDG que ya existen. No crea ni mueve carpetas, conserva enlaces y no
 sobrescribe roles configurados (incluido `$HOME`, que desactiva un rol). Se ejecuta
 al instalar/iniciar BWM, para Dolphin y Nautilus en todas las skins.
 
+## Sombras exteriores de ventanas
+
+La decoración Aurorae/KDecoration y la sombra que un cliente integra en su propia
+superficie se conservan como fuentes originales. Medir sólo la imagen que entrega
+KDecoration no acredita la sombra final de todas las ventanas. Sweet y Nordic
+pueden compartir recursos de decoración sin que eso explique la composición de
+una ventana con marco propio en el escritorio real.
+
+La comparación controlada con KWin reprodujo una pérdida de sombra en BWM:
+Hyprland 0.56.2 anuncia maximizado y todos los bordes en mosaico incluso a una
+ventana flotante. Los clientes que responden quitando su sombra dejan de enviarla.
+El antiguo respaldo de BWM añadía la sombra de la decoración elegida; con Sweet
+resultaba mucho más tenue que la sombra original que se había perdido.
+
+`ClientFrame.cpp` recupera el contrato xdg de las ventanas Wayland con marco propio,
+flotantes y libres: estados normales, tamaño confirmado por el cliente, superficie
+completa y coordenadas correctas de pintura, daño y entrada. Los mínimos/máximos
+excluyen el margen de sombra; las asas de redimensionado conservan la región de
+entrada publicada por la aplicación. La sombra no reserva espacio de colocación.
+No se cambia el SVG, la opacidad ni la configuración GTK del usuario.
+
+La Lua de la skin Breeze activa esta ruta cuando el plugin dispone de todos los
+hooks necesarios. La ruta anterior permanece disponible al desactivarla o si la
+ABI no es compatible. Se respetan geometrías explícitas, `bwm-keep-geometry`,
+ventanas especiales/minimizadas y estados de maximizado/encaje/pantalla completa.
+Las sombras X11 se amplían por separado en §431 del contexto (abajo); la paridad de
+todos los clientes/efectos queda fuera de esta corrección CSD Wayland. Su adopción diaria requiere iniciar sesión de nuevo después del
+`make install` atómico; no se recarga el plugin en caliente.
+
+La prueba reproducible `src/breezebars/check-r6-surfaces.py --kind csd` usa el mismo
+cliente GTK y los mismos recursos de tema en KWin y Hyprland aislados. Compara
+sólo los píxeles exteriores al marco completo, incluidos los superiores; el
+contenido de otra ventana que cambia de posición no cuenta como sombra. También
+prueba foco, tamaños, mínimos, asas, arrastre y restauración del protocolo.
+La opción Firefox usa un perfil temporal vacío para verificar que las dimensiones
+confirmadas y las del compositor sigan coincidiendo. Desde §432 también compara
+píxeles laterales/inferiores de una página local frente a KWin. Las pruebas anteriores
+de tamaños no certificaban esos píxeles. No usa el perfil personal.
+
+Comprobado el 2026-12-01: 28 comparaciones exteriores con Sweet/Nordic a escalas
+1/2, error 0/255, incluidos tamaños, foco y subsuperficies; 12 comparaciones de
+sus decoraciones originales, error máximo 1/255. También se verifican gestos,
+restauraciones, geometría de Firefox y el estilo GTK adw-gtk3-dark. Las 65 pruebas
+Python de regresión pasan. Los informes distinguen el resultado gráfico de los
+movimientos concurrentes del cursor en la sesión anfitriona; se mantiene esa
+guarda. Módulo instalado atómicamente y adopción confirmada tras el inicio de
+sesión del usuario: ruta nativa activa y marco/geometría real coincidentes en
+Firefox. La comprobación de sesión no certifica todas las aplicaciones X11 ni
+una igualdad completa con la captura de la VM (BWM_CONTEXT §427).
+
+## Recorte rectangular con subsuperficies opacas (§432)
+
+El usuario detectó una regresión real tras adoptar la ruta CSD: en Firefox podían
+cortarse las sombras externas a la derecha y abajo. El tamaño y `client-buffer`
+eran correctos, pero sólo la textura se había desplazado al origen del búfer.
+La región opaca de una subsuperficie seguía trasladándose al origen anterior y
+la optimización de oclusión descartaba fondo bajo la sombra. No era una propiedad
+del tema Sweet ni se corrige aumentando la opacidad.
+
+La corrección en `ClientFrame.cpp` transforma las regiones opacas con la misma
+caja y escala que las imágenes, respetando alfa y límites del cliente. Es general,
+sin clases de aplicaciones. Se añade al conjunto de hooks obligatorio; si falta
+alguno, no se activa una ruta CSD incompleta. `surfaceRegionsVersion=1` en
+`breezebars-client-frame` distingue el módulo corregido de las versiones anteriores.
+La nueva prueba `--csd-opaque-subsurface` reproduce el recorte frente a KWin;
+un marcador pequeño no cubría esa estructura. Sweet + Breeze GTK, 14 casos a
+escalas 1/2: error exterior 48/255 con el módulo anterior y 0/255 con el corregido.
+Firefox con página local también coincide en los laterales y borde inferior en
+ambas escalas, pero esa página ya coincidía con el módulo anterior: no reproduce
+todo el caso real del usuario. La aceptación de su ventana/contenido sigue pendiente.
+Su adopción diaria requiere el siguiente inicio de sesión, tras instalar el candidato
+probado de forma atómica.
+
+## La base GTK también determina la sombra y las esquinas
+
+La revisión del 2026-12-01 encontró que la skin Breeze seguía importando
+adw-gtk3-dark en sus aplicaciones GTK. Recuperar la superficie nativa destapó su
+radio de 15 px y su sombra más corta; la VM usaba Breeze GTK (radio de 5 px).
+Que el compositor dibujase un buffer con sombra no demostraba que fuese el mismo
+marco de la referencia.
+
+La skin tiene ahora su propio proveedor GTK, mediante `hooks.gtkTheme`. Importa
+Breeze GTK original y los colores calculados por KColorScheme con el código de
+kde-gtk-config en `src/bwm-gtk-colors`. No ajusta radios ni intensidades por nombre
+del tema global. El CSS de Breeze GTK v6.8.0 compilado desde KDE es idéntico al de
+la VM. Los envoltorios `BWM-Plasma-1/2` sólo permiten recargar los colores en vivo;
+las elecciones GTK explícitas se respetan al aplicar la paleta. El proveedor común
+de default/Retro conserva su integración anterior. El instalador y el catálogo
+incluyen los requisitos nuevos.
+
+La prueba cruzada compara BWM con el recurso de la VM dentro de KWin: 14 casos a
+escalas 1/2, error exterior 0 y esquinas idénticas. Un control negativo con Adwaita
+anterior produce error exterior de 46/255. Esto corrige la falsa conformidad de
+comparar el mismo GTK equivocado en ambos sistemas. En la sesión real se aplicó
+sin cerrar Firefox: mismo PID/tamaño principal, margen exterior de 45 px y radio
+pequeño, comprobados en recortes del marco visible. No requirió otro login ni
+recargar el plugin. Detalle y límites en BWM_CONTEXT §428.
+
+## Sombras al instalar o cambiar un tema global
+
+El soporte está en la skin y carga los formatos originales; no hay una tabla de
+intensidades por nombre de tema. El origen depende del tipo de marco:
+
+| Marco | Origen de la sombra | Alcance actual |
+| :--- | :--- | :--- |
+| Decoración del servidor (SSD) | KDecoration3/Aurorae seleccionado y sus recursos/estados originales | Sweet/Nordic ensayados frente a KWin a escalas 1/2, error máximo 1/255; otros plugins dependen de su compatibilidad con el auxiliar |
+| Marco propio que incluye sombra (CSD Wayland) | Buffer del cliente, conservando su margen | GTK3 Breeze contrastado con el recurso de la VM; el tema GTK es un componente separado del global |
+| CSD sin sombra propia, Wayland o X11 | Respaldo de BWM con la sombra de la decoración elegida, donde procede | Decisión por protocolo, márgenes y tipo; extensión de BWM, sin listas de aplicaciones |
+| CSD X11 con márgenes GTK positivos | Buffer de la propia aplicación | Se evita una segunda sombra; los márgenes a cero se distinguen de los positivos |
+| Hints de sombra X11 | Ocho pixmaps originales de `_KDE_NET_WM_SHADOW` | Lectura asíncrona acotada y composición compartida con Wayland, a partir de §431; necesita cargar el plugin nuevo al iniciar sesión |
+
+Un nuevo tema compatible con una sombra de decoración mayor/menor se procesa por
+la misma ruta; no requiere generar otra sombra de BWM. Si dos paquetes comparten
+las mismas piezas, coincidirán. Firefox puede conservar su sombra al cambiar el
+global porque sigue usando el mismo tema GTK, como en la referencia Plasma.
+Esto no certifica efectos/scripts de KWin ni todos los paquetes descargables.
+
+La comprobación específica de Dolphin (2026-12-01, BWM_CONTEXT §430) usa una ventana
+nueva real, con marco KDE: la sombra sí cambia los píxeles exteriores en la sesión
+diaria. Desactivarla sólo para esa ventana elimina el halo; reactivarla reproduce
+exactamente la imagen inicial. Para ese tamaño y estado, el motor Aurorae original
+de la VM y el auxiliar de BWM entregan una imagen de sombra idéntica byte a byte:
+Sweet-Dark, margen 10 px y alfa máximo 18/255. Es muy tenue. Esta comparación del
+recurso y de la pintura diaria no equivale a comparar escenas completas de ambos
+compositores ni a resolver los casos de Codex/Steam sin decoración.
+
+La ampliación posterior (§431) resuelve estos casos por características de la ventana,
+sin reglas para esos nombres. Se conserva una sombra publicada por protocolo KDE o
+integrada en un buffer con márgenes; si una ventana CSD normal no aporta ninguna de
+ellas, BWM puede añadir la de la decoración activa. Una declaración Motif «sin marco»
+no obliga a perder esa sombra ni a añadir una segunda barra. Las preferencias explícitas
+`no_shadow`, `decorate=false` y `breezebars:no_bar` siguen mandando. Pantalla completa,
+menús, tooltips, docks y ventanas no gestionadas mantienen sus exclusiones.
+La aceptación en la sesión diaria de esta ampliación requiere otro login; las pruebas
+aisladas no certifican cada versión de Chromium/Electron ni todos los programas futuros.
+
 ## Alcance
 
 Los procesos anteriores a instalar el auxiliar Qt tienen que abrirse de nuevo
