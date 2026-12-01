@@ -103,5 +103,34 @@ int main() {
     assert(s.pending.size()<=64);s.ack(219);s.commit();assert(s.applied==Client);
     LegacyModeState legacy;
     for(int n=0;n<30;n++){auto mode=n%2?Client:Server;legacy.configure(mode);assert(legacy.waiting);legacy.commit();assert(legacy.applied==mode);}
-    std::cout<<"ok policy, X11 properties, ack/commit, legacy toggles, serial wrap\n";
+
+    // Client buffer classification: visual shadow vs resize-only inset (pure Wayland protocol).
+    ClientBufferMetrics noInset{800,600, 0,0,800,600, 0,0,800,600, true,true};
+    assert(classifyClientBuffer(noInset)==ClientBufferMode::None);
+    // GTK3 Breeze (Firefox, CachyOS Hello): 45px shadow margin, 10px input resize handles, rounded corners.
+    ClientBufferMetrics gtkBreeze{890,690, 45,45,800,600, 35,35,820,620, true,false};
+    assert(classifyClientBuffer(gtkBreeze)==ClientBufferMode::VisualShadow);
+    // GTK4 Libadwaita (Nautilus): 25px shadow margin, 12px input resize handles, rounded corners.
+    ClientBufferMetrics gtk4Adw{550,400, 25,25,500,350, 13,13,524,374, true,false};
+    assert(classifyClientBuffer(gtk4Adw)==ClientBufferMode::VisualShadow);
+    // Small visual shadow (12px) that still extends past 6px input handles.
+    ClientBufferMetrics smallShadow{824,624, 12,12,800,600, 6,6,812,612, true,true};
+    assert(classifyClientBuffer(smallShadow)==ClientBufferMode::VisualShadow);
+    // Modest 10px inset fully covered by input, but client carved rounded corners out of opaque region.
+    ClientBufferMetrics shapedClient{820,620, 10,10,800,600, 0,0,820,620, true,false};
+    assert(classifyClientBuffer(shapedClient)==ClientBufferMode::VisualShadow);
+    // Large inset (>16px) even with infinite/full input stays VisualShadow.
+    ClientBufferMetrics largeInset{840,640, 20,20,800,600, 0,0,840,640, false,false};
+    assert(classifyClientBuffer(largeInset)==ClientBufferMode::VisualShadow);
+    // Frameless Electron/Chromium resize border: 10px inset fully covered by input, square opaque corners.
+    ClientBufferMetrics electronResize{820,620, 10,10,800,600, 0,0,820,620, true,true};
+    assert(classifyClientBuffer(electronResize)==ClientBufferMode::ResizeInsetOnly);
+    // Same with empty opaque region (e.g. client did not declare opaque).
+    ClientBufferMetrics electronNoOpaque{820,620, 10,10,800,600, 0,0,820,620, false,false};
+    assert(classifyClientBuffer(electronNoOpaque)==ClientBufferMode::ResizeInsetOnly);
+    // Fractional scale (1.25x) 1px rounding slack between viewport size and integer wl_region input.
+    ClientBufferMetrics electronFractional{1554.4,1047.2, 10,10,1534,1027, 0,0,1553,1046, true,true};
+    assert(classifyClientBuffer(electronFractional)==ClientBufferMode::ResizeInsetOnly);
+
+    std::cout<<"ok policy, X11 properties, ack/commit, legacy toggles, serial wrap, client buffer\n";
 }

@@ -247,8 +247,12 @@ void CHyprBar::syncRemote() {
             m_remote.lastSent = st;
         }
     } else if (!m_remote.lastSent || *m_remote.lastSent != st) {
-        if (g_pDecoClient->send(windowState(false, m_remote.id, st)))
+        const bool scaleChanged = m_remote.lastSent && std::abs(m_remote.lastSent->scale - st.scale) > 0.001;
+        if (g_pDecoClient->send(windowState(false, m_remote.id, st))) {
             m_remote.lastSent = st;
+            if (scaleChanged)
+                updateContentRounding();
+        }
     }
 }
 
@@ -296,8 +300,8 @@ void CHyprBar::updateContentRounding() {
     const auto MON = PW ? PW->m_monitor.lock() : nullptr;
     const double scale = MON ? MON->m_scale : 1.0;
     if (!m_remote.geometry) {
-        const bool x11Frameless = PW && PW->m_isX11 && m_hidden && g_pGlobalState->config.enabled->value();
-        applyRoundingOverride(x11Frameless && g_pGlobalState->themeCornerRadius >= 0 ?
+        const bool frameless = PW && m_hidden && (PW->m_isX11 || m_shadowOnly) && g_pGlobalState->config.enabled->value();
+        applyRoundingOverride(frameless && g_pGlobalState->themeCornerRadius >= 0 ?
                                   contentRounding(g_pGlobalState->themeCornerRadius, scale) : -1);
         return;
     }

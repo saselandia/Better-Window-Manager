@@ -22,18 +22,49 @@ ApplicationWindow {
     id: root
     property string conflictHelper: FileUtils.trimFileProtocol(Quickshell.shellPath("../..")) + "/hypr/scripts/bwm-shell-conflicts.py"
     property int conflictCount: 0
+    property bool probed: false
     onConflictCountChanged: {
-        if (conflictCount === 0) {
+        if (probed && conflictCount === 0) {
             root.close();
         }
     }
 
     property real contentPadding: 8
-    visible: true
+    visible: false
     onClosing: {
         Qt.quit()
     }
     title: Translation.tr("Shell conflicts killer")
+
+    Process {
+        id: conflictProbe
+        running: true
+        command: ["python3", root.conflictHelper]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let data = {};
+                try {
+                    data = JSON.parse(this.text || "{}");
+                } catch (e) {
+                    data = {};
+                }
+                if (data.trays && data.trays.name) {
+                    kded6Group.programs = [data.trays.name];
+                    kded6Group.visible = true;
+                }
+                if (data.notifications && data.notifications.name) {
+                    notificationDaemons.programs = [data.notifications.name];
+                    notificationDaemons.visible = true;
+                }
+                root.probed = true;
+                if (root.conflictCount > 0) {
+                    root.visible = true;
+                } else {
+                    Qt.quit();
+                }
+            }
+        }
+    }
 
     Component.onCompleted: {
         Config.readWriteDelay = 0;
@@ -60,20 +91,6 @@ ApplicationWindow {
         }
 
         signal alwaysSelected()
-
-        Process {
-            running: true
-            command: ["python3", root.conflictHelper]
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    const owner = JSON.parse(this.text)[conflictGroup.group];
-                    if (owner) {
-                        conflictGroup.programs = [owner.name];
-                        conflictGroup.visible = true;
-                    }
-                }
-            }
-        }
 
         StyledText {
             text: conflictGroup.programs.join(", ")

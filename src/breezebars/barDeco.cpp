@@ -75,13 +75,9 @@ static CHyprColor configColor(Config::INTEGER color) {
 static bool wantsShadowOnly(PHLWINDOW window, const SDecoDetection& d) {
     if (!window || !window->m_isMapped)
         return false;
-    bool inset=false;
-    if (auto xdg = window->m_xdgSurface.lock()) {
-        const auto& g = xdg->m_current.geometry;
-        inset=g.x>0 || g.y>0;
-    }
+    const bool visualShadow = clientHasVisualShadow(window);
     auto surface=window->resource();
-    return BwmCsd::shadowOnly(d.observed,d.clientDraws,d.ready,inset,surface&&hasKdeShadow(surface.get()));
+    return BwmCsd::shadowOnly(d.observed,d.clientDraws,d.ready,visualShadow,surface&&hasKdeShadow(surface.get()));
 }
 
 // Iconos de la decoración Breeze (KDE Plasma), con la misma geometría que

@@ -50,6 +50,42 @@ inline bool shadowOnly(const Input& i,bool clientDraws,bool ready,bool insetBuff
     return clientDraws && ready && i.decorate && !i.noBar && !i.fullscreen &&
         !i.overrideRedirect && !i.x11Special && !i.shadowSpecial && !i.gtkShadowExtents && !insetBuffer && !nativeShadow;
 }
+enum class ClientBufferMode { None, VisualShadow, ResizeInsetOnly };
+struct ClientBufferMetrics {
+    double surfW=0,surfH=0;
+    double gx=0,gy=0,gw=0,gh=0;
+    double inX=0,inY=0,inW=0,inH=0;
+    bool hasOpaque=false;
+    bool opaqueCoversCorners=false;
+};
+// Pure Wayland protocol classification for CSD surfaces whose buffer exceeds xdg_geometry:
+// - VisualShadow: client paints a visual shadow/halo beyond its interactive input region,
+//   uses a margin larger than a resize border (>16 logical px), or carves out corners from
+//   its declared opaque region (client draws its own rounded/shaped frame).
+// - ResizeInsetOnly: modest inset (<=16 logical px per side) fully covered by input with no
+//   visual halo outside input and no client-carved transparent corners (e.g. frameless
+//   Chromium/Electron resize handles). Keeps resize handles and xdg states while clipping
+//   rendering to xdg_geometry so theme rounding and shadow-only decoration apply.
+inline ClientBufferMode classifyClientBuffer(const ClientBufferMetrics& m) {
+    if (m.gx<0 || m.gy<0 || m.gw<5 || m.gh<5 || m.surfW>16384 || m.surfH>16384)
+        return ClientBufferMode::None;
+    if (m.gx+m.gw>m.surfW+1.0 || m.gy+m.gh>m.surfH+1.0)
+        return ClientBufferMode::None;
+    if (m.surfW<=m.gw && m.surfH<=m.gh)
+        return ClientBufferMode::None;
+    const double rightMargin=std::max(0.0,m.surfW-(m.gx+m.gw));
+    const double bottomMargin=std::max(0.0,m.surfH-(m.gy+m.gh));
+    const double maxMargin=std::max({m.gx,m.gy,rightMargin,bottomMargin});
+    // Allow up to 2 logical px of rounding slack between integer wl_region input
+    // coordinates and fractional-scale (e.g. 1.25) viewport surface dimensions.
+    const bool hasVisualOutsideInput=
+        m.inX>2.0 || m.inY>2.0 || (m.inX+m.inW)<(m.surfW-2.0) || (m.inY+m.inH)<(m.surfH-2.0);
+    if (hasVisualOutsideInput || maxMargin>16.0)
+        return ClientBufferMode::VisualShadow;
+    if (m.hasOpaque && !m.opaqueCoversCorners)
+        return ClientBufferMode::VisualShadow;
+    return ClientBufferMode::ResizeInsetOnly;
+}
 struct LegacyModeState {
     uint32_t applied=Server,pending=Server;bool waiting=false;
     void configure(uint32_t mode){pending=mode;waiting=true;}

@@ -187,18 +187,55 @@ void commit(Desktop::View::CWindow* raw) {
     ++adopted;
 }
 
-std::optional<CBox> localBuffer(PHLWINDOW w) {
-    if (!clientWindow(w) || !w->m_isMapped || !floating(w) || constrained(w)) return {};
-    const auto g=w->m_xdgSurface->m_current.geometry;
+std::optional<BwmCsd::ClientBufferMetrics> bufferMetrics(PHLWINDOW w) {
+    if (!w || w->m_isX11 || !w->m_xdgSurface || !w->m_isMapped) return {};
     auto surface=w->resource();
     if (!surface) return {};
+    const auto g=w->m_xdgSurface->m_current.geometry;
     const auto size=surface->m_current.size;
-    if (g.x<0 || g.y<0 || g.w<5 || g.h<5 || g.x+g.w>size.x+1 || g.y+g.h>size.y+1 ||
-        size.x>16384 || size.y>16384 || (size.x<=g.w && size.y<=g.h)) return {};
+    auto inBox=surface->m_current.effectiveInputRegion().getExtents();
+    CRegion combinedOpaque;
+    surface->breadthfirst([&](SP<CWLSurfaceResource> s,const Vector2D& offset,void*) {
+        if (!s || s->m_current.size.x<=0 || s->m_current.size.y<=0) return;
+        auto op=s->m_current.opaque.copy().intersect(CBox{{},s->m_current.size});
+        if (s->m_current.texture && s->m_current.texture->m_opaque)
+            op=CRegion(CBox{{},s->m_current.size});
+        if (!op.empty()) {
+            op.translate(offset);
+            combinedOpaque.add(op);
+        }
+    },nullptr);
+    const bool hasOpaque=!combinedOpaque.empty();
+    // Sample 1 logical px inside each corner so a 1px fractional-scale floor on the
+    // right/bottom edge (e.g. Chromium at 1.25x) is not misread as client-rounded corners,
+    // while genuine rounded CSD frames (GTK3 5px, Libadwaita 15px) remain outside opaque.
+    const double ci=(g.w>=4.0 && g.h>=4.0) ? 1.0 : 0.0;
+    const bool opaqueCorners=hasOpaque && g.w>=1 && g.h>=1 &&
+        combinedOpaque.containsPoint({std::floor(g.x+ci),std::floor(g.y+ci)}) &&
+        combinedOpaque.containsPoint({std::floor(g.x+g.w-1.0-ci),std::floor(g.y+ci)}) &&
+        combinedOpaque.containsPoint({std::floor(g.x+ci),std::floor(g.y+g.h-1.0-ci)}) &&
+        combinedOpaque.containsPoint({std::floor(g.x+g.w-1.0-ci),std::floor(g.y+g.h-1.0-ci)});
+    return BwmCsd::ClientBufferMetrics{size.x,size.y,g.x,g.y,g.w,g.h,inBox.x,inBox.y,inBox.w,inBox.h,hasOpaque,opaqueCorners};
+}
+BwmCsd::ClientBufferMode bufferMode(PHLWINDOW w,bool requireClientFrames=true,BwmCsd::ClientBufferMetrics* out=nullptr) {
+    if (requireClientFrames && (!clientWindow(w) || !floating(w) || constrained(w)))
+        return BwmCsd::ClientBufferMode::None;
+    auto metrics=bufferMetrics(w);
+    if (!metrics) return BwmCsd::ClientBufferMode::None;
+    if (out) *out=*metrics;
+    return BwmCsd::classifyClientBuffer(*metrics);
+}
+std::optional<CBox> localBuffer(PHLWINDOW w) {
+    if (bufferMode(w)!=BwmCsd::ClientBufferMode::VisualShadow) return {};
+    const auto g=w->m_xdgSurface->m_current.geometry;
+    const auto size=w->resource()->m_current.size;
     return CBox{-g.x,-g.y,size.x,size.y};
 }
+bool hasInsetBuffer(PHLWINDOW w) {
+    return bufferMode(w)!=BwmCsd::ClientBufferMode::None;
+}
 std::optional<CBox> clientInputBox(PHLWINDOW w) {
-    if (!localBuffer(w))return {};
+    if (!hasInsetBuffer(w))return {};
     const auto g=w->m_xdgSurface->m_current.geometry;
     auto box=w->resource()->m_current.effectiveInputRegion().getExtents();
     box.translate(-g.pos()+w->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT));
@@ -226,6 +263,9 @@ std::optional<CBox> clientFrameBox(PHLWINDOW w) {
         box->translate(w->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT));
     }
     return box;
+}
+bool clientHasVisualShadow(PHLWINDOW w) {
+    return bufferMode(w,false)==BwmCsd::ClientBufferMode::VisualShadow;
 }
 
 void addClientFrame(PHLWINDOW w) {
@@ -272,7 +312,8 @@ namespace {
 // the background under the right/bottom shadow, leaving rectangular cut-outs.
 CRegion opaqueRegion(CSurfacePassElement* element) {
     auto& d=element->m_data;
-    if (!d.popup && localBuffer(d.pWindow) && surfaceOwner(d.surface)==d.pWindow) {
+    const auto mode=!d.popup && d.pWindow && surfaceOwner(d.surface)==d.pWindow ? bufferMode(d.pWindow) : BwmCsd::ClientBufferMode::None;
+    if (mode!=BwmCsd::ClientBufferMode::None) {
         auto hl=Desktop::View::CWLSurface::fromResource(d.surface);
         const float alpha=d.alpha*d.fadeAlpha*(hl?hl->m_alphaModifier*hl->m_overallOpacity:1.F);
         if (alpha<1.F)return {};
@@ -282,13 +323,25 @@ CRegion opaqueRegion(CSurfacePassElement* element) {
         auto opaque=d.surface->m_current.opaque.copy().intersect(CBox{{},size});
         // A declared opaque texture is also safe, even without an opaque hint.
         if(d.texture && d.texture->m_opaque)opaque=CRegion(CBox{{},size});
-        opaque.scale(box.size()/size);
-        return opaque.translate(box.pos());
+        if (mode==BwmCsd::ClientBufferMode::ResizeInsetOnly && d.surface==d.pWindow->resource()) {
+            const auto g=d.pWindow->m_xdgSurface->m_current.geometry;
+            opaque.intersect(g).translate(-g.pos());
+            opaque.scale(box.size()/g.size());
+        } else {
+            opaque.scale(box.size()/size);
+        }
+        opaque.translate(box.pos());
+        if (mode==BwmCsd::ClientBufferMode::ResizeInsetOnly && !d.dontRound && d.rounding>0) {
+            const double scale=d.pMonitor && d.pMonitor->m_scale>0 ? d.pMonitor->m_scale : 1.0;
+            const double r=std::ceil(d.rounding/scale);
+            opaque.intersect(CBox{box.x,box.y+r,box.w,std::max(0.0,box.h-2.0*r)});
+        }
+        return opaque;
     }
     return reinterpret_cast<CRegion(*)(CSurfacePassElement*)>(opaqueHook->m_original)(element);
 }
 void damageSurface(Render::IHyprRenderer* renderer,SP<CWLSurfaceResource> surface,double x,double y,double scale) {
-    if (auto w=surfaceOwner(surface);localBuffer(w)) {
+    if (auto w=surfaceOwner(surface);hasInsetBuffer(w)) {
         const auto inset=w->m_xdgSurface->m_current.geometry.pos();
         x-=inset.x*scale;y-=inset.y*scale;
     }
@@ -297,14 +350,19 @@ void damageSurface(Render::IHyprRenderer* renderer,SP<CWLSurfaceResource> surfac
 std::optional<CBox> surfaceBox(Desktop::View::CWLSurface* surface) {
     auto box=reinterpret_cast<std::optional<CBox>(*)(Desktop::View::CWLSurface*)>(boxHook->m_original)(surface);
     auto w=surfaceOwner(surface->resource());
-    if (auto native=clientFrameBox(w)) {
-        if(surface->resource()==w->resource())return native;
-        if(box)box->translate(-w->m_xdgSurface->m_current.geometry.pos());
+    const auto mode=bufferMode(w);
+    if (mode==BwmCsd::ClientBufferMode::VisualShadow) {
+        if (auto native=clientFrameBox(w)) {
+            if(surface->resource()==w->resource())return native;
+            if(box)box->translate(-w->m_xdgSurface->m_current.geometry.pos());
+        }
+    } else if (mode==BwmCsd::ClientBufferMode::ResizeInsetOnly && surface->resource()!=w->resource()) {
+        if (box) box->translate(-w->m_xdgSurface->m_current.geometry.pos());
     }
     return box;
 }
 SP<CWLSurfaceResource> surfaceAt(Desktop::CViewHitTester* self,const Vector2D& pos,PHLWINDOW w,Vector2D& local) {
-    if (localBuffer(w) && !w->hasPopupAt(pos)) {
+    if (hasInsetBuffer(w) && !w->hasPopupAt(pos)) {
         // windowSurfaceAt omits the geometry inset, whereas surfaceLocalAt already
         // includes it. Use the same buffer origin for enter and subsequent motion.
         auto [surface,coords]=w->resource()->at(pos-w->position(Desktop::View::IGeometric::GEOMETRIC_GOAL)+
@@ -316,43 +374,67 @@ SP<CWLSurfaceResource> surfaceAt(Desktop::CViewHitTester* self,const Vector2D& p
 }
 CBox textureBox(CSurfacePassElement* s) {
     auto& d=s->m_data;
-    if (enabled() && !d.popup && d.pWindow && d.surface!=d.pWindow->resource() &&
-        localBuffer(d.pWindow) && surfaceOwner(d.surface)==d.pWindow) {
-        d.squishOversized=false;
-        d.dontRound=true;
-        auto box=reinterpret_cast<CBox(*)(CSurfacePassElement*)>(surfaceHook->m_original)(s);
-        const auto g=d.pWindow->m_xdgSurface->m_current.geometry;
-        const Vector2D ratio{d.w/g.w,d.h/g.h};
-        box.translate(d.localPos*(ratio-Vector2D{1,1})-g.pos()*ratio);
-        box.w=d.surface->m_current.size.x*ratio.x;
-        box.h=d.surface->m_current.size.y*ratio.y;
-        return box;
-    }
-    if (enabled() && !d.popup && d.pWindow && d.surface==d.pWindow->resource()) {
-        auto buffer=localBuffer(d.pWindow);
-        if (buffer) {
-        // A CSD's xdg geometry excludes its shadow, but its buffer does not. Render
-        // that buffer at its own logical size instead of stretching it into the frame.
-            if (d.mainSurface) {
-                d.pos+=buffer->pos();
-                d.mainSurface=false;
-                d.squishOversized=false;
-                d.dontRound=true;
-                ++rendered;
-            }
+    if (enabled() && !d.popup && d.pWindow && surfaceOwner(d.surface)==d.pWindow) {
+        const auto mode=bufferMode(d.pWindow);
+        if (mode!=BwmCsd::ClientBufferMode::None && d.surface!=d.pWindow->resource()) {
+            d.squishOversized=false;
             const auto g=d.pWindow->m_xdgSurface->m_current.geometry;
-            const Vector2D ratio{d.w/g.w,d.h/g.h};
+            const bool coversFrame=mode==BwmCsd::ClientBufferMode::ResizeInsetOnly &&
+                std::abs(d.localPos.x-g.x)<=2.5 && std::abs(d.localPos.y-g.y)<=2.5 &&
+                std::abs(d.surface->m_current.size.x-g.w)<=2.5 && std::abs(d.surface->m_current.size.y-g.h)<=2.5;
+            if (coversFrame && d.pMonitor && d.pWindow->rounding()>0) {
+                d.dontRound=false;
+                d.rounding=static_cast<int>(std::round(d.pWindow->rounding()*d.pMonitor->m_scale));
+                d.roundingPower=d.pWindow->roundingPower();
+            } else {
+                d.dontRound=true;
+            }
             auto box=reinterpret_cast<CBox(*)(CSurfacePassElement*)>(surfaceHook->m_original)(s);
-            box.x+=g.x*(1-ratio.x);box.y+=g.y*(1-ratio.y);
-            box.w=buffer->w*ratio.x;box.h=buffer->h*ratio.y;
+            const Vector2D ratio{d.w/g.w,d.h/g.h};
+            box.translate(d.localPos*(ratio-Vector2D{1,1})-g.pos()*ratio);
+            box.w=d.surface->m_current.size.x*ratio.x;
+            box.h=d.surface->m_current.size.y*ratio.y;
             return box;
+        }
+        if (d.surface==d.pWindow->resource()) {
+            if (mode==BwmCsd::ClientBufferMode::VisualShadow) {
+                auto buffer=localBuffer(d.pWindow);
+                if (buffer) {
+                    // A CSD's xdg geometry excludes its shadow, but its buffer does not. Render
+                    // that buffer at its own logical size instead of stretching it into the frame.
+                    if (d.mainSurface) {
+                        d.pos+=buffer->pos();
+                        d.mainSurface=false;
+                        d.squishOversized=false;
+                        d.dontRound=true;
+                        ++rendered;
+                    }
+                    const auto g=d.pWindow->m_xdgSurface->m_current.geometry;
+                    const Vector2D ratio{d.w/g.w,d.h/g.h};
+                    auto box=reinterpret_cast<CBox(*)(CSurfacePassElement*)>(surfaceHook->m_original)(s);
+                    box.x+=g.x*(1-ratio.x);box.y+=g.y*(1-ratio.y);
+                    box.w=buffer->w*ratio.x;box.h=buffer->h*ratio.y;
+                    return box;
+                }
+            } else if (mode==BwmCsd::ClientBufferMode::ResizeInsetOnly) {
+                // Clip the transparent resize-handle inset to xdg_geometry so theme rounding
+                // and KDecoration shadow-only apply cleanly while keeping resize handles in input.
+                d.squishOversized=false;
+                if (d.pMonitor && d.pWindow->rounding()>0) {
+                    d.dontRound=false;
+                    d.rounding=static_cast<int>(std::round(d.pWindow->rounding()*d.pMonitor->m_scale));
+                    d.roundingPower=d.pWindow->roundingPower();
+                }
+            }
         }
     }
     return reinterpret_cast<CBox(*)(CSurfacePassElement*)>(surfaceHook->m_original)(s);
 }
 void textureUV(Render::IElementRenderer* self,PHLWINDOW w,SP<CWLSurfaceResource> surface,PHLMONITOR monitor,
     bool main,const Vector2D& projected,const Vector2D& logical,bool misaligned) {
-    if (localBuffer(w) && surfaceOwner(surface)==w) {
+    const auto mode=surfaceOwner(surface)==w ? bufferMode(w) : BwmCsd::ClientBufferMode::None;
+    if (mode==BwmCsd::ClientBufferMode::VisualShadow ||
+        (mode==BwmCsd::ClientBufferMode::ResizeInsetOnly && surface!=w->resource())) {
         auto& data=g_pHyprRenderer->m_renderData;
         // Keep the entire client buffer, including during size/scale animation.
         // The native crop-to-configure heuristic would cut its shadow off again.
@@ -365,6 +447,25 @@ void textureUV(Render::IElementRenderer* self,PHLWINDOW w,SP<CWLSurfaceResource>
             data.primarySurfaceUVTopLeft=data.primarySurfaceUVBottomRight={-1,-1};
         }
         return;
+    }
+    if (mode==BwmCsd::ClientBufferMode::ResizeInsetOnly && surface==w->resource()) {
+        auto& data=g_pHyprRenderer->m_renderData;
+        const auto g=w->m_xdgSurface->m_current.geometry;
+        const auto lsize=surface->m_current.size;
+        if (lsize.x>0 && lsize.y>0) {
+            if (surface->m_current.viewport.hasSource && surface->m_current.bufferSize.x>0 && surface->m_current.bufferSize.y>0) {
+                const auto src=surface->m_current.viewport.source;
+                const auto bsize=surface->m_current.bufferSize;
+                const Vector2D tl=src.pos()+Vector2D{src.w*(g.x/lsize.x),src.h*(g.y/lsize.y)};
+                const Vector2D br=src.pos()+Vector2D{src.w*((g.x+g.w)/lsize.x),src.h*((g.y+g.h)/lsize.y)};
+                data.primarySurfaceUVTopLeft=tl/bsize;
+                data.primarySurfaceUVBottomRight=br/bsize;
+            } else {
+                data.primarySurfaceUVTopLeft=g.pos()/lsize;
+                data.primarySurfaceUVBottomRight=(g.pos()+g.size())/lsize;
+            }
+            return;
+        }
     }
     reinterpret_cast<void(*)(Render::IElementRenderer*,PHLWINDOW,SP<CWLSurfaceResource>,PHLMONITOR,bool,const Vector2D&,const Vector2D&,bool)>
         (uvHook->m_original)(self,w,surface,monitor,main,projected,logical,misaligned);
@@ -428,11 +529,15 @@ void initClientFrames() {
                 const auto g=w->m_xdgSurface->m_current.geometry;
                 const auto size=w->size(Desktop::View::IGeometric::GEOMETRIC_GOAL);
                 const auto reported=w->getReportedSize();
+                BwmCsd::ClientBufferMetrics m{};
+                const auto mode=bufferMode(w,true,&m);
+                const char* modeStr=mode==BwmCsd::ClientBufferMode::VisualShadow?"visual-shadow":
+                    (mode==BwmCsd::ClientBufferMode::ResizeInsetOnly?"resize-inset":"none");
                 if(!windows.empty())windows+=",";
-                windows+=std::format(R"({{"address":"0x{:x}","pid":{},"window":[{},{}],"geometry":[{},{},{},{}],"reported":[{},{}]}})",
-                    reinterpret_cast<uintptr_t>(w.get()),w->getPID(),size.x,size.y,g.x,g.y,g.w,g.h,reported.x,reported.y);
+                windows+=std::format(R"({{"address":"0x{:x}","pid":{},"mode":"{}","window":[{},{}],"surface":[{},{}],"geometry":[{},{},{},{}],"input":[{},{},{},{}],"opaqueCorners":{},"reported":[{},{}]}})",
+                    reinterpret_cast<uintptr_t>(w.get()),w->getPID(),modeStr,size.x,size.y,m.surfW,m.surfH,g.x,g.y,g.w,g.h,m.inX,m.inY,m.inW,m.inH,m.opaqueCoversCorners,reported.x,reported.y);
             }
-            return std::format("{{\"version\":1,\"surfaceRegionsVersion\":1,\"supported\":{},\"enabled\":{},\"adopted\":{},\"rendered\":{},\"windows\":[{}]}}",supported,requested,adopted,rendered,windows);
+            return std::format("{{\"version\":1,\"surfaceRegionsVersion\":1,\"resizeInsetVersion\":2,\"supported\":{},\"enabled\":{},\"adopted\":{},\"rendered\":{},\"windows\":[{}]}}",supported,requested,adopted,rendered,windows);
         }});
 }
 void finishClientFrames() {

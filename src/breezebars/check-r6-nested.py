@@ -67,6 +67,8 @@ def main():
     parser.add_argument("--helper", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--xwayland",action="store_true",help="Exercise SSD and synthetic GTK/Motif hints in the private X server")
+    parser.add_argument("--resize-inset",action="store_true",help="Exercise frameless Wayland CSD with 10px resize-only inset (single and subsurface)")
+    parser.add_argument("--scale",type=float,default=1.0,help="Monitor scale for the nested Hyprland output (e.g. 1.25)")
     parser.add_argument('--decoration-library',default='org.kde.breeze')
     parser.add_argument('--decoration-theme',default='')
     args = parser.parse_args()
@@ -102,10 +104,10 @@ def main():
                 shutil.copytree(source,root/'data/aurorae/themes'/name)
             report['decoration']={'library':args.decoration_library,'theme':args.decoration_theme}
             config = root / "hyprland.lua"
-            config.write_text('''hl.monitor({output="",mode="1280x800",position="0x0",scale=1})
-hl.config({misc={disable_hyprland_logo=true,disable_splash_rendering=true},animations={enabled=false},xwayland={enabled=false},
- decoration={shadow={enabled=false},blur={enabled=false}},input={follow_mouse=0}})
-hl.window_rule({name="fixture",match={class="^bwm-r6-window$"},float=true,size="500 300",move="220 180",no_shadow=false})
+            config.write_text(f'''hl.monitor({{output="",mode="1280x800",position="0x0",scale={args.scale}}})
+hl.config({{misc={{disable_hyprland_logo=true,disable_splash_rendering=true}},animations={{enabled=false}},xwayland={{enabled=false}},
+ decoration={{shadow={{enabled=false}},blur={{enabled=false}}}},input={{follow_mouse=0}}}})
+hl.window_rule({{name="fixture",match={{class="^bwm-r6-window$"}},float=true,size="500 300",move="220 180",no_shadow=false}})
 ''')
             if args.xwayland:config.write_text(config.read_text().replace('xwayland={enabled=false}','xwayland={enabled=true}'))
             runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
@@ -173,7 +175,8 @@ hl.window_rule({name="fixture",match={class="^bwm-r6-window$"},float=true,size="
             if any(client[key] != client_before[key] for key in ("pid", "at", "size")):
                 raise AssertionError("Fixture identity/geometry changed during shadow comparison")
             x,y = client["at"]; width,height = client["size"]; b = view["borders"]
-            frame = (int(x-b["left"]),int(y-b["top"]),int(x+width+b["right"]),int(y+height+b["bottom"]))
+            sc = args.scale
+            frame = (int(round((x-b["left"])*sc)),int(round((y-b["top"])*sc)),int(round((x+width+b["right"])*sc)),int(round((y+height+b["bottom"])*sc)))
             difference = ImageChops.difference(shadow, plain)
             difference.paste((0,0,0), frame)
             affected = sum(any(p) for p in difference.get_flattened_data())
@@ -248,6 +251,79 @@ hl.window_rule({name="fixture",match={class="^bwm-r6-window$"},float=true,size="
                     if record['shadow']!='none' or record['visible']:raise AssertionError('Fallback on unmanaged/special X11 surface')
                     report.setdefault('x11ExcludedTypes',[]).append(mode)
                     os.killpg(child.pid,signal.SIGTERM);child.wait(5)
+            if args.resize_inset:
+                hypr("eval", "hl.plugin.breezebars.client_frames({enabled=true})", instance=signature)
+                hypr("eval", 'hl.window_rule({name="resize-inset-fixture",match={class="^bwm-resize-inset$"},float=true,move="260 200",no_shadow=false})', instance=signature)
+                proto_dir = root / "proto"; proto_dir.mkdir()
+                xdg_xml = "/usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml"
+                deco_xml = "/usr/share/wayland-protocols/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml"
+                subprocess.run(["wayland-scanner", "client-header", xdg_xml, str(proto_dir / "xdg-shell-client-protocol.h")], check=True)
+                subprocess.run(["wayland-scanner", "private-code", xdg_xml, str(proto_dir / "xdg-shell-protocol.c")], check=True)
+                subprocess.run(["wayland-scanner", "client-header", deco_xml, str(proto_dir / "xdg-decoration-unstable-v1-client-protocol.h")], check=True)
+                subprocess.run(["wayland-scanner", "private-code", deco_xml, str(proto_dir / "xdg-decoration-unstable-v1-protocol.c")], check=True)
+                rclient = root / "resize_inset_client"
+                subprocess.run(["gcc", "-O1", "-c", str(proto_dir / "xdg-shell-protocol.c"), "-o", str(proto_dir / "xdg-shell.o")], check=True)
+                subprocess.run(["gcc", "-O1", "-c", str(proto_dir / "xdg-decoration-unstable-v1-protocol.c"), "-o", str(proto_dir / "xdg-deco.o")], check=True)
+                subprocess.run(["g++", "-std=c++20", "-O1", f"-I{proto_dir}", str(ROOT / "tests/resize_inset_client.cpp"),
+                    str(proto_dir / "xdg-shell.o"), str(proto_dir / "xdg-deco.o"), "-lwayland-client", "-o", str(rclient)], check=True)
+                BLUE = (42, 111, 151)
+                def pdist(a, b): return max(abs(a[i] - b[i]) for i in range(3))
+                for mode in ("single", "subsurface"):
+                    with (root / f"resize-{mode}.log").open("w") as log:
+                        child = subprocess.Popen([str(rclient), mode], env=native_env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                    processes.append(child)
+                    cf = wait(lambda: next((w for w in json.loads(hypr("-j", "breezebars-client-frame", instance=signature)).get("windows", [])
+                        if w["pid"] == child.pid and w.get("mode") == "resize-inset"), None), f"Resize-inset mode not detected: {mode}")
+                    cf_meta = json.loads(hypr("-j", "breezebars-client-frame", instance=signature))
+                    if (cf_meta.get("resizeInsetVersion") or 0) < 2:
+                        raise AssertionError(f"Missing resizeInsetVersion>=2: {cf_meta}")
+                    if not cf.get("opaqueCorners"):
+                        raise AssertionError(f"Expected opaqueCorners=true for {mode}: {cf}")
+                    csd_rec = wait(lambda: next((w for w in json.loads(hypr("-j", "breezebars-csd", instance=signature))["windows"]
+                        if w["pid"] == child.pid and w["ready"] and w["shadow"] == "shadow-only"), None), f"Expected shadow-only for {mode}")
+                    if csd_rec["visible"] or sum(csd_rec["borders"].values()):
+                        raise AssertionError(f"Unexpected server bar on resize-inset {mode}")
+                    cl = next(c for c in json.loads(hypr("-j", "clients", instance=signature)) if c["pid"] == child.pid)
+                    cx, cy = int(cl["at"][0]), int(cl["at"][1]); cw, ch = int(cl["size"][0]), int(cl["size"][1])
+                    if (cw, ch) != (400, 280):
+                        raise AssertionError(f"Wrong window size for {mode}: {(cw, ch)}")
+                    on = capture(f"resize-{mode}-on")
+                    hypr("eval", 'hl.window_rule({name="resize-inset-shadow-off",match={class="^bwm-resize-inset$"},no_shadow=true})', instance=signature)
+                    off = capture(f"resize-{mode}-off")
+                    hypr("eval", 'hl.window_rule({name="resize-inset-shadow-off",match={class="^bwm-resize-inset$"},no_shadow=false})', instance=signature)
+                    px, py = int(round(cx * sc)), int(round(cy * sc))
+                    pw, ph = int(round(cw * sc)), int(round(ch * sc))
+                    # Alignment: interior edges match BLUE; outside does not.
+                    inner = off.getpixel((px + int(round(12 * sc)), py + int(round(12 * sc))))
+                    left_in = off.getpixel((px + 2, py + ph // 2))
+                    right_in = off.getpixel((px + pw - 3, py + ph // 2))
+                    left_out = off.getpixel((px - 3, py + ph // 2))
+                    if pdist(inner, BLUE) > 2 or pdist(left_in, BLUE) > 2 or pdist(right_in, BLUE) > 2:
+                        raise AssertionError(f"Content misaligned/missing in {mode}: inner={inner} left={left_in} right={right_in}")
+                    if pdist(left_out, BLUE) < 40:
+                        raise AssertionError(f"Inset leaked outside frame in {mode}: left_out={left_out}")
+                    # Rounded corners: all 4 outer corners clipped to background (not BLUE).
+                    corners = {
+                        "tl": off.getpixel((px, py)),
+                        "tr": off.getpixel((px + pw - 1, py)),
+                        "bl": off.getpixel((px, py + ph - 1)),
+                        "br": off.getpixel((px + pw - 1, py + ph - 1)),
+                    }
+                    for cname, cpx in corners.items():
+                        if pdist(cpx, BLUE) < 40:
+                            raise AssertionError(f"Corner {cname} remained square in {mode}: {cpx} vs BLUE {BLUE}")
+                    # External shadow from active KDecoration theme.
+                    delta = ImageChops.difference(on, off)
+                    delta.paste((0, 0, 0), (px, py, px + pw, py + ph))
+                    ext_px = sum(any(p) for p in delta.get_flattened_data())
+                    if ext_px < 100:
+                        raise AssertionError(f"No external theme shadow measured for {mode}: {ext_px}")
+                    report.setdefault("resizeInsetCases", []).append({
+                        "mode": mode, "size": [cw, ch], "clientFrame": cf,
+                        "shadowSource": csd_rec["shadow"], "corners": {k: list(v) for k, v in corners.items()},
+                        "externalShadowPixels": ext_px,
+                    })
+                    os.killpg(child.pid, signal.SIGTERM); child.wait(5)
         except Exception as error:
             report.update(passed=False,error=str(error))
             report["nestedLogTail"] = (root / "hypr.log").read_text(errors="replace")[-2500:] if (root / "hypr.log").exists() else ""

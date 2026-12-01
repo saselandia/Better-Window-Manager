@@ -137,8 +137,15 @@ end-4/illogical-impulse), con tres estilos que cambian todo el escritorio y las 
   a la corrección de textura: la optimización de oclusión descartaba fondo bajo la
   sombra derecha/inferior. Reproducido contra KWin con contenido opaco de tamaño de
   marco, error exterior 48/255. La corrección transforma imagen y región con la misma
-  caja; `surfaceRegionsVersion=1` la identifica. Comprobar adopción antes de darla por
-  activa; `client-buffer`, tamaños y las pruebas GTK sencillas no detectaban el fallo.
+  caja; `surfaceRegionsVersion=1` la identifica. Ya adoptada en sesión diaria limpia (§433)
+  tras descartar en el volcado `PID 563935` que el `SIGSEGV` al salir viniera de `breezebars`
+  (fue `Aquamarine::CDRMBackend::flushAsyncCommitEvents` en `exit()`). El usuario confirma
+  que Firefox ya muestra bien sus sombras, pero reporta esquinas cuadradas en apps CSD
+  Wayland con borde transparente de redimensionado (Claude, Antigravity). Corregido en §434–§435
+  (`resizeInsetVersion=2`): clasificación pura por protocolo (`classifyClientBuffer` con
+  tolerancia fraccionaria `1.25x`), recorte a `xdg_geometry` con redondeo del tema (incluidas
+  subsuperficies GPU de marco completo) y sombra `shadow-only` de la decoración activa;
+  adoptado y confirmado por el usuario en ambos monitores (`scale=1` y LG 4K `scale=1.25`).
 
 * **Desenfoque local de KWin (§415):** `KWinBlur.cpp` reproduce recorte lógico, kernels,
   redondeos, saturación y ruido nativos; prepara el fondo antes de `KdeShadow`, sin filtrar
@@ -8908,3 +8915,131 @@ git status; git log --oneline -5; git push origin main
   por lo que **esta corrección aún requiere cerrar sesión y volver a entrar**. No se
   hizo hot unload/load, no se reiniciaron apps ni Quickshell. Una sola instancia de
   compositor, configerrors vacío; AGENTS/CLAUDE idénticos y diff --check limpio.
+
+### 433. Diagnóstico del crash al cerrar sesión (`PID 563935`) y adopción de `surfaceRegionsVersion=1` (2026-12-01)
+
+* **Incidente comunicado:** tras instalar §432 (commit `74e3a97`) y cerrar sesión para
+  cargar `breezebars.so` (`1a45f729d5313ba0474108a0e90715e748fb355927beb831092ca44ffaed0692`),
+  el usuario observó un crash, pasó a `Ctrl+Alt+F2` e inició `hyprland` a mano en `tty2`.
+* **Hechos comprobados del volcado (`eu-stack` sobre `PID 563935`, 13:53:31):**
+  `SIGSEGV` (`SEGV_MAPERR`) en `exit()` → `__cxa_finalize` → `Aquamarine::CBackend::~CBackend()`
+  → `CDRMBackend::~CDRMBackend()` → `SDRMConnector::disconnect()` → `cancelAsyncOutput()`
+  → `flushAsyncCommitEvents()` dentro de `libaquamarine.so.14` (Aquamarine 0.15.1), con
+  `CDRMCommitThread` esperando en `pthread_cond_wait`. `breezebars.so` ya se había
+  descargado y **no figuraba en el mapa de memoria del proceso** en el momento del crash.
+  Descartado el hook `CSurfacePassElement::opaqueRegion()` de `ClientFrame.cpp` como causa
+  de este volcado (el mismo `SIGSEGV` al salir ya figuraba en `coredumpctl` el 30 nov y
+  hoy a las 13:30).
+* **Causa de la sesión sin panel en `tty2`:** a las 13:53:32 SDDM relanzó normalmente
+  `Hyprland --watchdog-fd 4` en `tty1` (`PID 601211`) con `bwm-plasma-host` (`PID 602444`)
+  y `breezebars` nuevo; al iniciar un segundo `hyprland` manual en `tty2` (`PID 606047`),
+  `plasma-host.py` vio el host vivo en `tty1` y no lanzó otro en `tty2`, además de quedar
+  dos `quickshell -n -c ii` en paralelo.
+* **Sesión limpia verificada (14:32–14:51):** el usuario reinició en una única sesión en
+  `tty1` (`PID 3200`), un solo `quickshell` (`PID 3303`), `bwm-plasma-host` (`PID 3787`) y
+  `bwm-decorator` (`PID 3547`). Cero coredumps nuevos desde 13:53:31 y `configerrors` vacío.
+  `breezebars-client-frame`: `surfaceRegionsVersion=1`, `supported=true`, `enabled=true`,
+  `adopted=6`, `rendered=298845`; `breezebars-shadows`: `x11Hints=true`. Firefox real
+  (`PID 7522`, 4 ventanas) en `shadow=client-buffer` con margen `(45, 45)`; Antigravity en
+  `client-buffer` `(10, 10)`; Steam, Vesktop y Codex (`Chatgpt`) en `shadow-only`; Signal,
+  Kitty y Spotify en `kind=kde, shadow=kde`.
+* **Pendiente:** inspección visual por el usuario del Firefox real con contenido y demás
+  ventanas superpuestas en esta sesión con `surfaceRegionsVersion=1` activo; no se da por
+  cerrada la paridad visual hasta comprobarlo.
+
+### 434. Esquinas cuadradas y sombra ausente en CSD Wayland con borde de redimensionado (`resizeInsetVersion=1`) (2026-12-01)
+
+* **Evidencia del usuario:** confirma que las sombras de Firefox ya se ven bien en la sesión
+  con `surfaceRegionsVersion=1`, aporta captura de referencia de KDE Plasma con Sweet
+  (CachyOS Hello + Firefox con sombra gorda de Breeze GTK; Dolphin SSD con marco/sombra
+  Aurorae Sweet-Dark), y señala un bug real en BWM: ventanas Electron/Chromium Wayland
+  (`com.anthropic.Claude`, `antigravity`) aparecen con bordes cuadrados y sin sombra.
+* **Causa medida sin listas de apps:** `com.anthropic.Claude` y `antigravity` (Electron
+  Wayland con `WaylandWindowDecorations` y `frame: false`) publican `xdg_geometry=(10,10,W,H)`
+  dentro de un buffer `(W+20, H+20)` para sus asas invisibles de redimensionado, con
+  `inset [-10..-1]` medido en Claude como `[0,0,0,0,0,0,0,0,0,2]` (sin sombra) y
+  `corner(0,0)==inner(5,5)` (esquinas cuadradas). Antes de esta corrección, cualquier
+  `g.x>0 || g.y>0` activaba `localBuffer` (`d.dontRound=true`) y desactivaba `m_shadowOnly`.
+  En contraste, el protocolo Wayland medido contra KWin real en GTK 3 Breeze (Firefox,
+  CachyOS Hello), GTK 3 Adwaita y GTK 4 Libadwaita demuestra que los clientes con sombra
+  exterior propia dejan una banda visual fuera de `effectiveInputRegion()` (35 px en Breeze
+  GTK, 13 px en Libadwaita) y excluyen las 4 esquinas de `opaqueRegion`.
+* **Auditoría de temas KDE instalados:** comprobados todos los paquetes globales
+  (`org.kde.breeze*`, `Nordic*`, `Se7enAero`, `Sweet*`) y Aurorae: ningún tema global
+  declara reglas por aplicación ni configura GTK; las diferencias entre apps en KDE Plasma
+  salen únicamente de los cuatro mecanismos estándar (KDecoration3/Aurorae para SSD,
+  `org_kde_kwin_shadow_manager`/`_KDE_NET_WM_SHADOW` para Plasma Style, tema GTK 3/4 con
+  colores de `bwm-gtk-colors` para GTK CSD, y respaldo BWM para CSD sin sombra propia).
+* **Implementación general (`CSDLogic.hpp`, `ClientFrame.{hpp,cpp}`, `barDeco.cpp`, `barRemote.cpp`):**
+  - `BwmCsd::classifyClientBuffer()` clasifica por protocolo Wayland en `None`,
+    `VisualShadow` (margen visual fuera de `input`, margen > 16 px, o esquinas excluidas de
+    `opaqueRegion` combinada de superficie+subsuperficies) y `ResizeInsetOnly` (margen ≤ 16 px
+    cubierto enteramente por `input` sin esquinas recortadas en `opaque`).
+  - En `ResizeInsetOnly`: se conservan estados xdg normales, adopción de tamaño y asas de
+    redimensionado de 10 px (`BwmClientFrameInput` + `surfaceAt`), pero el renderizado
+    recorta la superficie principal a `xdg_geometry` vía UV, alinea subsuperficies por
+    `-g.pos()`, aplica redondeo del tema activo (`dontRound=false`, incluida subsuperficie
+    GPU de marco completo y oclusión recortada en esquinas) y activa `m_shadowOnly` con la
+    sombra y el radio de la decoración KDecoration3/Aurorae activa (`barRemote.cpp` también
+    aplica `themeCornerRadius` a Wayland `m_shadowOnly` antes del primer `Geometry`).
+  - `breezebars-client-frame` expone `resizeInsetVersion=1` y por ventana `mode`, `surface`,
+    `input` y `opaqueCorners`.
+* **Pruebas:**
+  - 37 pruebas unitarias (`test_csd_detection`, `test_breezebars`, `test_bwm_decorator`,
+    `test_plasma_gtk`, incluidas 8 aserciones nuevas de `classifyClientBuffer`): OK.
+  - Nueva fixture Wayland real `tests/resize_inset_client.cpp` (`single` y `subsurface` tipo
+    Chromium Viz) en `src/breezebars/check-r6-nested.py --resize-inset` con `bwm-decorator`:
+    - `Sweet-Dark`: `renderChecksPassed=true`, `cleanupVerified=true`, 4 esquinas redondeadas,
+      sombra exterior `820`/`818` px (`sessionDifferences=["cursor"]`).
+    - `Breeze`: `renderChecksPassed=true`, `cleanupVerified=true`, 4 esquinas redondeadas,
+      sombra exterior `27013`/`27013` px (`sessionDifferences=["cursor"]`).
+    - `Se7enAero`: `passed=true`, `sessionUnchanged=true`, `cleanupVerified=true`, 4 esquinas
+      redondeadas, sombra exterior `2496`/`2498` px.
+  - Regresión GTK 3 Breeze + subsuperficie opaca + Firefox contra KWin (`check-r6-surfaces.py`,
+    escalas `1,2`, `build/resize-inset-check/csd-parity.json`): `renderChecksPassed=true`,
+    error `0/255` en los 14 casos exteriores y sombras laterales/inferiores de Firefox
+    (`pixelsAboveTwo=0`), `cleanupVerified=true`, `configErrors=""` (`sessionDifferences=["focus"]`).
+  - Regresión X11 (`check-r6-nested.py --xwayland` en `Sweet-Dark`, `build/resize-inset-check/x11-sweet.json`):
+    `passed=true`, `sessionUnchanged=true`, `cleanupVerified=true`.
+* **Despliegue:** `make -C src/breezebars install` atómico. SHA256
+  `afb473efa70f1906b6da0cd9f2ac4ba1b7e0fe2e07efcc0bb1c9acbea6faa647` idéntico en compilado,
+  candidato ensayado e instalado; sin símbolos GNU UNIQUE; `configerrors` vacío. No se usó
+  unload/load ni se tocaron procesos vivos. **Pendiente de próximo login** para adoptar
+  `resizeInsetVersion=1` y comprobar visualmente `Claude` y `Antigravity` en la sesión diaria.
+
+### 435. Diálogo vacío de `killDialog.qml` y `ResizeInsetOnly` a escala fraccionaria `1.25` (`resizeInsetVersion=2`) (2026-12-01)
+
+* **Comprobación de §434 tras el login:** el usuario confirma que las esquinas de Claude y
+  Antigravity ya se dibujan redondeadas en el monitor principal (`scale=1`, `resizeInsetVersion=1`
+  confirmado: `Claude` y `Antigravity` en `mode="resize-inset"`, `shadow="shadow-only"`;
+  `Firefox` en `mode="visual-shadow"`, `shadow="client-buffer"`). Sin embargo, reporta dos fallos:
+  1. Al entrar aparece una ventana vacía «Kill conflicting programs?» sin listar ningún programa.
+  2. Al mover `Antigravity` al monitor secundario (LG 4K, `scale=1.25`), sus bordes vuelven a
+     ponerse cuadrados.
+* **Causa y arreglo de `killDialog.qml`:** arrancaba con `visible: true` y `conflictCount: 0`;
+  cuando `bwm-shell-conflicts.py` devolvía `{"trays": null, "notifications": null}`,
+  `onConflictCountChanged` nunca se disparaba y la ventana vacía quedaba abierta. Ahora inicia
+  con `visible: false`, realiza una única consulta a `bwm-shell-conflicts.py`, sólo se muestra si
+  `conflictCount > 0` y cierra con `Qt.quit()` si no hay conflictos. Comprobado en vivo:
+  `qs -p killDialog.qml` termina inmediatamente con código `0` sin abrir ventana.
+* **Causa y arreglo de escala fraccionaria / cambio de monitor (`resizeInsetVersion=2`):**
+  - `CSDLogic.hpp::classifyClientBuffer`: tolerancia de `2.0` px en `hasVisualOutsideInput`
+    (antes `0.5` px) para absorber redondeos de 1 px entre `wl_region` entero y `wp_viewport`
+    a escala `1.25` sin reclasificar falsamente como `VisualShadow`.
+  - `ClientFrame.cpp::bufferMetrics`: muestrea `opaqueCorners` a `1 px` interior cuando
+    `g.w>=4 && g.h>=4` para que un redondeo de 1 px en el borde derecho/inferior no invalide
+    las esquinas opacas (GTK 3 con radio 5 px y Libadwaita con radio 15 px siguen quedando fuera).
+  - `ClientFrame.cpp::textureBox`: tolerancia `<= 2.5` px en `coversFrame` para subsuperficies
+    GPU a escala fraccionaria.
+  - `barRemote.cpp::syncRemote`: llama a `updateContentRounding()` cuando cambia `scale` al
+    cruzar de monitor (`1.0 ↔ 1.25`).
+* **Pruebas y despliegue:** 10/10 pruebas en `tests/test_csd_detection.py` (incluyendo caso de
+  redondeo fraccionario `1.25x`), más ensayo gráfico `check-r6-nested.py --scale 1.25 --resize-inset`
+  en `Sweet-Dark` (`build/resize-inset-check/sweet-125.json`): `renderChecksPassed=true`,
+  `cleanupVerified=true`, 4 esquinas redondeadas en `single` y `subsurface`, sombra exterior
+  `2008` px. Instalado atómicamente con `make -C src/breezebars install` (SHA256
+  `4618d8341e75527004575b899cd7abd50b886d5b1a5903bedebeec40be31ada2`, sin `GNU_UNIQUE`,
+  `configerrors` vacío). **Confirmado en sesión diaria tras reiniciar:** `resizeInsetVersion=2`
+  activo sin `killDialog` vacío, 37/37 pruebas unitarias (`breezebars`/`CSD`/`decorator`/`GTK`)
+  + 48/48 pruebas de compatibilidad de temas Plasma/puente KDE OK, y el usuario confirma que
+  `Antigravity` mantiene las esquinas redondeadas al pasar al monitor LG 4K (`scale=1.25`).

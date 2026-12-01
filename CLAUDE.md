@@ -693,6 +693,13 @@ siendo el nombre del escritorio original que imita Breeze.
   con su caja de textura, no sólo la imagen. Si conservan el origen anterior, recortan
   la sombra derecha/inferior en rectángulos. Probar contenido opaco de tamaño de marco;
   un marcador pequeño y comprobar sólo tamaños de Firefox no detectan este fallo.
+  Margen sólo de redimensionado (§434): no tratar cualquier `g.x>0 || g.y>0` como sombra
+  del cliente; Electron/Chromium `frame:false` añade 10 px transparentes de resize border
+  cubiertos por `inputRegion` con esquinas cuadradas. `classifyClientBuffer()` separa
+  `VisualShadow` (margen fuera de input, >16 px o esquinas fuera de `opaqueRegion`) de
+  `ResizeInsetOnly` (mantiene asas de entrada, recorta a `xdg_geometry` con redondeo del
+  tema en superficie y subsuperficie GPU de marco completo, y activa `m_shadowOnly`);
+  `resizeInsetVersion=1` lo identifica al adoptarse en el próximo login.
   Las barras son `WP` sobre `UniquePtr`: recorrerlas con `get()`, nunca `lock()`. Al terminar,
   retirar también decoraciones de ventanas cerradas retenidas por render/snapshot, observables
   desde esas barras aunque ya no estén en WindowState; sus vtables no pueden sobrevivir al plugin.

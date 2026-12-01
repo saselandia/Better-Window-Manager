@@ -294,6 +294,7 @@ intensidades por nombre de tema. El origen depende del tipo de marco:
 | :--- | :--- | :--- |
 | Decoración del servidor (SSD) | KDecoration3/Aurorae seleccionado y sus recursos/estados originales | Sweet/Nordic ensayados frente a KWin a escalas 1/2, error máximo 1/255; otros plugins dependen de su compatibilidad con el auxiliar |
 | Marco propio que incluye sombra (CSD Wayland) | Buffer del cliente, conservando su margen | GTK3 Breeze contrastado con el recurso de la VM; el tema GTK es un componente separado del global |
+| CSD Wayland con borde sólo de redimensionado (sin sombra propia) | Recorte a `xdg_geometry` + radio y sombra de la decoración activa (`ResizeInsetOnly`, §434) | Clasificación por protocolo (`input`/`opaque`/margen ≤ 16 px), sin listas de apps; mantiene las asas de redimensionado de 10 px y redondea subsuperficies de marco completo |
 | CSD sin sombra propia, Wayland o X11 | Respaldo de BWM con la sombra de la decoración elegida, donde procede | Decisión por protocolo, márgenes y tipo; extensión de BWM, sin listas de aplicaciones |
 | CSD X11 con márgenes GTK positivos | Buffer de la propia aplicación | Se evita una segunda sombra; los márgenes a cero se distinguen de los positivos |
 | Hints de sombra X11 | Ocho pixmaps originales de `_KDE_NET_WM_SHADOW` | Lectura asíncrona acotada y composición compartida con Wayland, a partir de §431; necesita cargar el plugin nuevo al iniciar sesión |
