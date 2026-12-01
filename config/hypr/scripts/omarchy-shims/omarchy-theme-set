@@ -6,4 +6,9 @@ if [[ -z "${1:-}" || "$1" == "-h" || "$1" == "--help" ]]; then
 fi
 
 THEME="$1"
-python3 "$HOME/.config/hypr/scripts/bwm_omarchy.py" set-theme "$THEME"
+STATE_DIR="$HOME/.local/state/bwm/omarchy"
+mkdir -p "$STATE_DIR"
+REQ_TOKEN="$(date +%s%N)-$$"
+TMP_REQ="$STATE_DIR/.req-$REQ_TOKEN"
+printf '%s\n' "$REQ_TOKEN" > "$TMP_REQ" && mv -f "$TMP_REQ" "$STATE_DIR/theme.req"
+exec env BWM_RETRO_REQ="$REQ_TOKEN" python3 "$HOME/.config/hypr/scripts/bwm_omarchy.py" set-theme "$THEME"

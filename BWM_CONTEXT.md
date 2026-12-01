@@ -9259,3 +9259,57 @@ git status; git log --oneline -5; git push origin main
   **mismo PID de `quickshell -c ii` (`445100`) en todas**, con el dueño correcto de
   `org.freedesktop.Notifications` en cada skin (`swaync`, `omarchyNotificationsHost.qml`,
   `bwm-plasma-host`) y **98/98 pruebas unitarias OK**.
+
+### 441. Cambio de wallpaper inmediato al cambiar de tema en Retro (`Alt+R`) (2026-12-02)
+
+* **Causa del retraso:** al cambiar de tema en Retro (`omarchy-theme-set` → `bwm_omarchy.py`
+  → `set-wallpaper.sh`):
+  1. `set-wallpaper.sh` ejecutaba `swww img "$STILL" --transition-type none` de forma síncrona
+     antes de enviar el IPC a `OmarchyBackground`: para un WebP 8K de Omarchy (`8192×4608`
+     en `tokyo-night`) bloqueaba **`1089 ms`** pintando una capa tapada por Quickshell.
+  2. `apply_retro_static_theme()` llamaba `_link_background(wp)` antes de `set-wallpaper.sh`,
+     pisando `PREVIOUS_BG` con el nuevo wallpaper y forzando a `OmarchyBackground` a
+     decodificar el fondo nuevo dos veces sin transición real.
+  3. Además invocaba `bwm-video-wallpaper intro-for` (+87 ms sin `owed`) y relanzaba
+     `bwm-theme-manager.py apply-wallpaper-colors` en otro proceso Python duplicando reloads.
+  4. En temas con fondos 6K–8K o JPG grandes (`tokyo-night` 8192×4608, `jade-horse`
+     6688×3764, `starship` 6016×3384, `lupine` 6000×4000, `gruvbox` 3.9 MB),
+     `OmarchyBackground.qml` tenía `cache: false` y `mipmap: true` en `oldFrame` e
+     `incomingFrame`, y borraba `nativeSizes` al terminar cada transición: eso forzaba hasta
+     **3 decodificaciones completas** (6 entre ambos monitores) + nuevo `magick identify` en
+     cada cambio de tema.
+* **Corrección (y carreras al cambiar muy rápido de tema):**
+  - `config/hypr/scripts/omarchy-shims/omarchy-theme-set`: estampa atómicamente el token de
+    petición en `~/.local/state/bwm/omarchy/theme.req` antes incluso de arrancar Python
+    (`exec env BWM_RETRO_REQ=...`), evitando que procesos Python arrancados con 40–50 ms de
+    diferencia se adelanten entre sí al iniciar.
+  - `config/hypr/scripts/bwm_omarchy.py`: consume `BWM_RETRO_REQ` (o publica token nuevo si se
+    invoca directo), serializa el relevo atómico de enlace + IPC `background transition` (~20 ms)
+    bajo `bg.lock` y la aplicación de paletas bajo `apply.lock` descartando al instante peticiones
+    superadas (también al pasar a `dynamic`), protege `config-retro.json` con `bwm-wallpaper.lock`
+    y usa temporales con PID en `_write_if_changed`.
+  - `config/hypr/scripts/set-wallpaper.sh`: en `default`/Retro, `swww img` corre desacoplado
+    (`setsid -f`) pero serializado bajo `swww.lock` con re-comprobación de `theme.req` antes y
+    después del candado (impide que un WebP 8K viejo de `swww` pise a un tema más reciente);
+    salta `ln -sfn` cuando `BWM_RETRO_BG_SENT=1` y aborta enseguida si `BWM_RETRO_REQ` quedó
+    superado; `intro-for` sólo se invoca si `owed` existe.
+  - `config/quickshell/ii/modules/ii/omarchyBackground/OmarchyBackground.qml`:
+    - `cache: true` (sin `mipmap: true` en 1:1) en `oldFrame` e `incomingFrame`, y conserva hasta
+      128 entradas en `nativeSizes` con prioridad LIFO en `sizeQueue`.
+    - Fija `revealProgress = 0` y limpia `panel.maskReady = false` **antes** de asignar
+      `incomingBackground = path`, e invoca `panel.maybeStartReveal()` explícitamente después:
+      antes, con `cache: true`, una imagen ya en caché pasaba a `Image.Ready` síncronamente
+      mientras `revealProgress` aún era `1`, haciendo que `maybeStartReveal()` saliera sin iniciar
+      la transición y dejando congelado el wallpaper del tema anterior en `oldFrame`.
+    - Usa siempre `displayedBackground || fromPath` como `oldBackground`, corta sin animación si
+      se vuelve en caliente al fondo ya mostrado (`A → B → A`), y añade `revealStallTimer` (1,5 s)
+      de respaldo para que un fondo roto nunca bloquee `oldFrame`.
+  - **Sin tocar ningún tema de Omarchy** (regla 11).
+* **Comprobación:** estrés real en sesión Retro con 4 ráfagas paralelas rápidas (7 temas pesados
+  6K/8K a 50 ms: `827 ms` OK; 5 revisitas cacheadas a 40 ms: `893 ms` OK; ida y vuelta `A→B→A` a
+  30 ms: `505 ms` OK; 7 temas seguidos a 15 ms: `559 ms` OK) verificando `theme.name`, symlink de
+  Omarchy, `current_wallpaper`, `config-retro.json` y `swww query` al final de cada ráfaga; cambio
+  individual `tokyo-night` (8K) `558 ms`, `ristretto` `562 ms`; 0 errores nuevos en
+  `quickshell-session.log` y `hyprctl configerrors` vacío; `bash -n`, `py_compile`,
+  `test_retro_wallpapers.py` (13/13 OK), `test_skin_switch.py` y `test_skins.py` (16/16 OK).
+  Confirmado por el usuario en `Alt+R`.

@@ -147,5 +147,40 @@ print("ok")
         subprocess.run(["magick", "identify", row[1]], check=True, capture_output=True)
 
 
+class RapidThemeSwitchTest(unittest.TestCase):
+    def test_request_tokens_supersede_older_requests(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder)
+            req_file = state / "theme.req"
+            with patch.object(picker.omarchy, "RETRO_STATE_DIR", state), \
+                 patch.object(picker.omarchy, "RETRO_REQ_FILE", req_file), \
+                 patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("BWM_RETRO_REQ", None)
+                t1 = picker.omarchy._acquire_retro_req()
+                self.assertTrue(picker.omarchy._is_latest_retro_req(t1))
+                t2 = picker.omarchy._acquire_retro_req()
+                self.assertFalse(picker.omarchy._is_latest_retro_req(t1))
+                self.assertTrue(picker.omarchy._is_latest_retro_req(t2))
+
+    def test_preset_token_is_consumed_without_overwriting_newer_req(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder)
+            req_file = state / "theme.req"
+            req_file.write_text("newer-token\n", encoding="utf-8")
+            with patch.object(picker.omarchy, "RETRO_STATE_DIR", state), \
+                 patch.object(picker.omarchy, "RETRO_REQ_FILE", req_file), \
+                 patch.dict(os.environ, {"BWM_RETRO_REQ": "older-token"}, clear=False):
+                tok = picker.omarchy._acquire_retro_req()
+                self.assertEqual(tok, "older-token")
+                self.assertFalse(picker.omarchy._is_latest_retro_req(tok))
+                self.assertEqual(req_file.read_text(encoding="utf-8").strip(), "newer-token")
+
+    def test_omarchy_background_resets_reveal_progress_before_incoming_path(self):
+        qml = (ROOT / "config/quickshell/ii/modules/ii/omarchyBackground/OmarchyBackground.qml").read_text(encoding="utf-8")
+        body = qml.split("function transitionBackground", 1)[1].split("function setPendingTheme", 1)[0]
+        self.assertLess(body.index("revealProgress = 0"), body.index("incomingBackground = path"))
+        self.assertIn("revealStallTimer.restart()", body)
+
+
 if __name__ == "__main__":
     unittest.main()

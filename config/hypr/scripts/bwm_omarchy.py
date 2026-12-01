@@ -332,7 +332,7 @@ def _write_if_changed(path: Path, content: str) -> bool:
     except Exception:
         pass
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".bwm-tmp")
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.bwm-tmp")
     tmp.write_text(content, encoding="utf-8")
     os.replace(tmp, path)
     return True
@@ -819,19 +819,24 @@ def complete_colors(raw: dict) -> dict:
     return c
 
 def update_retro_config_json(mode: str, name: str):
+    import fcntl
     targets = [CONFIG_RETRO_JSON]
     if REPO_CONFIG_RETRO_JSON.is_file() and REPO_CONFIG_RETRO_JSON != CONFIG_RETRO_JSON:
         targets.append(REPO_CONFIG_RETRO_JSON)
-    for cfg_path in targets:
-        try:
-            if cfg_path.is_file():
-                data = json.loads(cfg_path.read_text(encoding="utf-8"))
-                app = data.setdefault("appearance", {})
-                app["retroThemeMode"] = mode
-                app["retroThemeName"] = name
-                _write_if_changed(cfg_path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-        except Exception as e:
-            print(f"[Warning] Error actualizando {cfg_path}: {e}", file=sys.stderr)
+    cache_dir = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache"))
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    with open(cache_dir / "bwm-wallpaper.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for cfg_path in targets:
+            try:
+                if cfg_path.is_file():
+                    data = json.loads(cfg_path.read_text(encoding="utf-8"))
+                    app = data.setdefault("appearance", {})
+                    app["retroThemeMode"] = mode
+                    app["retroThemeName"] = name
+                    _write_if_changed(cfg_path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+            except Exception as e:
+                print(f"[Warning] Error actualizando {cfg_path}: {e}", file=sys.stderr)
 
 def _secondary(colors: dict) -> str:
     """Second colour of the Hyprland border gradient (the wallpaper's secondary in dynamic mode)."""
@@ -1106,6 +1111,31 @@ def _still(path: str) -> str:
     return out or path
 
 
+RETRO_STATE_DIR = HOME / ".local" / "state" / "bwm" / "omarchy"
+RETRO_REQ_FILE = RETRO_STATE_DIR / "theme.req"
+RETRO_BG_LOCK = RETRO_STATE_DIR / "bg.lock"
+RETRO_APPLY_LOCK = RETRO_STATE_DIR / "apply.lock"
+
+
+def _publish_retro_req() -> str:
+    import uuid
+    RETRO_STATE_DIR.mkdir(parents=True, exist_ok=True)
+    token = uuid.uuid4().hex
+    tmp = RETRO_STATE_DIR / f".req-{token}"
+    tmp.write_text(token, encoding="utf-8")
+    os.replace(tmp, RETRO_REQ_FILE)
+    return token
+
+
+def _is_latest_retro_req(token: str) -> bool:
+    if not token:
+        return True
+    try:
+        return RETRO_REQ_FILE.read_text(encoding="utf-8").strip() == token
+    except OSError:
+        return True
+
+
 def _link_background(wp: str):
     if not wp:
         return
@@ -1123,9 +1153,27 @@ def _link_background(wp: str):
 def _notify(body: str):
     _detached(f'notify-send -a "BWM Theme" -i preferences-desktop-theme "Tema Retro" "{body}"')
 
+def _qt_has_webp() -> bool:
+    return any((Path(d) / "imageformats" / "libqwebp.so").exists()
+               for d in ("/usr/lib64/qt6/plugins", "/usr/lib/qt6/plugins", "/usr/lib/x86_64-linux-gnu/qt6/plugins"))
+
+
+def _acquire_retro_req() -> str:
+    """Use the pre-stamped token from omarchy-theme-set if present (stamped before Python startup),
+    otherwise publish a fresh token."""
+    preset = os.environ.pop("BWM_RETRO_REQ", "").strip()
+    if preset:
+        return preset
+    return _publish_retro_req()
+
+
 def apply_retro_static_theme(theme_name: str, set_wallpaper: bool = True, notify: bool = False) -> dict:
     """Applies one of the curated static Omarchy themes."""
+    import fcntl
     theme_dir = theme_directory(theme_name)
+    req_token = _acquire_retro_req() if set_wallpaper else ""
+    if req_token and not _is_latest_retro_req(req_token):
+        return {}
 
     try:
         with open(theme_dir / "colors.toml", "rb") as f:
@@ -1137,21 +1185,65 @@ def apply_retro_static_theme(theme_name: str, set_wallpaper: bool = True, notify
     if (theme_dir / "light.mode").is_file() and "mode" not in raw_colors:
         raw_colors["mode"] = "light"
     colors = complete_colors(raw_colors)
-    set_retro_mode_state("static", theme_name)
-    update_retro_config_json("static", theme_name)
-    display_name = theme_name.replace("-", " ").title()
+    if req_token and not _is_latest_retro_req(req_token):
+        return colors
 
+    display_name = theme_name.replace("-", " ").title()
     wp = _theme_wallpaper(theme_dir) if set_wallpaper else ""
     if wp:
-        # set-wallpaper.sh also updates the lock screen and the Retro profile, and applies this
-        # palette itself (static mode keeps it): one pass instead of two
-        _link_background(wp)
-        subprocess.run([str(CONFIG_DIR / "hypr" / "scripts" / "set-wallpaper.sh"), wp], check=False,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if notify:
+        still_wp = _still(wp)
+        bg_sent = False
+        RETRO_STATE_DIR.mkdir(parents=True, exist_ok=True)
+        # Micro-lock sólo para el relevo atómico de enlace + IPC (~20 ms):
+        # garantiza que al cambiar muy rápido de tema siempre gane el último elegido.
+        with open(RETRO_BG_LOCK, "w") as lock_fd:
+            fcntl.flock(lock_fd, fcntl.LOCK_EX)
+            if not _is_latest_retro_req(req_token):
+                return colors
+            set_retro_mode_state("static", theme_name)
+            update_retro_config_json("static", theme_name)
+            prev_bg = ""
+            try:
+                if OMARCHY_CURRENT_BG_LINK.exists() or OMARCHY_CURRENT_BG_LINK.is_symlink():
+                    prev_bg = str(OMARCHY_CURRENT_BG_LINK.resolve())
+            except OSError:
+                prev_bg = ""
+            can_send_direct = (
+                not _is_video(wp)
+                and not OWED.exists()
+                and (not still_wp.lower().endswith(".webp") or _qt_has_webp())
+            )
+            if can_send_direct:
+                _link_background(wp)
+                ipc_cmd = (["quickshell", "-c", "ii", "ipc", "call", "background", "setInstant", still_wp]
+                           if bwm_transition.switching()
+                           else ["quickshell", "-c", "ii", "ipc", "call", "background", "transition", prev_bg, still_wp])
+                try:
+                    bg_sent = subprocess.run(ipc_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                             timeout=0.8, check=False).returncode == 0
+                except subprocess.SubprocessError:
+                    bg_sent = False
+
+        if not _is_latest_retro_req(req_token):
+            return colors
+
+        env = dict(os.environ, BWM_TARGET_SKIN="retro", BWM_SKIP_RETRO_PALETTE="1",
+                   BWM_RETRO_BG_SENT="1" if bg_sent else "0", BWM_RETRO_REQ=req_token)
+        subprocess.Popen([str(CONFIG_DIR / "hypr" / "scripts" / "set-wallpaper.sh"), wp],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, start_new_session=True)
+
+        # Serializar la aplicación de plantillas y descartar trabajos superados por otro clic rápido.
+        with open(RETRO_APPLY_LOCK, "w") as apply_lock:
+            fcntl.flock(apply_lock, fcntl.LOCK_EX)
+            if not _is_latest_retro_req(req_token):
+                return colors
+            apply_retro_palette_colors(colors, still_wp)
+        if notify and _is_latest_retro_req(req_token):
             _notify(f"Tema estático: {display_name}")
         return colors
 
+    set_retro_mode_state("static", theme_name)
+    update_retro_config_json("static", theme_name)
     try:
         wp = (HOME / ".cache" / "current_wallpaper").read_text(encoding="utf-8").strip()
     except Exception:
@@ -1164,8 +1256,17 @@ def apply_retro_static_theme(theme_name: str, set_wallpaper: bool = True, notify
 
 def apply_retro_dynamic_theme(wallpaper: str = "", notify: bool = False) -> dict:
     """Applies dynamic theme extracted from the wallpaper."""
-    set_retro_mode_state("dynamic", "dynamic")
-    update_retro_config_json("dynamic", "dynamic")
+    import fcntl
+    req_token = _acquire_retro_req()
+    if not _is_latest_retro_req(req_token):
+        return {}
+    RETRO_STATE_DIR.mkdir(parents=True, exist_ok=True)
+    with open(RETRO_BG_LOCK, "w") as lock_fd:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        if not _is_latest_retro_req(req_token):
+            return {}
+        set_retro_mode_state("dynamic", "dynamic")
+        update_retro_config_json("dynamic", "dynamic")
 
     wp = wallpaper
     if not wp:
@@ -1186,10 +1287,18 @@ def apply_retro_dynamic_theme(wallpaper: str = "", notify: bool = False) -> dict
 
     colors = build_colors(palette)
 
-    _link_background(wp)
+    with open(RETRO_BG_LOCK, "w") as lock_fd:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        if not _is_latest_retro_req(req_token):
+            return colors
+        _link_background(wp)
 
-    apply_retro_palette_colors(colors, still)
-    if notify:
+    with open(RETRO_APPLY_LOCK, "w") as apply_lock:
+        fcntl.flock(apply_lock, fcntl.LOCK_EX)
+        if not _is_latest_retro_req(req_token):
+            return colors
+        apply_retro_palette_colors(colors, still)
+    if notify and _is_latest_retro_req(req_token):
         _notify("Paleta dinámica sacada del fondo")
     return colors
 
@@ -1203,6 +1312,9 @@ def _bwm_theme() -> str:
 def set_theme(target: str):
     """omarchy-theme-set: a curated theme or "dynamic". Outside Retro the Retro palette would
     recolour every app of the active theme, so the choice is stored and BWM switches to Retro."""
+    preset = os.environ.get("BWM_RETRO_REQ", "").strip()
+    if preset and not _is_latest_retro_req(preset):
+        return
     if target != "dynamic":
         theme_directory(target)
     if _bwm_theme() == "retro":

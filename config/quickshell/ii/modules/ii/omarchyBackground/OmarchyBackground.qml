@@ -131,11 +131,15 @@ Item {
 
     revealAnimation.stop()
     revealGraceTimer.stop()
+    revealStallTimer.stop()
     finishingTransition = false
 
     // Video frames are not fed through the image-only reveal stack. Switching
     // instantly also avoids decoding two full videos during a transition.
-    if (instant || !displayedBackground || isVideo(path) || isVideo(displayedBackground)) {
+    // Likewise, switching rapidly back to what is already displayed on base
+    // needs no reveal over itself.
+    if (instant || !displayedBackground || isVideo(path) || isVideo(displayedBackground)
+        || (path === displayedBackground && finalPath === displayedBackground)) {
       oldBackground = ""
       incomingBackground = ""
       preparedBackground = ""
@@ -144,9 +148,20 @@ Item {
       return
     }
 
-    oldBackground = fromPath || displayedBackground
-    incomingBackground = path
+    // Set revealProgress = 0 and clear panel.maskReady BEFORE assigning
+    // incomingBackground: with cache:true, a cached image hits Image.Ready
+    // synchronously on source change (or stays Image.Ready across rapid
+    // cached switches), and maybeStartReveal() checks revealProgress < 1.
+    oldBackground = displayedBackground || fromPath
     revealProgress = 0
+    for (var panel of backgrounds.instances) {
+      panel.maskReady = false
+    }
+    incomingBackground = path
+    revealStallTimer.restart()
+    for (var panel2 of backgrounds.instances) {
+      panel2.maybeStartReveal()
+    }
   }
 
   function setPendingTheme(colorsB64, shellB64) {
@@ -199,6 +214,7 @@ Item {
   function beginReveal() {
     if (!incomingBackground || revealStartedVersion === backgroundVersion) return
     revealGraceTimer.stop()
+    revealStallTimer.stop()
     revealStartedVersion = backgroundVersion
     for (var panel of backgrounds.instances) {
       if (panel.incomingReady()) panel.maskReady = true
@@ -231,8 +247,11 @@ Item {
   }
 
   function requestNativeSize(path) {
-    if (!path || isVideo(path) || nativeSizes[path] !== undefined || sizeQueue.indexOf(path) !== -1) return
-    sizeQueue = sizeQueue.concat([path])
+    if (!path || isVideo(path) || nativeSizes[path] !== undefined) return
+    // Prioritise the newest requested path so rapid theme switches never wait
+    // behind superseded themes in sizeQueue.
+    var filtered = sizeQueue.filter(function(queued) { return queued !== path })
+    sizeQueue = [path].concat(filtered)
     probeNextSize()
   }
 
@@ -243,9 +262,11 @@ Item {
     sizeProbe.running = true
   }
 
-  // Each theme switch names fresh snapshot paths, so keep only the sizes of
-  // the wallpapers still in play.
+  // Keep probed native sizes (capped) so switching back to a visited theme starts
+  // decoding immediately without spawning another `magick identify` process.
   function pruneNativeSizes() {
+    var keys = Object.keys(nativeSizes)
+    if (keys.length <= 128) return
     var kept = {}
     var paths = [displayedBackground, incomingBackground, oldBackground, preparedBackground]
     for (var i = 0; i < paths.length; i++) {
@@ -348,6 +369,25 @@ Item {
     interval: 250
     repeat: false
     onTriggered: root.beginReveal()
+  }
+
+  // Safety net: if an incoming frame fails to decode or stalls during rapid
+  // switches, never leave oldFrame stuck over the desktop.
+  Timer {
+    id: revealStallTimer
+    interval: 1500
+    repeat: false
+    onTriggered: {
+      if (!root.incomingBackground || root.revealStartedVersion === root.backgroundVersion) return
+      root.displayedBackground = root.currentBackground && !root.isVideo(root.currentBackground)
+        ? root.currentBackground : root.incomingBackground
+      root.oldBackground = ""
+      root.incomingBackground = ""
+      root.preparedBackground = ""
+      root.finishingTransition = false
+      root.revealProgress = 1
+      root.applyPendingTheme()
+    }
   }
 
   Timer {
@@ -472,9 +512,8 @@ Item {
         sourceSize.height: decode.height
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
-        cache: false
+        cache: true
         smooth: true
-        mipmap: true
         visible: root.oldBackground !== "" && root.revealProgress < 1
         onStatusChanged: panel.maybeStartReveal()
       }
@@ -506,9 +545,8 @@ Item {
           sourceSize.height: decode.height
           fillMode: Image.PreserveAspectCrop
           asynchronous: true
-          cache: false
+          cache: true
           smooth: true
-          mipmap: true
           onStatusChanged: panel.maybeStartReveal()
         }
       }
