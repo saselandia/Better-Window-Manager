@@ -30,6 +30,7 @@ class LaunchContextTest(unittest.TestCase):
         caller={'XDG_CONFIG_HOME':'/own/config','DBUS_SESSION_BUS_ADDRESS':'unix:path=/own/bus','QT_QPA_PLATFORM':'offscreen'}
         host={'XDG_CONFIG_HOME':'/temporary','XDG_DATA_DIRS':'/temporary/data','QT_PLUGIN_PATH':'/temporary/plugins',
               'QT_QPA_PLATFORMTHEME':'host-theme','BWM_R4_TASK_ACTIONS':'1','BWM_R4_OUTPUT':'private',
+              'BWM_R5_HYPR_RUNTIME':'/run/user/1000',
               'BWM_SKIN_SWITCH':'1','WAYLAND_SOCKET':'123','PATH':'/own/bin',context.VARIABLE:context.capture(caller)}
         restored=context.restore(host)
         self.assertEqual(restored,{**caller,'PATH':'/own/bin'})

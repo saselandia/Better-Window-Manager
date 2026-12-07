@@ -99,12 +99,13 @@ def recents(app_id: str, limit: int = 5) -> list[dict]:
 
 
 def open_with(app_id: str, uri: str) -> int:
+    scripts_dir = str(Path(__file__).resolve().parents[3] / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import bwm_session
     path = desktop_file(app_id)
-    if path:
-        return subprocess.Popen(["gio", "launch", str(path), uri], start_new_session=True,
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) and 0
-    return subprocess.Popen(["xdg-open", uri], start_new_session=True,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) and 0
+    cmd = ["gio", "launch", str(path), uri] if path else ["xdg-open", uri]
+    return 0 if bwm_session.spawn(cmd) else 1
 
 
 def main(argv=None) -> int:

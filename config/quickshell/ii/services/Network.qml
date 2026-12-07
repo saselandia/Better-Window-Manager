@@ -81,7 +81,8 @@ Singleton {
     }
 
     function openPublicWifiPortal() {
-        Quickshell.execDetached(["xdg-open", "https://nmcheck.gnome.org/"]) // From some StackExchange thread, seems to work
+        Quickshell.execDetached(["python3", Quickshell.env("HOME") + "/.config/hypr/scripts/bwm-launch-app.py",
+            JSON.stringify({command: ["xdg-open", "https://nmcheck.gnome.org/"]})]) // From some StackExchange thread, seems to work
     }
 
     function changePassword(network: WifiAccessPoint, password: string, username = ""): void {

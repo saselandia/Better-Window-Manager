@@ -5,7 +5,30 @@ bwm_settings_prefix="${XDG_DATA_HOME:-$HOME/.local/share}/bwm/systemsettings"
 export QT_PLUGIN_PATH="$bwm_settings_prefix/lib/qt6/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
 # Supported KAuthorized/Kiosk restrictions, scoped to this host process. No plugin deletion.
 bwm_settings_profile="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../settings-profile" && pwd)"
-export XDG_CONFIG_DIRS="$bwm_settings_profile:${XDG_CONFIG_DIRS:-/etc/xdg}"
+bwm_kdedefaults="${XDG_CONFIG_HOME:-$HOME/.config}/kdedefaults"
+bwm_cfg_dirs="${XDG_CONFIG_DIRS:-/etc/xdg}"
+if [[ -d "$bwm_kdedefaults" && ":$bwm_cfg_dirs:" != *":$bwm_kdedefaults:"* ]]; then
+    bwm_cfg_dirs="$bwm_kdedefaults:$bwm_cfg_dirs"
+fi
+export XDG_CONFIG_DIRS="$bwm_settings_profile:$bwm_cfg_dirs"
+# Protect against stale/login-shell environments (e.g. Gentoo /etc/env.d/98qt6ct
+# setting QT_QPA_PLATFORMTHEME=qt5ct) without overriding offscreen test runs.
+if [[ "${QT_QPA_PLATFORM:-}" != "offscreen" ]]; then
+    if [[ -z "${QT_QPA_PLATFORMTHEME:-}" || "${QT_QPA_PLATFORMTHEME:-}" == "qt5ct" || "${QT_QPA_PLATFORMTHEME:-}" == "qt6ct" ]]; then
+        if [[ -f /usr/lib64/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so || -f /usr/lib/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so ]]; then
+            export QT_QPA_PLATFORMTHEME=kde
+        fi
+    fi
+    bwm_style_root="${XDG_DATA_HOME:-$HOME/.local/share}/bwm/plugins"
+    if [[ -f "$bwm_style_root/generic/libbwmstylesync.so" ]]; then
+        if [[ ":${QT_PLUGIN_PATH:-}:" != *":$bwm_style_root:"* ]]; then
+            export QT_PLUGIN_PATH="${QT_PLUGIN_PATH:+$QT_PLUGIN_PATH:}$bwm_style_root"
+        fi
+        if [[ ",${QT_QPA_GENERIC_PLUGINS:-}," != *",bwmstylesync,"* ]]; then
+            export QT_QPA_GENERIC_PLUGINS="${QT_QPA_GENERIC_PLUGINS:+$QT_QPA_GENERIC_PLUGINS,}bwmstylesync"
+        fi
+    fi
+fi
 # Opening a shared alias always selects its functional BWM or KDE replacement.
 case "${1:-}" in
     effects|kcm_kwin_effects|kcm_kwin_effects_x11|kcm_animations|kcm_animations_x11) shift; set -- kcm_bwm_effects "$@" ;;

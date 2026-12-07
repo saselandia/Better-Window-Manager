@@ -36,7 +36,7 @@ def restore(environment):
         else:
             raise ValueError('Invalid launch environment value')
     for key in tuple(result):
-        if key.startswith('BWM_R4_') or key in ('BWM_SKIN_SWITCH', 'WAYLAND_SOCKET'):
+        if key.startswith(('BWM_R4_', 'BWM_R5_')) or key in ('BWM_SKIN_SWITCH', 'WAYLAND_SOCKET'):
             result.pop(key, None)
     return result
 

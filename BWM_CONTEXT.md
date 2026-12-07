@@ -9581,3 +9581,31 @@ git status; git log --oneline -5; git push origin main
   `bad_variant_access` en `CHyprOpenGLImpl()`, GPU aún no lista): no relacionado con estos cambios.
 * **Pendiente:** comprobar tras el próximo inicio de sesión el maximizado desde Firefox/Claude/GTK,
   el cursor de los bordes de KDE y la barra flotante con el proveedor cargado.
+
+### 457. Entorno de aplicaciones lanzadas desde la barra de tareas de Breeze y otros lanzadores (2026-12-07)
+
+* **Síntoma:** al abrir Dolphin desde el botón anclado de la barra de tareas de Breeze se abría
+  en blanco con letras blancas (inutilizable), mientras que con `Alt+E` (`bwm-file-manager`)
+  abría con el tema BreezeDark correcto.
+* **Causa comprobada:** `plasma-host.py start` capturaba `BWM_R4_LAUNCH_CONTEXT` a partir del
+  `os.environ` del proceso **invocador** y además inyectaba todas las `native_launch.KEYS` de
+  ese invocador al lanzar `bwm-plasma-host --session`, sobrescribiendo el entorno vivo de
+  Hyprland. Cuando se cambiaba a Breeze desde el menú/selector de Retro (`Commons/Util.qml`
+  usaba `bash -lc`), en Gentoo `/etc/profile.env` (`/etc/env.d/98qt6ct`) sobrescribía
+  `QT_QPA_PLATFORMTHEME=qt5ct`, `XDG_CONFIG_DIRS=/etc/xdg` y `XDG_DATA_DIRS`. Así
+  `bwm-plasma-host` congelaba `qt5ct` + `/etc/xdg` en `BWM_R4_LAUNCH_CONTEXT` (y vaciaba
+  `QT_PLUGIN_PATH`/`QT_QPA_GENERIC_PLUGINS`). Al abrir cualquier app desde la barra de tareas,
+  `native-tasks.py` restauraba ese contexto envenenado y Dolphin mezclaba texto blanco de
+  `qt6ct` (`bwm.conf` oscuro) con fondos blancos por falta de `KDEPlasmaPlatformTheme6` y
+  `~/.config/kdedefaults`.
+* **Corrección:**
+  - `skins/plasma/scripts/plasma-host.py`: nuevo subcomando `exec-session` y `build_session_env()`.
+    `start_host()` delega a `bwm_session.spawn(["env", "-u", "BWM_SKIN_SWITCH", "-u", "WAYLAND_SOCKET", python, plasma-host.py, "exec-session"])` para capturar `BWM_R4_LAUNCH_CONTEXT` y ejecutar `bwm-plasma-host --session` desde el entorno real y vivo de Hyprland (conservando `QT_QPA_PLATFORMTHEME`, `XDG_CONFIG_DIRS`, `QT_PLUGIN_PATH`, `QT_QPA_GENERIC_PLUGINS` y overrides de `~/.config/bwm/user/*`).
+  - `skins/plasma/scripts/native_launch.py`: `restore()` también retira `BWM_R5_*` además de `BWM_R4_*`, `BWM_SKIN_SWITCH` y `WAYLAND_SOCKET`.
+  - Casos similares protegidos:
+    - `config/hypr/scripts/autostart.sh`: exporta también `QT_PLUGIN_PATH` y `QT_QPA_GENERIC_PLUGINS` a `dbus-update-activation-environment --systemd`.
+    - `skins/plasma/scripts/task-recents.py`: abre recientes mediante `bwm_session.spawn`.
+    - `skins/plasma/scripts/settings-native.sh`: recupera `~/.config/kdedefaults`, `QT_QPA_PLATFORMTHEME=kde` y `bwmstylesync` si se invoca desde un shell con `qt5ct`/`/etc/xdg` (sin interferir en `QT_QPA_PLATFORM=offscreen`).
+    - `config/quickshell/ii/Commons/Util.qml`: `execDetached` y `execArgv` dejan de usar `bash -lc` y lanzan mediante `bwm-launch-app.py` en el entorno vivo de Hyprland (manteniendo `~/.local/bin` en `PATH`).
+    - `DesktopMenu.qml`, `WallpaperPicker.qml`, `SidebarRightContent.qml`, `GlobalThemePicker.qml`, `LauncherSearch.qml`, `Network.qml`, `bwmWelcome.qml`: lanzan `xdg-open`, `bwm-terminal`, `open-settings.sh` y comandos de launcher vía `bwm-launch-app.py`.
+* **Comprobado:** tests nuevos y existentes en `tests/test_native_plasma_host.py`, `tests/test_r4_native_launch.py`, `tests/test_r3_native_settings.py`, `tests/test_file_manager.py`, el nuevo test de `Util.qml` en `tests/test_skin_runtime.py`, y prueba real `src/bwm-plasma-host/check-task-launch.py` (`passed: true`, `originalKdeApplicationLauncherJobVerified: true`). Quickshell recargó en caliente sin errores QML. `bwm-plasma-host` reiniciado en vivo invocando `start` bajo un entorno envenenado (`QT_QPA_PLATFORMTHEME=qt5ct XDG_CONFIG_DIRS=/etc/xdg QT_PLUGIN_PATH= QT_QPA_GENERIC_PLUGINS=`): PID 582058 (`ready: true`), y `native_launch.restore` sobre su `/proc/582058/environ` devuelve `QT_QPA_PLATFORMTHEME=kde`, `XDG_CONFIG_DIRS=/home/sasel/.config/kdedefaults:/etc/xdg`, `QT_PLUGIN_PATH=/home/sasel/.local/share/bwm/plugins`, `QT_QPA_GENERIC_PLUGINS=bwmstylesync`, `GTK_USE_PORTAL=1` y `XDG_DATA_DIRS` con flatpak. Pendiente confirmación visual del usuario abriendo Dolphin desde la barra de tareas. Sin commit ni push.

@@ -61,7 +61,7 @@ export QML_IMPORT_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/bwm/qml${QML_IMPORT
 
 # Actualizar entorno en systemd y dbus (también defaults/menús de KDE y LC_* de plasma-localerc).
 if command -v dbus-update-activation-environment >/dev/null 2>&1; then
-    dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP QT_QPA_PLATFORMTHEME GTK_USE_PORTAL XDG_CONFIG_DIRS XDG_MENU_PREFIX OMARCHY_PATH QML_IMPORT_PATH LC_NUMERIC LC_TIME LC_MONETARY LC_MEASUREMENT LC_COLLATE LC_ADDRESS LC_NAME LC_PAPER LC_TELEPHONE 2>/dev/null || true
+    dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP QT_QPA_PLATFORMTHEME QT_PLUGIN_PATH QT_QPA_GENERIC_PLUGINS GTK_USE_PORTAL XDG_CONFIG_DIRS XDG_MENU_PREFIX OMARCHY_PATH QML_IMPORT_PATH LC_NUMERIC LC_TIME LC_MONETARY LC_MEASUREMENT LC_COLLATE LC_ADDRESS LC_NAME LC_PAPER LC_TELEPHONE 2>/dev/null || true
 fi
 
 # The portal profile affects only xdg-desktop-portal, with preferences from the skin manifest.

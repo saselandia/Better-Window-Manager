@@ -216,6 +216,57 @@ def build_and_install() -> int:
     return install_binary()
 
 
+def build_session_env(base_env: dict[str, str]) -> dict[str, str]:
+    """Build bwm-plasma-host --session env from Hyprland's live child environment.
+
+    Capture BWM_R4_LAUNCH_CONTEXT from that live session environment (never from
+    whichever terminal, menu or shell invoked `plasma-host.py start`), so apps
+    launched from the task manager inherit Hyprland's real skin/user variables
+    (QT_QPA_PLATFORMTHEME, XDG_CONFIG_DIRS, QT_PLUGIN_PATH, QT_QPA_GENERIC_PLUGINS…).
+    """
+    session_env = dict(base_env)
+    for key in list(session_env):
+        if key.startswith(("BWM_R4_", "BWM_R5_")) or key in ("BWM_SKIN_SWITCH", "WAYLAND_SOCKET"):
+            session_env.pop(key, None)
+
+    xdg_config = str(Path(session_env.get("XDG_CONFIG_HOME") or (Path.home() / ".config")).resolve())
+    kdedefaults = str(Path(xdg_config) / "kdedefaults")
+    runtime_dir = session_env.get("XDG_RUNTIME_DIR") or str(RUNTIME_DIR)
+
+    dirs = [p for p in (session_env.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if p and p != kdedefaults]
+    host_config_dirs = ":".join([kdedefaults, *dirs])
+
+    host_env = dict(session_env)
+    host_env["QT_QPA_PLATFORM"] = "wayland"
+    host_env["QT_QPA_PLATFORMTHEME"] = "kde"
+    host_env["XDG_CONFIG_DIRS"] = host_config_dirs
+    host_env["BWM_R4_TASK_ACTIONS"] = "1"
+    host_env["BWM_R4_TASK_RUNTIME"] = runtime_dir
+    host_env["BWM_R4_TASK_CONFIG"] = xdg_config
+    host_env["BWM_R4_TASK_THUMBNAILS"] = "1"
+    host_env["BWM_R4_DESKTOP_ACTIONS"] = "1"
+    host_env["BWM_R4_DESKTOP_RUNTIME"] = runtime_dir
+    host_env["BWM_R4_DESKTOP_CONFIG"] = xdg_config
+    host_env["BWM_R5_HYPR_RUNTIME"] = runtime_dir
+
+    if str(SCRIPT_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPT_DIR))
+    import native_launch
+
+    host_env[native_launch.VARIABLE] = native_launch.capture(session_env)
+    return host_env
+
+
+def exec_session() -> int:
+    """Entry point spawned directly by Hyprland: capture live env and exec host."""
+    if not BINARY.is_file() or not os.access(BINARY, os.X_OK):
+        print(f"No existe el binario del anfitrión de Plasma: {BINARY}", file=sys.stderr)
+        return 1
+    host_env = build_session_env(os.environ)
+    os.execve(str(BINARY), [str(BINARY), "--session"], host_env)
+    return 1
+
+
 def start_host(force: bool = False) -> int:
     prof = os.environ.get("BWM_PROFILE") == "1"
     t0 = time.monotonic()
@@ -250,38 +301,17 @@ def start_host(force: bool = False) -> int:
         notify_quickshell_host(True)
     _p("notify-qs")
 
-    env = dict(os.environ)
-    env.pop("BWM_SKIN_SWITCH", None)
-    xdg_config = str(Path(env.get("XDG_CONFIG_HOME", Path.home() / ".config")).resolve())
-    kdedefaults = str(Path.home() / ".config" / "kdedefaults")
-    env["QT_QPA_PLATFORM"] = "wayland"
-    env["QT_QPA_PLATFORMTHEME"] = "kde"
-    env["XDG_CONFIG_DIRS"] = f"{kdedefaults}:/etc/xdg"
-    env["BWM_R4_TASK_ACTIONS"] = "1"
-    env["BWM_R4_TASK_RUNTIME"] = str(RUNTIME_DIR)
-    env["BWM_R4_TASK_CONFIG"] = xdg_config
-    env["BWM_R4_TASK_THUMBNAILS"] = "1"
-    env["BWM_R4_DESKTOP_ACTIONS"] = "1"
-    env["BWM_R4_DESKTOP_RUNTIME"] = str(RUNTIME_DIR)
-    env["BWM_R4_DESKTOP_CONFIG"] = xdg_config
-    env["BWM_R5_HYPR_RUNTIME"] = str(RUNTIME_DIR)
-
-    sys.path.insert(0, str(SCRIPT_DIR))
-    sys.path.insert(0, str(SCRIPT_DIR.parents[2] / "scripts"))
-    import native_launch
+    if str(SCRIPT_DIR.parents[2] / "scripts") not in sys.path:
+        sys.path.insert(0, str(SCRIPT_DIR.parents[2] / "scripts"))
     import bwm_session
-    env[native_launch.VARIABLE] = native_launch.capture(os.environ)
-    # A durable session process must belong to Hyprland's scope, not the terminal
-    # or assistant that activated it. Pass only launcher/host variables explicitly.
-    command = ["env", "-u", "BWM_SKIN_SWITCH", "-u", "WAYLAND_SOCKET"]
-    keys = set(native_launch.KEYS) | {key for key in env if key.startswith(("BWM_R4_", "BWM_R5_"))}
-    assignments = []
-    for key in sorted(keys):
-        if key in env:
-            assignments.append(f"{key}={env[key]}")
-        else:
-            command.extend(["-u", key])
-    command += assignments + [str(BINARY), "--session"]
+    # A durable session process must belong to Hyprland's scope and inherit Hyprland's
+    # live environment, never the stale/login-shell environment of whoever called `start`.
+    # `exec-session` runs inside Hyprland's child environment, captures BWM_R4_LAUNCH_CONTEXT
+    # from there, and execs `bwm-plasma-host --session` in place.
+    command = [
+        "env", "-u", "BWM_SKIN_SWITCH", "-u", "WAYLAND_SOCKET",
+        sys.executable, str(Path(__file__).resolve()), "exec-session",
+    ]
     if not bwm_session.spawn(command, str(LOG_FILE), allow_fallback=False):
         notify_quickshell_host(False)
         print("No se pudo iniciar el anfitrión de Plasma desde Hyprland.", file=sys.stderr)
@@ -463,6 +493,8 @@ def main(argv: list[str]) -> int:
         return install_binary()
     if cmd == "start":
         return start_host(force="--force" in argv[1:])
+    if cmd == "exec-session":
+        return exec_session()
     if cmd == "stop":
         return stop_host()
     if cmd == "reregister-sni":

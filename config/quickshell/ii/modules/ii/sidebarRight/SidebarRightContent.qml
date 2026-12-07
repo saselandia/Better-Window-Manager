@@ -290,7 +290,9 @@ Item {
                 buttonIcon: "settings"
                 onClicked: {
                     GlobalStates.sidebarRightOpen = false;
-                    Quickshell.execDetached([Directories.home.replace("file://", "") + "/.config/hypr/scripts/open-settings.sh"]);
+                    const home = Directories.home.replace("file://", "");
+                    Quickshell.execDetached(["python3", home + "/.config/hypr/scripts/bwm-launch-app.py",
+                        JSON.stringify({command: [home + "/.config/hypr/scripts/open-settings.sh"]})]);
                 }
                 StyledToolTip {
                     text: Translation.tr("Settings")

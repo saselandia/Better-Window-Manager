@@ -294,7 +294,8 @@ Scope {
                             PC3.ToolTip.delay: Kirigami.Units.toolTipDelay
                             onClicked: {
                                 root.close();
-                                Quickshell.execDetached([root.settingsScript, "globaltheme"]);
+                                Quickshell.execDetached(["python3", Quickshell.env("HOME") + "/.config/hypr/scripts/bwm-launch-app.py",
+                                    JSON.stringify({command: [root.settingsScript, "globaltheme"]})]);
                             }
                         }
 

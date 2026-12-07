@@ -739,7 +739,8 @@ ApplicationWindow {
                             spacing: 8
                             PrimaryButton {
                                 buttonText: "Abrir Ajustes"
-                                onClicked: Quickshell.execDetached([root.scriptsDir + "/open-settings.sh"])
+                                onClicked: Quickshell.execDetached(["python3", root.scriptsDir + "/bwm-launch-app.py",
+                                    JSON.stringify({command: [root.scriptsDir + "/open-settings.sh"]})])
                             }
                             DialogButton {
                                 buttonText: "Ver las skins"

@@ -65,17 +65,29 @@ QtObject {
     return "'" + String(value || "").replace(/'/g, "'\\''") + "'"
   }
 
+  // Launch detached commands through Hyprland's current session environment instead
+  // of a login shell (`bash -lc`) or Quickshell's boot environment: on distros like
+  // Gentoo, `/etc/profile.env` resets QT_QPA_PLATFORMTHEME/XDG_CONFIG_DIRS/XDG_DATA_DIRS,
+  // and Quickshell itself stays alive across skin switches.
   function execDetached(command) {
-    Quickshell.execDetached(["bash", "-lc", command])
+    var cmd = String(command || "")
+    if (!cmd) return
+    var helper = Quickshell.env("HOME") + "/.config/hypr/scripts/bwm-launch-app.py"
+    var script = 'case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac; export PATH; ' + cmd
+    Quickshell.execDetached(["python3", helper, JSON.stringify({command: ["bash", "-c", script]})])
   }
 
   // Run an argv vector without a shell interpreting it: the constant `exec "$@"`
   // means the args only ever land in positional parameters, which bash expands
   // without re-tokenizing — so untrusted data ($(id), a filename) stays literal.
-  // The login shell (-l) keeps the PATH/session env GUI targets (omasnap, mpv,
-  // xdg-open) need. Prefer this over execDetached for anything built from input.
+  // Runs in Hyprland's live session environment (keeping ~/.local/bin in PATH)
+  // without re-sourcing /etc/profile. Prefer this over execDetached for input data.
   function execArgv(argv) {
-    Quickshell.execDetached(["bash", "-lc", 'exec "$@"', "bash"].concat(argv))
+    var list = Array.from(argv || [])
+    if (list.length === 0) return
+    var helper = Quickshell.env("HOME") + "/.config/hypr/scripts/bwm-launch-app.py"
+    var script = 'case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac; export PATH; exec "$@"'
+    Quickshell.execDetached(["python3", helper, JSON.stringify({command: ["bash", "-c", script, "bash"].concat(list)})])
   }
 
   function isPlainObject(value) {

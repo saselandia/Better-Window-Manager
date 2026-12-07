@@ -140,6 +140,11 @@ console.log("launch-payload-passed");Qt.quit();
             self.assertEqual(icons.apply('plasma'),'UserCustom')
         self.assertEqual(order,['gtk:UserCustom','qt','kde','notify'])
 
+    def test_util_detached_launchers_use_session_helper_without_login_shell(self):
+        util_qml = (ROOT / 'config/quickshell/ii/Commons/Util.qml').read_text()
+        self.assertNotIn('"-lc"', util_qml)
+        self.assertIn('bwm-launch-app.py', util_qml)
+
 @unittest.skipUnless(shutil.which('pkg-config'),'native Qt build tools missing')
 class NativeIconTests(unittest.TestCase):
     @classmethod

@@ -25,11 +25,14 @@ PC3.Menu {
     readonly property string scripts: Quickshell.env("HOME") + "/.config/hypr/scripts/"
     readonly property string wallpaper: Config.options.background?.wallpaperPath ?? ""
     function trc(context, text) { return MenuI18n.i18nc(context, text); }
+    function launchInSession(command) {
+        Quickshell.execDetached(["python3", root.scripts + "bwm-launch-app.py", JSON.stringify({command: command})]);
+    }
 
     PC3.MenuItem {
         text: MenuI18n.i18n("Open Terminal")
         icon.name: "utilities-terminal"
-        onTriggered: Quickshell.execDetached([root.scripts + "bwm-terminal"])
+        onTriggered: root.launchInSession([root.scripts + "bwm-terminal"])
     }
     PC3.MenuSeparator {}
     PC3.MenuItem {
@@ -48,7 +51,7 @@ PC3.Menu {
         text: MenuI18n.i18n("Open Wallpaper Image")
         icon.name: "document-open"
         visible: root.wallpaper !== ""; height: visible ? implicitHeight : 0
-        onTriggered: Quickshell.execDetached(["xdg-open", root.wallpaper])
+        onTriggered: root.launchInSession(["xdg-open", root.wallpaper])
     }
     PC3.MenuSeparator {}
     PC3.MenuItem {
@@ -59,6 +62,6 @@ PC3.Menu {
     PC3.MenuItem {
         text: root.trc("plasma_containmentactions_contextmenu", "Display Configuration")
         icon.name: "preferences-desktop-display-randr"
-        onTriggered: Quickshell.execDetached([root.scripts + "open-settings.sh", "display"])
+        onTriggered: root.launchInSession([root.scripts + "open-settings.sh", "display"])
     }
 }

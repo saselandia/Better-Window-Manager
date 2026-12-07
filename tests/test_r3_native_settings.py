@@ -217,6 +217,20 @@ class NativeSettingsTest(unittest.TestCase):
             retro = run_open('bar', extra_env={'BWM_SETTINGS_THEME_OVERRIDE': 'retro'})
             self.assertIn('omarchyMenu settings bar', retro)
 
+            # Poisoned login-shell env (Gentoo qt5ct + /etc/xdg) must not break native KDE settings.
+            kdedefaults = t / 'cfg' / 'kdedefaults'
+            kdedefaults.mkdir(parents=True)
+            fake_sys.write_text('#!/usr/bin/env bash\nprintf "THEME=%s|XDG=%s\\n" "${QT_QPA_PLATFORMTHEME:-}" "${XDG_CONFIG_DIRS:-}"\n')
+            poisoned = run_open(extra_env={
+                'XDG_CONFIG_HOME': str(t / 'cfg'),
+                'XDG_CONFIG_DIRS': '/etc/xdg',
+                'QT_QPA_PLATFORMTHEME': 'qt5ct',
+                'QT_QPA_PLATFORM': '',
+            })
+            self.assertIn(f'settings-profile:{kdedefaults}:/etc/xdg', poisoned)
+            if Path('/usr/lib64/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so').is_file() or Path('/usr/lib/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so').is_file():
+                self.assertIn('THEME=kde|', poisoned)
+
     def test_systemsettings_desktop_wrapper_and_sync(self):
         import subprocess
         wrapper = ROOT / 'config/hypr/skins/plasma/scripts/systemsettings-desktop.sh'

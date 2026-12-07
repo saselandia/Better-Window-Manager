@@ -333,7 +333,9 @@ Scope {
                             PC3.ToolTip.delay: Kirigami.Units.toolTipDelay
                             onClicked: {
                                 root.close();
-                                Quickshell.execDetached(["xdg-open", root.wallpaperDir || (Quickshell.env("HOME") + "/Pictures/Wallpapers")]);
+                                const targetDir = root.wallpaperDir || (Quickshell.env("HOME") + "/Pictures/Wallpapers");
+                                Quickshell.execDetached(["python3", Quickshell.env("HOME") + "/.config/hypr/scripts/bwm-launch-app.py",
+                                    JSON.stringify({command: ["xdg-open", targetDir]})]);
                             }
                         }
 

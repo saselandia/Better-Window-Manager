@@ -129,6 +129,89 @@ class ReadinessTests(unittest.TestCase):
                     process.wait(timeout=3)
 
 
+class SessionEnvironmentTests(unittest.TestCase):
+    def test_build_session_env_captures_live_hyprland_env_and_preserves_plugins(self):
+        live_hypr = {
+            'HOME': '/home/tester',
+            'XDG_CONFIG_HOME': '/home/tester/.config',
+            'XDG_CONFIG_DIRS': '/home/tester/.config/kdedefaults:/custom/xdg:/etc/xdg',
+            'XDG_DATA_DIRS': '/home/tester/.local/share/flatpak/exports/share:/usr/share',
+            'XDG_RUNTIME_DIR': '/run/user/1000',
+            'DBUS_SESSION_BUS_ADDRESS': 'unix:path=/run/user/1000/bus',
+            'WAYLAND_DISPLAY': 'wayland-1',
+            'QT_QPA_PLATFORMTHEME': 'kde',
+            'QT_PLUGIN_PATH': '/home/tester/.local/share/bwm/plugins',
+            'QT_QPA_GENERIC_PLUGINS': 'bwmstylesync',
+            'GTK_USE_PORTAL': '1',
+            'BWM_SKIN_SWITCH': '1',
+            'WAYLAND_SOCKET': '99',
+            'BWM_R4_TASK_ACTIONS': 'stale',
+            'BWM_R5_HYPR_RUNTIME': 'stale',
+        }
+        host_env = host.build_session_env(live_hypr)
+        self.assertEqual(host_env['QT_QPA_PLATFORM'], 'wayland')
+        self.assertEqual(host_env['QT_QPA_PLATFORMTHEME'], 'kde')
+        self.assertEqual(host_env['XDG_CONFIG_DIRS'], '/home/tester/.config/kdedefaults:/custom/xdg:/etc/xdg')
+        self.assertEqual(host_env['QT_PLUGIN_PATH'], '/home/tester/.local/share/bwm/plugins')
+        self.assertEqual(host_env['QT_QPA_GENERIC_PLUGINS'], 'bwmstylesync')
+        self.assertNotIn('BWM_SKIN_SWITCH', host_env)
+        self.assertNotIn('WAYLAND_SOCKET', host_env)
+
+        launch_spec = importlib.util.spec_from_file_location('bwm_native_launch_test', SCRIPT.with_name('native_launch.py'))
+        native_launch = importlib.util.module_from_spec(launch_spec)
+        launch_spec.loader.exec_module(native_launch)
+
+        restored = native_launch.restore(host_env)
+        self.assertEqual(restored['QT_QPA_PLATFORMTHEME'], 'kde')
+        self.assertEqual(restored['XDG_CONFIG_DIRS'], '/home/tester/.config/kdedefaults:/custom/xdg:/etc/xdg')
+        self.assertEqual(restored['QT_PLUGIN_PATH'], '/home/tester/.local/share/bwm/plugins')
+        self.assertEqual(restored['QT_QPA_GENERIC_PLUGINS'], 'bwmstylesync')
+        self.assertEqual(restored['GTK_USE_PORTAL'], '1')
+        self.assertNotIn('QT_QPA_PLATFORM', restored)
+        self.assertFalse(any(k.startswith(('BWM_R4_', 'BWM_R5_')) for k in restored))
+
+    def test_start_host_delegates_env_capture_to_hyprland_exec_session(self):
+        # Caller has poisoned Gentoo login-shell/other-skin env (qt5ct, /etc/xdg, empty plugins).
+        poisoned_caller = {
+            'QT_QPA_PLATFORMTHEME': 'qt5ct',
+            'XDG_CONFIG_DIRS': '/etc/xdg',
+            'QT_PLUGIN_PATH': '',
+            'QT_QPA_GENERIC_PLUGINS': '',
+        }
+        spawned = []
+
+        def fake_spawn(argv, log=None, *, allow_fallback=True):
+            spawned.append((argv, allow_fallback))
+            return False  # Stop after recording the exact command requested from Hyprland.
+
+        import sys
+        scripts_dir = str(SCRIPT.parents[2] / 'scripts')
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import bwm_session
+
+        with patch.dict(os.environ, poisoned_caller, clear=False), \
+             patch.object(host, 'native_host_enabled', return_value=True), \
+             patch.object(host, 'current_skin', return_value='plasma'), \
+             patch.object(host, 'BINARY', Path('/bin/true')), \
+             patch.object(host, 'ensure_tray_watcher', return_value=True), \
+             patch.object(host, 'find_running_pids', return_value=[]), \
+             patch.object(host, 'notify_quickshell_host'), \
+             patch.object(host.subprocess, 'run'), \
+             patch.object(bwm_session, 'spawn', side_effect=fake_spawn):
+            self.assertEqual(host.start_host(), 1)
+
+        self.assertEqual(len(spawned), 1)
+        argv, allow_fallback = spawned[0]
+        self.assertFalse(allow_fallback)
+        self.assertEqual(argv[-2:], [str(SCRIPT.resolve()), 'exec-session'])
+        joined = ' '.join(argv)
+        self.assertNotIn('qt5ct', joined)
+        self.assertNotIn('BWM_R4_LAUNCH_CONTEXT', joined)
+        self.assertNotIn('QT_PLUGIN_PATH=', joined)
+        self.assertNotIn('QT_QPA_GENERIC_PLUGINS=', joined)
+
+
 @unittest.skipUnless(os.environ.get('BWM_RUN_QML_TESTS') == '1' and shutil.which('qs'),
                      'optional isolated Quickshell readiness checks')
 class ShellProbeTests(unittest.TestCase):
