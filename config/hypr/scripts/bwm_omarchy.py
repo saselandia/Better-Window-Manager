@@ -929,9 +929,7 @@ def apply_color_scheme(mode: str):
                     "light" if light else "dark"], check=False, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
     _gsetting("color-scheme", "prefer-light" if light else "prefer-dark")
-    pywalfox = HOME / ".local" / "share" / "pywalfox-venv" / "bin" / "pywalfox"
-    if pywalfox.is_file():
-        _detached(f"{pywalfox} {'light' if light else 'dark'}")
+    _detached(f"python3 {Path(__file__).with_name('bwm_firefox.py')} {'light' if light else 'dark'}")
     if light:
         RETRO_LIGHT_MARK.parent.mkdir(parents=True, exist_ok=True)
         RETRO_LIGHT_MARK.touch()

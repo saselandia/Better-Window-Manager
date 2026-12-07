@@ -600,7 +600,7 @@ def apply_plasma_colors():
 
 # matugen templates handled elsewhere in the Plasma skin: Hyprland reads plasma_colors.lua
 # and kitty gets the real Breeze/Konsole terminal palette from apply_plasma_colors()
-PLASMA_SKIPPED_TEMPLATES = {"hyprland_colors", "kitty"}
+PLASMA_SKIPPED_TEMPLATES = {"hyprland_colors", "kitty", "firefox"}
 
 # Stateless GTK 3 windows reopened when the GTK palette changes (see apply_plasma_app_themes)
 # GTK 4 windows that lose nothing on restart (GTK 3 recolours live: gtk-theme.py)
@@ -1266,6 +1266,11 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
             bwm_portals.apply(theme_name, async_restart=True)
         except Exception as error:
             print(f"No se pudo actualizar el portal de archivos: {error}", file=sys.stderr)
+        try:
+            import bwm_firefox
+            bwm_firefox.publish()
+        except (OSError, ValueError) as error:
+            print(f'No se pudo actualizar el aspecto de Firefox: {error}', file=sys.stderr)
         bwm_settings_hooks.skin_changed('after', curr_theme, theme_name)
 
         # Una sola restauración, después de la geometría; los hooks no reinician apps ni restauran focos antiguos.

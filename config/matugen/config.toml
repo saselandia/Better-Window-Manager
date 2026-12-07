@@ -37,7 +37,7 @@ output_path = '~/.cache/material-you-firefox.css'
 [templates.pywal]
 input_path = '~/.config/matugen/templates/pywal-colors.json'
 output_path = '~/.cache/wal/colors.json'
-post_hook = '~/.local/share/pywalfox-venv/bin/pywalfox update 2>/dev/null || true'
+post_hook = 'python3 ~/.config/hypr/scripts/bwm_firefox.py update 2>/dev/null || true'
 
 [templates.gtk3]
 input_path = '~/.config/matugen/templates/gtk.css'

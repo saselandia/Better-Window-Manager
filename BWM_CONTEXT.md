@@ -78,7 +78,7 @@ end-4/illogical-impulse), con tres estilos que cambian todo el escritorio y las 
 | foot, alacritty, ghostty, helix, neovim, tmux, VS Code/VSCodium/Cursor, Claude Code, pi, Hermes, T3, fcitx5, Obsidian | — | — | plantillas de Omarchy (`bwm_omarchy_apps.py`), también sin instalar | foot/ghostty/helix/neovim/tmux sí |
 | Neovim | — | — | LazyVim de BWM (`config/nvim`), todos los temas instalados | Sí (`bwm-theme-hotreload.lua`) |
 | Vesktop | `themes/bwm.theme.css` «BWM Material You» | «BWM Breeze Dark» | «BWM Omarchy TUI» | Sí (escrito en el mismo inodo) |
-| Firefox | userChrome + Pywalfox | igual | + capa TUI | Colores en vivo, sin reiniciar (Pywalfox, variables de Firefox 13x+, §3.82–3.83); la forma de la capa TUI (fuente mono, esquinas) con un reinicio automático al entrar o salir de Retro (§3.85) |
+| Firefox | CSS BWM + Pywalfox | Firefox nativo, temas de Mozilla Add-ons | + capa TUI | Con el cargador AutoConfig: CSS y complemento en vivo, tema de Breeze recordado por perfil; instalación/reapertura única comprobada (§462, docs/FIREFOX_THEMES.md). Sin cargador conserva la CSS de inicio anterior; los cambios de skin no lo reinician |
 | Spotify | Spicetify MaterialYou | Breeze | `BWM-Omarchy` | Reinicio automático en su sitio |
 | Steam (cliente/biblioteca, no Tienda/Comunidad web) | Adwaita-for-Steam `bwm` + barra inferior (`steam-custom.css`) | igual | + esquinas rectas, mono y barra con fondo base (`overlays/steam.css`) | Reinicio automático al acabar el cambio de tema (no en cambios de skin ni con un juego abierto; vuelve a la bandeja si estaba ahí), §3.82, §3.339 |
 | btop, swaync, rofi, Pywalfox, iconos (`icons.theme` o Adwaita en Retro, §3.319) | sí | sí | sí | — |
@@ -9905,3 +9905,43 @@ git status; git log --oneline -5; git push origin main
   Esta revisión no ejecuta una nueva prueba visual ni reinicia servicios.
 * **Publicación:** consultar Git para confirmar el hash y los remotos; el push se ejecuta después
   de crear este commit, sin darlo por realizado en esta entrada.
+
+### 462. Firefox nativo en Breeze y aspecto BWM en vivo en las otras skins (2026-12-07)
+
+* **Petición:** elegir temas de la tienda de Firefox en Breeze y recuperar BWM al salir,
+  conservando el navegador abierto. El usuario autoriza una reapertura inicial, no reinicios
+  al cambiar de skin.
+* **Implementado:** política `firefox.theme=native` en el manifiesto de Breeze; publicador
+  común `bwm_firefox.py` y hooks de Matugen/Retro/fondo protegidos contra actualizaciones
+  atrasadas. Breeze omite la plantilla Firefox. `bwm-firefox-runtime.js` registra/retira
+  CSS con nsIStyleSheetService y desactiva/reactiva el Pywalfox firmado con AddonManager,
+  sólo si BWM lo había desactivado. Recuerda el paquete del tema nativo por perfil;
+  incluye la forma/fuente de Retro en la actualización en vivo. No modifica el XPI.
+* **Instalación explícita:** `install-firefox-integration.sh /opt/firefox` (ejecutado por
+  el usuario con sudo, regla 7) instala dos archivos AutoConfig y rechaza conflictos.
+  El cargador ejecuta código local de BWM con sandbox AutoConfig deshabilitado, sin
+  depuración, puertos ni cambios de firmas. Una comprobación por segundo de un archivo
+  común, lectura sólo al cambiar; no accede a navegación. La migración del CSS guarda
+  respaldo y conserva archivos personales. Guía: `docs/FIREFOX_THEMES.md`.
+* **Comprobado:** tres tests Python (política, paleta/retorno y migración). Firefox real
+  158 en copia/perfil desechables: Pywalfox firmado deshabilitado en nativo, habilitado
+  en BWM; CSS min-height de prueba 91 px → 20 px al retirarlo; elección del tema
+  firefox-compact-dark recuperada al volver. Todo con el mismo PID 781018. Primeros
+  ensayos detectaron la restricción de loadSubScript con file: y la carrera de arranque
+  de AddonManager: se usa resource: local y readyPromise. No equivale a prueba visual
+  con un tema de tienda concreto ni a transición completa de escritorio.
+* **Sesión:** usuario confirma la instalación sudo; ambos archivos contrastados con
+  `cmp`. Migrados dos perfiles con respaldo del CSS, y respaldo local de la sesión
+  en `~/.local/state/bwm/firefox-session-backups/20261207-185155-before-live-theme`.
+  Única reapertura autorizada con el helper existente: PID 732390 → 786008; cuatro
+  ventanas restauradas en workspace 1 y 67 pestañas antes/después, contando sólo
+  cantidades de recovery.jsonlz4 (liblz4 del sistema, sin volcar datos). Recibo fresco del nuevo PID con native=true y
+  generación coincidente; extensions.json confirma Pywalfox inactivo/userDisabled=true.
+  Tres ventanas conservan exactamente su geometría; una difiere 4 px de posición Y y
+  7 px de alto tras retirar el CSS. `hyprctl configerrors` vacío. No se ha hecho una
+  inspección visual ni se han cambiado las skins del escritorio real para probarlo.
+  Prueba aislada final repetida con PID 784133; 28 tests Python (3 nuevos, 4 Firefox
+  anteriores, 14 transición, 7 manifiestos), sintaxis y diff --check correctos.
+  CSS limitado al documento chrome://browser/content/browser.xhtml, sin aplicar
+  fuentes/estilos de Retro a páginas web. Commit y push solicitados después de las
+  pruebas; consultar Git para confirmar su resultado.

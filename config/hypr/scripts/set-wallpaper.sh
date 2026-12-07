@@ -189,7 +189,7 @@ elif [[ "$CURRENT_THEME" == "retro" ]]; then
             exit 0
         fi
         # apply_retro_static_theme aplica la paleta y recarga Hyprland/Quickshell en su mismo proceso.
-        ~/.local/share/pywalfox-venv/bin/pywalfox update >/dev/null 2>&1 &
+        python3 ~/.config/hypr/scripts/bwm_firefox.py update >/dev/null 2>&1 &
         ~/.config/hypr/scripts/sync-nautilus.sh >/dev/null 2>&1 &
         exit 0
     fi
@@ -218,7 +218,7 @@ quickshell -c ii ipc call theme reload 2>/dev/null || true
 quickshell -c ii ipc call retro reload 2>/dev/null || true
 
 # 4. Actualizar colores en Firefox en caliente sin reiniciar
-~/.local/share/pywalfox-venv/bin/pywalfox update 2>/dev/null || true
+python3 ~/.config/hypr/scripts/bwm_firefox.py update 2>/dev/null || true
 
 # 5. Sincronizar Nautilus / GNOME en caliente
 ~/.config/hypr/scripts/sync-nautilus.sh 2>/dev/null || true

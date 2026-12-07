@@ -16,6 +16,7 @@
     "gap": 10
   },
   "palette": "breeze",
+  "firefox": {"theme": "native"},
   "fileManager": "org.kde.dolphin.desktop",
   "notifications": "shell",
   "defaultTheme": {

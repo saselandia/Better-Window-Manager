@@ -422,7 +422,12 @@ if [ -d "$HOME/.mozilla/firefox" ]; then
         if [ -f "$prof/prefs.js" ] || [ -f "$prof/user.js" ]; then
             FOUND_FF_PROFILES=$((FOUND_FF_PROFILES + 1))
             mkdir -p "$prof/chrome" "$prof/extensions"
-            cp "$CONFIG_SOURCE/firefox/userChrome.css" "$prof/chrome/userChrome.css"
+            # Without the optional AutoConfig loader retain the existing startup CSS.
+            if [ -f /opt/firefox/bwm-firefox.cfg ]; then
+                python3 "$SCRIPTS_SOURCE/bwm_firefox.py" prepare-profiles >/dev/null
+            else
+                cp "$CONFIG_SOURCE/firefox/bwmChrome.css" "$prof/chrome/userChrome.css"
+            fi
             ln -sf "$HOME/.cache/material-you-firefox.css" "$prof/chrome/material-you.css"
             if [ -f "$CONFIG_SOURCE/firefox/extensions/pywalfox@frewacom.org.xpi" ]; then
                 cp "$CONFIG_SOURCE/firefox/extensions/pywalfox@frewacom.org.xpi" "$prof/extensions/"
