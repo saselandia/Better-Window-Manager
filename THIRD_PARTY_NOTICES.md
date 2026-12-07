@@ -22,6 +22,28 @@ Los binarios existentes deben corresponder a su código fuente y avisos antes de
 | Iconos Fluent en `config/quickshell/ii/assets/icons/fluent/` | Joshua Oghenekaro Okwe, Windows 11 en Figma, CC BY 4.0 | [Aviso original](config/quickshell/ii/assets/icons/fluent/README.md) indica fuente y modificaciones. Verificar las condiciones de cada recurso descargado antes de distribuirlo. |
 | Formas de `config/quickshell/ii/modules/common/widgets/shapes/` | Apache-2.0 | Texto en ese directorio; revisar procedencia y cualquier aviso `NOTICE` de la versión original. |
 
+Monitor del sistema de Breeze (2026-12-07): se utiliza
+[KDE Plasma System Monitor 6.7.5](https://invent.kde.org/plasma/plasma-systemmonitor/-/tree/v6.7.5)
+sin modificaciones. El instalador opcional `skins/plasma/scripts/install-system-monitor.sh`
+descarga el [archivo de fuentes oficial](https://download.kde.org/stable/plasma/6.7.5/plasma-systemmonitor-6.7.5.tar.xz)
+(SHA-256 `5708e8f0e1833e0829144a14aba1f177262661cc57b20c4a5a34bfd6973d1f1b`),
+lo compila contra las bibliotecas KDE del sistema y conserva el archivo completo y `LICENSES/`
+en `~/.local/share/bwm/plasma-systemmonitor/`. Los fuentes declaran
+`GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL`, además de los términos
+específicos de cada archivo (conservados en el archivo original). No se versiona el binario.
+El adaptador BWM sólo reescribe los `Exec` del `.desktop` original para comprobar la skin
+y limita su visibilidad a Breeze; conserva traducciones, icono, acciones e identidad KDE.
+Desde la agrupación de procesos BWM (2026-12-07), el ejecutable sigue intacto y se añaden
+adaptaciones de cuatro archivos QML de los sensorfaces `applicationstable` y `processtable`
+del mismo KDE 6.7.5. Conservan los avisos LGPL originales; `src/bwm-system-monitor/prepare.py`
+documenta y reproduce exactamente los cambios de modelos, filtro y acción de cierre.
+El módulo nuevo `org.bwm.monitor` es código BWM GPL-2.0-or-later sobre las API públicas
+de libksysguard/Qt; no sustituye bibliotecas del sistema ni mueve procesos entre cgroups.
+Cada generación privada conserva las fuentes del adaptador, las fuentes oficiales de KDE
+y `LICENSES/`. No se distribuye el binario de ese módulo en el repositorio.
+El gestor de tareas del panel sigue siendo el plasmoide KDE instalado, ya descrito en
+los avisos del anfitrión Plasma; no se ha creado otra copia de su interfaz.
+
 Adaptaciones de interfaz (2026-10-29): `modules/ii/omarchyMenu/omarchy/{Menu,AppGrid}.qml`
 conservan la procedencia y licencia MIT del menú y la cuadrícula de Omarchy quattro ya
 vendorizados. BWM sustituye la entrada de texto limitada por editores Qt, ajusta la cuadrícula

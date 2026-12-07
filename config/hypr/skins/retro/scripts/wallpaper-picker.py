@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Omarchy's background picker over BWM's shared Pictures/Wallpapers only.
+"""Omarchy's background picker: active theme's exclusive backgrounds first, then ~/Pictures/Wallpapers.
 
 After Omarchy quattro cbd0029f, bin/omarchy-theme-bg-switcher (MIT,
 Copyright (c) David Heinemeier Hansson). The picker and its protocol are
-Omarchy's; BWM limits the collection to the shared directory.
+Omarchy's; BWM resolves the active static theme's backgrounds (bundled or
+community-installed, plus user overrides in ~/.config/omarchy/backgrounds/<theme>)
+followed by BWM's shared Pictures/Wallpapers directory.
 """
 import argparse
 from pathlib import Path
@@ -16,10 +18,17 @@ import bwm_omarchy as omarchy
 
 
 def background_directories():
-    # Decisión del usuario: todas las skins sólo toman en cuenta ~/Pictures/Wallpapers
-    # (los fondos de los temas de Omarchy dejan de mezclarse en el selector).
-    shared = omarchy.HOME / "Pictures" / "Wallpapers"
-    return [shared.resolve()] if shared.is_dir() else []
+    mode, name = omarchy.get_retro_mode()
+    directories = []
+    if mode == "static" and name:
+        try:
+            directories.append(omarchy.theme_directory(name) / "backgrounds")
+        except ValueError:
+            pass
+        directories.append(omarchy.CONFIG_DIR / "omarchy" / "backgrounds" / name)
+    directories.append(omarchy.HOME / "Pictures" / "Wallpapers")
+    # Preserve order (active theme first, then shared folder) and avoid scanning symlinks twice.
+    return list(dict.fromkeys(path.resolve() for path in directories if path.is_dir()))
 
 
 def current_background():

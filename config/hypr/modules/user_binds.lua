@@ -67,8 +67,8 @@ hl.bind("SUPER + A", hl.dsp.exec_cmd("quickshell -c ii ipc call sidebarRight tog
 hl.bind("SUPER + I", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/open-settings.sh"), { description = "Sistema: Configuración del sistema (Settings)" })
 hl.bind("SUPER + ALT + A", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/open-autostart.sh"), { description = "Sistema: Gestor de inicio automático (Autostart)" })
 hl.bind("SUPER + L", hl.dsp.exec_cmd("quickshell -c ii ipc call lock activate"), { description = "Sistema: Bloquear pantalla" })
-hl.bind("Print", hl.dsp.exec_cmd("quickshell -c ii ipc call region screenshot"), { description = "Sistema: Captura de pantalla por región (Print)" })
-hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("quickshell -c ii ipc call region screenshot"), { description = "Sistema: Captura de pantalla alternativa (Super+Shift+S)" })
+if active_skin ~= "plasma" then hl.bind("Print", hl.dsp.exec_cmd("quickshell -c ii ipc call region screenshot"), { description = "Sistema: Captura de pantalla por región (Print)" }) end
+if active_skin ~= "plasma" then hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("quickshell -c ii ipc call region screenshot"), { description = "Sistema: Captura de pantalla alternativa (Super+Shift+S)" }) end
 hl.bind("ALT + M", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm-power logout"), { description = "Sistema: Menú de apagado / Salir de sesión" })
 -- [Multimedia]
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { description = "Multimedia: Subir volumen", locked = true, repeating = true })

@@ -140,5 +140,13 @@ class NativeTaskTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,'Breeze'):m.action(req)
                 run.assert_not_called()
 
+    def test_spectacle_region_editor_is_excluded_but_viewer_is_kept(self):
+        overlay=dict(self.client,address='0x901',**{'class':'org.kde.spectacle','xdgTag':'region-editor','fullscreen':2})
+        viewer=dict(self.client,address='0x902',**{'class':'org.kde.spectacle','xdgTag':'','fullscreen':0})
+        self.assertIsNone(m.record(overlay,{},self.monitors))
+        row=m.record(viewer,{},self.monitors)
+        self.assertIsNotNone(row)
+        self.assertEqual(row['appId'],'org.kde.spectacle')
+
 
 if __name__=='__main__':unittest.main()

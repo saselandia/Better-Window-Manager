@@ -91,6 +91,30 @@ la barra (salvo cuántos workspaces, el tiempo y el logo) y el dock (el de BWM o
 Mecanismo: `bwm-theme-manager.py` (`THEME_SPECIFIC_SECTIONS`, `SHARED_KEYS_IN_SKIN_SECTIONS`) guarda
 un perfil `config-<id>.json` por skin y, al cambiar, hereda las secciones comunes del perfil saliente.
 
+Breeze usa los plasmoides originales de KDE para el gestor de tareas de la barra
+(`org.kde.plasma.icontasks` o `org.kde.plasma.taskmanager`, según el panel elegido).
+El **Monitor del sistema** también es la aplicación original `plasma-systemmonitor`:
+se abre desde el lanzador o con **Super+Esc**, atajo nativo editable en Preferencias → Atajos.
+Sus entradas y acciones aparecen sólo en Breeze; los lanzadores antiguos comprueban la skin
+antes de abrirlo. Una ventana ya abierta se conserva al cambiar de skin, como las demás apps.
+No modifica la aplicación predeterminada de monitorización compartida entre skins.
+Se prefiere el paquete de la distribución; con las bibliotecas de desarrollo instaladas,
+`bash ~/.config/hypr/skins/plasma/scripts/install-system-monitor.sh` compila KDE 6.7.5
+sin cambios en `~/.local/share/bwm/plasma-systemmonitor`, sin sudo. El prefijo privado
+incluye las fuentes correspondientes y licencias; sus módulos y datos sólo se exponen al monitor.
+Antes de abrirlo, el lanzador consulta KSystemStats por D-Bus y espera como máximo dos segundos
+a que descubra las interfaces físicas conectadas. Esto evita que la página original de redes
+guarde sensores ausentes durante el primer ciclo del servicio; con los sensores listos no añade
+espera. No modifica las páginas ni oculta errores reales de sensores.
+
+El monitor incorpora una fila **BWM** en Overview/Aplicaciones con el consumo de sus
+componentes identificados, y **Procesos → Mostrar: BWM** para verlos individualmente.
+Conserva las métricas y las tablas de KDE; evita contar sus procesos otra vez en otros
+grupos. Incluye el compositor de esta sesión, Quickshell y auxiliares/servicios propios
+comprobados; excluye las aplicaciones del usuario y los servicios compartidos o dudosos.
+La fila agregada no permite cerrar todo el escritorio. Detalle, alcance y pruebas en
+[`src/bwm-system-monitor/README.md`](../src/bwm-system-monitor/README.md).
+
 ## Estructura modular
 
 Regla del proyecto: cada skin vive en sus propias carpetas/módulos y lo común en carpetas comunes,

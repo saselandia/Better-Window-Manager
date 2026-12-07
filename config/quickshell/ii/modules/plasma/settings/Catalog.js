@@ -58,8 +58,12 @@ var sections = [
             { id: "workspaces", kind: "bwm", component: BWM + "WorkspaceConfig.qml", icon: "preferences-desktop-virtual",
               name: ["Virtual Desktops", "Escritorios virtuales"], keywords: "escritorios virtuales workspaces" },
         ] },
+        { id: "globalshortcuts", kind: "kcm", module: "kcm_keys", icon: "preferences-desktop-keyboard-shortcuts",
+          name: ["Shortcuts (KDE / Spectacle)", "Atajos (KDE / Spectacle)"], keywords: "atajos teclado shortcuts spectacle captura print" },
+        { id: "notifications", kind: "kcm", module: "kcm_notifications", icon: "preferences-desktop-notification-bell",
+          name: ["Notifications", "Notificaciones"], keywords: "notificaciones avisos spectacle alertas" },
         { id: "keybinds", kind: "bwm", component: BWM + "KeybindsConfig.qml", icon: "preferences-desktop-keyboard-shortcut",
-          name: ["Shortcuts", "Atajos"], keywords: "atajos teclado shortcuts" },
+          name: ["BWM Shortcuts", "Atajos de BWM"], keywords: "atajos teclado shortcuts bwm" },
     ] },
     { id: "workspace", name: ["Workspace", "Espacio de trabajo"], items: [
         { id: "effects", kind: "page", component: PAGES + "DesktopEffects.qml", icon: "preferences-desktop-effects",

@@ -17,35 +17,41 @@ spec.loader.exec_module(picker)
 
 
 class CollectionsTest(unittest.TestCase):
-    def test_only_the_shared_collection_counts_even_with_theme_backgrounds(self):
+    def test_static_theme_backgrounds_come_first_then_user_overrides_then_shared(self):
         with tempfile.TemporaryDirectory() as folder:
             home = Path(folder)
             config = home / "config"
             theme = home / "installed-community-theme"
             shared = home / "Pictures/Wallpapers"
-            for directory in (theme / "backgrounds", config / "omarchy/backgrounds/custom", shared):
+            user_theme_bg = config / "omarchy/backgrounds/custom"
+            for directory in (theme / "backgrounds", user_theme_bg, shared):
                 directory.mkdir(parents=True)
             with patch.object(picker.omarchy, "HOME", home), patch.object(picker.omarchy, "CONFIG_DIR", config), \
                  patch.object(picker.omarchy, "get_retro_mode", return_value=("static", "custom")), \
                  patch.object(picker.omarchy, "theme_directory", return_value=theme) as resolve:
-                self.assertEqual(picker.background_directories(), [shared])
-                resolve.assert_not_called()
+                self.assertEqual(
+                    picker.background_directories(),
+                    [(theme / "backgrounds").resolve(), user_theme_bg.resolve(), shared.resolve()],
+                )
+                resolve.assert_called_once_with("custom")
 
-    def test_dynamic_mode_uses_the_shared_collection(self):
+    def test_dynamic_mode_uses_only_the_shared_collection(self):
         with tempfile.TemporaryDirectory() as folder:
             home = Path(folder)
             shared = home / "Pictures/Wallpapers"
             shared.mkdir(parents=True)
+            (home / "config/omarchy/backgrounds/dynamic").mkdir(parents=True)
             with patch.object(picker.omarchy, "HOME", home), patch.object(picker.omarchy, "CONFIG_DIR", home / "config"), \
                  patch.object(picker.omarchy, "get_retro_mode", return_value=("dynamic", "dynamic")), \
                  patch.object(picker.omarchy, "theme_directory") as resolve:
-                self.assertEqual(picker.background_directories(), [shared])
+                self.assertEqual(picker.background_directories(), [shared.resolve()])
                 resolve.assert_not_called()
 
-    def test_missing_shared_collection_offers_nothing(self):
+    def test_missing_collections_offer_nothing(self):
         with tempfile.TemporaryDirectory() as folder:
             home = Path(folder)
-            with patch.object(picker.omarchy, "HOME", home), patch.object(picker.omarchy, "CONFIG_DIR", home / "config"):
+            with patch.object(picker.omarchy, "HOME", home), patch.object(picker.omarchy, "CONFIG_DIR", home / "config"), \
+                 patch.object(picker.omarchy, "get_retro_mode", return_value=("dynamic", "dynamic")):
                 self.assertEqual(picker.background_directories(), [])
 
 
@@ -136,6 +142,19 @@ print("ok")
         after = self.run_picker("--print-rows").strip().split("\t")[1]
         self.assertNotEqual(before, after)
         self.assertTrue(Path(after).is_file())
+
+    def test_multiple_directories_preserve_theme_first_order(self):
+        theme_dir = self.folder / "theme_bg"
+        theme_dir.mkdir()
+        theme_img = theme_dir / "z-theme.png"
+        shared_img = self.image("a-shared.png", "green")
+        subprocess.run(["magick", "-size", "64x40", "xc:red", str(theme_img)], check=True)
+        out = subprocess.run(
+            [str(self.script), "--print-rows", str(theme_dir), str(self.images)],
+            env=self.env, text=True, capture_output=True, check=True, timeout=15,
+        ).stdout.strip().splitlines()
+        paths = [line.split("\t")[0] for line in out]
+        self.assertEqual(paths, [str(theme_img), str(shared_img)])
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg is needed for video previews")
     def test_video_has_a_real_image_thumbnail(self):

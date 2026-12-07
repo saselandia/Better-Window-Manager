@@ -47,6 +47,9 @@ def workspace(client):
 def record(client,active,monitors):
     ident=identity(client);origin=workspace(client)
     if not ident or origin is None or client.get('mapped') is not True:return None
+    # Spectacle's region-editor overlays are transient capture surfaces (skipTaskbar in KWin):
+    # exposing them in TasksModel defloats the Breeze panel underneath until Esc closes them.
+    if client.get('class')=='org.kde.spectacle' and client.get('xdgTag')=='region-editor':return None
     minimized=minimizer.is_minimized(client)
     visible_specials={m.get('specialWorkspace',{}).get('id') for m in monitors if isinstance(m,dict)}
     if isinstance(origin,str) and not minimized and client.get('workspace',{}).get('id') not in visible_specials:return None

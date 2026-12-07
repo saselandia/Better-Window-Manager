@@ -29,8 +29,21 @@ hl.layer_rule({ name = "breeze-wallpaper-engines-below",
     match = { namespace = "^(swww-daemon.*|awww-daemon.*|mpvpaper|owe.*)$" },
     order = 10 })
 hl.layer_rule({ name = "breeze-static-layers",
-    match = { namespace = "^quickshell:(plasmaDesktop|plasmaOutline)$" },
+    match = { namespace = "^(quickshell:(plasmaDesktop|plasmaOutline)|bwm-screenshot-picker|spectacle)$" },
     no_anim = true })
+-- Spectacle's rectangular-region CaptureWindow (xdg_tag "region-editor") sends set_fullscreen
+-- before the initial configure, then QtWayland reacts to Hyprland's non-fullscreen initial
+-- configure(0,0) by calling unset_fullscreen() once mapped. That drops the overlay out of
+-- fullscreen, centering it 23 px above the panel so the screenshot bar and real panel stack.
+-- Keep region-editor windows locked to fullscreen (2 2) with no open/close popin animation;
+-- normal Spectacle viewer/config windows have an empty xdg_tag and remain untouched.
+hl.window_rule({
+    name = "breeze-spectacle-region-editor",
+    match = { class = "^org\\.kde\\.spectacle$", xdg_tag = "region-editor" },
+    fullscreen_state = "2 2",
+    suppress_event = "fullscreen",
+    no_anim = true,
+})
 hl.window_rule({ name = "breeze-no-capture", match = { tag = "bwm-no-capture" }, no_screen_share = true })
 -- Native no-border also removes compositor borders/shadows; CSD negotiation stays automatic.
 hl.window_rule({ name = "breeze-no-border", match = { tag = "bwm-no-border" },

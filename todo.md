@@ -1,4 +1,4 @@
-ANTES DE LA 1.0:
+xxxxxxANTES DE LA 1.0:
 
 hacer un selector de wallpaper, tema y skin en breeze
 
@@ -25,6 +25,7 @@ cambiar de nautilus a dolphin, dejar nautilus en omarchy y añadirle los plugins
 - Conserva las entradas especiales de KDE y los datos que no tengan equivalente en GTK. Si detecta cambios simultáneos que no pueda conciliar con seguridad, conserva la información y vuelve a intentar la sincronización.
 
 --- hacer que bwmenu salga como app para buscarla en el lanzador
+cambiar el nombre a breeze a otra cosa
 
 pruebas de rendimiento y optimizacion, limpiar codigo y mds inutiles
 
@@ -47,8 +48,12 @@ limpiar el codigo y preguntarle a la ia que es necesario antes de la 1.0
 
 analisis de seguridad del proyecto
 
+
+hasta ahora, hemos estado poniendo ladrillo a ladrillo desde la fundacion todo BWM, pero ha sido improbisado, quiero tener una manera grafica de ver desglosado cada funcion y cada diferencia entre skins bien explicado y facil de leer PERO QUE ESTE TODO DE BWM es decir que sea el plano de la casa si este proyecto fuera una, algo para que alguien como yo pueda estar informado de todo y  tomar decisiones en modificaciones, para esto estudia todo el proyecto a fondo, creo que obsidian puede ser una buena opcion para esto
+
 instalador y desinstalador funcional en todas las distros, que maneje si puede los paquetes que use BWM para que no se actualicen con el sistema, que este en GUI y en TUI para que se pueda instalar desde otro window manager o desde un pc limpio, que tenga poquitas dependencias el menu de BWM solo, por si lo hacemos paquetes, tambien agregar todo esto al BWMenu, ya que sera el mismo menu exacto, hacer que se puede actualizar desde ahi y demas
 
+hacer que se pueda cambiar a bwm desde los distintos logins como de kde y demas, por si alguien lo instala desde otros wms tengan opcion de volver a desde donde lo habian instalado y vicebersa
 
 crear un paquete para poder subirlo a packages managers de distros
 

@@ -91,7 +91,7 @@ def skin_changed(phase, previous, current):
     """Notify hooks of both involved skins; no skin-specific policy in this module.
 
     Before is called before changing profiles; after is called after shell reload.
-    A hook may only act on an explicitly registered/opted-in helper of its own.
+    Hooks keep their policy inside their skin (launchers or explicitly registered helpers).
     """
     if phase not in ('before', 'after'): raise ValueError('Fase de cambio de skin inválida')
     import bwm_skins

@@ -20,6 +20,11 @@ if [[ "$CURRENT_THEME" == "retro" ]] && "$HOME/.config/hypr/scripts/skin-switche
     exit 0
 fi
 
+# default (end-4): selector Material 3 Expressive en Quickshell (como Alt+W)
+if [[ "$CURRENT_THEME" != "plasma" && "$CURRENT_THEME" != "retro" ]] && qs -c ii ipc call skinSelector toggle >/dev/null 2>&1; then
+    exit 0
+fi
+
 if [[ "$CURRENT_THEME" == "retro" ]]; then
     ROFI_THEME="$HOME/.config/rofi/theme-picker-retro.rasi"
 elif [[ "$CURRENT_THEME" == "plasma" ]]; then

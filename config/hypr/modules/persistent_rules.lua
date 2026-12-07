@@ -21,38 +21,11 @@ hl.window_rule({
     float = true,
 })
 
--- Chatgpt
-hl.window_rule({
-    name  = "persist_chatgpt",
-    match = {
-        class = "^Chatgpt$",
-    },
-    float = false,
-})
-
--- com.anthropic.Claude
-hl.window_rule({
-    name  = "persist_com_anthropic_claude",
-    match = {
-        class = "^com\\.anthropic\\.Claude$",
-    },
-    float = true,
-})
-
 -- com.mojang.minecraft
 hl.window_rule({
     name  = "persist_com_mojang_minecraft",
     match = {
         class = "^com\\.mojang\\.minecraft$",
-    },
-    float = true,
-})
-
--- dev.vencord.Vesktop
-hl.window_rule({
-    name  = "persist_dev_vencord_vesktop",
-    match = {
-        class = "^dev\\.vencord\\.Vesktop$",
     },
     float = true,
 })

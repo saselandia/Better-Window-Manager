@@ -155,6 +155,9 @@ fi
 # 5.1 Gestor de tareas de Retro (btop): existe sólo en Retro, también si se arranca ya en Retro
 python3 -c "import sys; sys.path.insert(0, '$HOME/.config/hypr/scripts'); import bwm_omarchy as b; b.apply_task_manager('$(python3 "$HOME/.config/hypr/scripts/bwm-theme-manager.py" get 2>/dev/null)' == 'retro')" 2>/dev/null &
 
+# Monitor del sistema original de KDE: entrada y atajo nativos visibles sólo en Breeze.
+python3 "$HOME/.config/hypr/skins/plasma/scripts/system-monitor.py" sync 2>/dev/null
+
 # 6. Centro de notificaciones (swaync), sólo en las skins con "notifications": "swaync" (default).
 #    En Retro y Breeze el demonio está dentro de Quickshell (avisos de Omarchy / de Plasma) y sólo
 #    uno puede tener org.freedesktop.Notifications. bwm-theme-manager.py lo cierra/arranca al cambiar.
@@ -212,6 +215,7 @@ fi
         python3 "$HOME/.config/hypr/skins/plasma/scripts/decorator.py" start
         # T5: atajos globales de KDE (org.kde.kglobalaccel) antes del host, que registra los de sus widgets
         python3 "$HOME/.config/hypr/skins/plasma/scripts/kde-shortcuts.py" start
+        python3 "$HOME/.config/hypr/skins/plasma/scripts/kde-screenshot.py" start
         python3 "$HOME/.config/hypr/skins/plasma/scripts/plasma-host.py" start
     fi
 ) &

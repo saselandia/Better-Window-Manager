@@ -155,6 +155,8 @@ def page(category):
         for entry in command('keybinds-manager.py', 'list'):
             if entry.get('skins') and 'plasma' not in entry['skins']:
                 continue
+            if 'plasma' in (entry.get('skins_except') or []):
+                continue
             fields.append(field(entry['id'], entry['description'],
                                 ' + '.join(entry.get('mods', []) + [entry['key']])))
     elif category == 'energy':

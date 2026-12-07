@@ -54,7 +54,7 @@
   },
   "hooks": {
     "settingsChanged": "scripts/kde-config-bridge.py",
-    "skinChanged": "scripts/panel-session.py",
+    "skinChanged": "scripts/skin-session.py",
     "sharedSettings": {
       "script": "scripts/native_workspaces.py",
       "requiresConfigFile": "bwm/native-desktops.json",
@@ -109,6 +109,8 @@
       "src/bwm-plasma-host",
       "src/bwm-kglobalaccel",
       "config/hypr/skins/plasma/scripts/kde-shortcuts.py",
+      "src/bwm-screenshot",
+      "config/hypr/skins/plasma/scripts/kde-screenshot.py",
       "config/hypr/modules/kde_shortcuts.lua",
       "config/hypr/skins/plasma/scripts/decorator.py",
       "config/hypr/skins/plasma/scripts/plasma-host.py",
@@ -124,6 +126,9 @@
       "config/hypr/skins/plasma/scripts/settings-native.sh",
       "config/hypr/skins/plasma/scripts/native-settings.py",
       "config/hypr/skins/plasma/scripts/panel-session.py",
+      "config/hypr/skins/plasma/scripts/skin-session.py",
+      "config/hypr/skins/plasma/scripts/system-monitor.py",
+      "config/hypr/skins/plasma/scripts/install-system-monitor.sh",
       "config/hypr/skins/plasma/scripts/native-tasks.py",
       "config/hypr/skins/plasma/scripts/native_guard.py",
       "config/hypr/skins/plasma/scripts/r4-session-check.py",
@@ -142,7 +147,8 @@
       "config/hypr/skins/plasma/scripts/wallpaper-list.py",
       "config/hypr/skins/plasma/scripts/global-theme-list.py",
       "config/hypr/skins/plasma/scripts/skin-list.py",
-      "src/bwm-gtk-colors"
+      "src/bwm-gtk-colors",
+      "src/bwm-system-monitor"
     ]
   },
   "requires": [
@@ -213,7 +219,13 @@
     "plasma-desktop-widgets",
     "bwm-kglobalaccel",
     "bwm-kglobalaccel-build",
+    "spectacle",
+    "bwm-screenshot",
+    "bwm-screenshot-build",
     "ksystemstats",
+    "plasma-systemmonitor",
+    "bwm-system-monitor",
+    "busctl",
     "kdeplasma-addons",
     "plasma-emojier",
     "portal-kde",

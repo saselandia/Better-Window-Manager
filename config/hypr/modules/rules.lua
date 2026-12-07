@@ -82,6 +82,13 @@ hl.layer_rule({
     animation = "slide top",
 })
 
+-- Selector de skins de end-4 (Alt+T): misma entrada desde arriba que Alt+W
+hl.layer_rule({
+    name      = "bwm-ii-skin-selector",
+    match     = { namespace = "^quickshell:skinSelector$" },
+    animation = "slide top",
+})
+
 -- BWMenu y su consola de rescate viven fuera de la barra de cualquier skin.
 hl.window_rule({
     name   = "bwm-recovery-menu",

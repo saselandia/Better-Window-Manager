@@ -29,6 +29,7 @@ import qs.modules.ii.sidebarRight
 import qs.modules.ii.overlay
 import qs.modules.ii.verticalBar
 import qs.modules.ii.wallpaperSelector
+import qs.modules.ii.skinSelector
 import qs.modules.ii.altTab
 import qs.modules.ii.omarchyMenu
 import qs.modules.ii.idle
@@ -112,6 +113,7 @@ Scope {
     PanelLoader { component: SidebarRight {} }
     PanelLoader { extraCondition: Config.options.bar.vertical && !Appearance.isRetro && !Appearance.isPlasma; component: VerticalBar {} }
     PanelLoader { component: WallpaperSelector {} }
+    PanelLoader { extraCondition: !Appearance.isRetro && !Appearance.isPlasma; component: SkinSelector {} }
     PanelLoader { component: AltTab {} }
     PanelLoader { component: OmarchyMenu {} }
     PanelLoader { component: BwmIdle {} }

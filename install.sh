@@ -333,6 +333,18 @@ if [[ ${#SKINS[@]} -eq 0 || " ${SKINS[*]} " == *" plasma "* ]]; then
     if [[ -f "$TARGET_CONFIG/hypr/skins/plasma/scripts/sync-systemsettings-desktop.py" ]]; then
         python3 "$TARGET_CONFIG/hypr/skins/plasma/scripts/sync-systemsettings-desktop.py" >/dev/null 2>&1 || true
     fi
+    if [[ -f "$TARGET_CONFIG/hypr/skins/plasma/scripts/system-monitor.py" ]]; then
+        python3 "$TARGET_CONFIG/hypr/skins/plasma/scripts/system-monitor.py" sync >/dev/null 2>&1 || true
+    fi
+    if [[ ! -f "${XDG_DATA_HOME:-$HOME/.local/share}/bwm/system-monitor-integration/grouping.json" \
+          && -f "$SCRIPT_DIR/src/bwm-system-monitor/CMakeLists.txt" ]]; then
+        print_step "Integrando el consumo de BWM en el Monitor del sistema de Breeze..."
+        if bash "$SCRIPT_DIR/config/hypr/skins/plasma/scripts/install-system-monitor.sh" --integration-only >/dev/null 2>&1; then
+            print_success "Agrupación BWM instalada para el Monitor del sistema."
+        else
+            print_warn "No se pudo compilar el adaptador. Repítelo con: bash $SCRIPT_DIR/config/hypr/skins/plasma/scripts/install-system-monitor.sh --integration-only"
+        fi
+    fi
 fi
 
 # 6b. Barras de los workspaces flotantes de Retro: el plugin de Omarchy (omarchy-hyprland-titlebars)

@@ -1157,6 +1157,7 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
                 ("kde-bridge start", kde_bridge + ["start"]),
                 ("decorator start", [sys.executable, str(PLASMA_SCRIPTS / "decorator.py"), "start"]),
                 ("kde-shortcuts start", [sys.executable, str(PLASMA_SCRIPTS / "kde-shortcuts.py"), "start"]),
+                ("kde-screenshot start", [sys.executable, str(PLASMA_SCRIPTS / "kde-screenshot.py"), "start"]),
                 ("plasma-host start", [sys.executable, str(PLASMA_SCRIPTS / "plasma-host.py"), "start"]),
             ):
                 tasks.append(_timed_task(label, lambda c=cmd: subprocess.run(c, check=False)))
@@ -1181,6 +1182,7 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
                     ("zoom leave", [sys.executable, str(PLASMA_SCRIPTS / "desktop-actions.py"), "zoom", "leave"]),
                     ("decorator stop", [sys.executable, str(PLASMA_SCRIPTS / "decorator.py"), "stop"]),
                     ("kde-shortcuts stop", [sys.executable, str(PLASMA_SCRIPTS / "kde-shortcuts.py"), "stop"]),
+                    ("kde-screenshot stop", [sys.executable, str(PLASMA_SCRIPTS / "kde-screenshot.py"), "stop"]),
                 ):
                     tasks.append(_timed_task(label, lambda c=cmd: subprocess.run(c, check=False)))
             with ThreadPoolExecutor(max_workers=len(tasks)) as pool:

@@ -49,7 +49,9 @@
         "neutral": false,
         "termFgBoost": 0.35
       }
-    }
+    },
+    "retroThemeMode": "static",
+    "retroThemeName": "tokyo-night"
   },
   "apps": {
     "bluetooth": "blueman-manager",
@@ -79,8 +81,8 @@
       "widgetsFactor": 1.2,
       "workspaceZoom": 1.07
     },
-    "thumbnailPath": "/mnt/HDD1TB/Projects/hyprland-de/config/hypr/omarchy/themes/nord/backgrounds/0-black-moon.jpg",
-    "wallpaperPath": "/mnt/HDD1TB/Projects/hyprland-de/config/hypr/omarchy/themes/nord/backgrounds/0-black-moon.jpg",
+    "thumbnailPath": "/mnt/HDD1TB/Projects/hyprland-de/config/hypr/omarchy/themes/lumon/backgrounds/02-opinions-equally.webp",
+    "wallpaperPath": "/mnt/HDD1TB/Projects/hyprland-de/config/hypr/omarchy/themes/lumon/backgrounds/02-opinions-equally.webp",
     "widgets": {
       "clock": {
         "cookie": {

@@ -114,14 +114,6 @@
         },
         "float": true
     },
-    "chatgpt": {
-        "name": "persist_chatgpt",
-        "description": "Chatgpt",
-        "match": {
-            "class": "^Chatgpt$"
-        },
-        "float": false
-    },
     "steam_app_3951882152": {
         "name": "persist_steam_app_3951882152",
         "description": "steam_app_3951882152",
@@ -147,14 +139,6 @@
         },
         "float": true
     },
-    "com_anthropic_claude": {
-        "name": "persist_com_anthropic_claude",
-        "description": "com.anthropic.Claude",
-        "match": {
-            "class": "^com\\.anthropic\\.Claude$"
-        },
-        "float": true
-    },
     "steam_main": {
         "name": "persist_steam_main",
         "description": "Steam (Ventana Principal)",
@@ -164,11 +148,11 @@
         },
         "float": true
     },
-    "antigravity": {
-        "name": "persist_antigravity",
-        "description": "antigravity",
+    "org_telegram_desktop": {
+        "name": "persist_org_telegram_desktop",
+        "description": "org.telegram.desktop",
         "match": {
-            "class": "^antigravity$"
+            "class": "^org\\.telegram\\.desktop$"
         },
         "float": true
     },
@@ -180,19 +164,11 @@
         },
         "float": true
     },
-    "dev_vencord_vesktop": {
-        "name": "persist_dev_vencord_vesktop",
-        "description": "dev.vencord.Vesktop",
+    "antigravity": {
+        "name": "persist_antigravity",
+        "description": "antigravity",
         "match": {
-            "class": "^dev\\.vencord\\.Vesktop$"
-        },
-        "float": true
-    },
-    "org_telegram_desktop": {
-        "name": "persist_org_telegram_desktop",
-        "description": "org.telegram.desktop",
-        "match": {
-            "class": "^org\\.telegram\\.desktop$"
+            "class": "^antigravity$"
         },
         "float": true
     }

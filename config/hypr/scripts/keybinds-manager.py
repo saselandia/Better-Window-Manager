@@ -405,7 +405,9 @@ DEFAULT_KEYBINDS: List[Dict[str, Any]] = [
         "dispatcher_arg": None,
         "options": {},
         "is_default": True,
-        "enabled": True
+        "enabled": True,
+        # Breeze: Print / Meta+Shift+S pertenecen a Spectacle vía bwm-kglobalaccel (kcm_keys)
+        "skins_except": ["plasma"]
     },
     {
         "id": "screenshot_super",
@@ -419,7 +421,8 @@ DEFAULT_KEYBINDS: List[Dict[str, Any]] = [
         "dispatcher_arg": None,
         "options": {},
         "is_default": True,
-        "enabled": True
+        "enabled": True,
+        "skins_except": ["plasma"]
     },
     {
         "id": "session_exit",

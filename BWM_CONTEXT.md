@@ -9892,3 +9892,16 @@ git status; git log --oneline -5; git push origin main
   sin UNIQUE. Instalado con `make install` (SHA256 `b04fa828…`); **entra al volver a iniciar sesión**.
 * **Pendiente:** comprobar Antigravity y Claude en la sesión real. Si siguen mal, medir allí qué
   ventana recibe la pulsación: el ensayo aislado no reproduce la causa.
+
+### 460. Revisión y commit de todos los cambios pendientes (2026-12-07)
+
+* **Petición:** commit y push de todo, incluidos cambios de otras tareas y configuración generada.
+* **Incluido:** servicio ScreenShot2 para Spectacle y su integración de atajos/reglas; Monitor del
+  sistema de KDE con agrupación BWM; selector de skins de default; fondos propios del tema Retro
+  antes de los compartidos; requisitos, licencias, configuración generada y lista de pendientes.
+  El arreglo de redimensionado ya estaba en `d137343`.
+* **Comprobado:** 44 pruebas de screenshot, selector, monitor, tareas nativas y fondos Retro;
+  sintaxis Python/JSON de los archivos pendientes; AGENTS.md y CLAUDE.md idénticos.
+  Esta revisión no ejecuta una nueva prueba visual ni reinicia servicios.
+* **Publicación:** consultar Git para confirmar el hash y los remotos; el push se ejecuta después
+  de crear este commit, sin darlo por realizado en esta entrada.

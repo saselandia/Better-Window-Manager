@@ -471,7 +471,10 @@
     "options": {},
     "is_default": true,
     "enabled": true,
-    "is_modified": false
+    "is_modified": false,
+    "skins_except": [
+      "plasma"
+    ]
   },
   {
     "id": "screenshot_super",
@@ -489,7 +492,10 @@
     "options": {},
     "is_default": true,
     "enabled": true,
-    "is_modified": false
+    "is_modified": false,
+    "skins_except": [
+      "plasma"
+    ]
   },
   {
     "id": "session_exit",

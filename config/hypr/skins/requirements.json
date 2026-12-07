@@ -897,6 +897,60 @@
         "debian": null
       }
     },
+    "spectacle": {
+      "label": "Spectacle (capturas de pantalla de KDE Plasma)",
+      "why": "Herramienta nativa de capturas de pantalla de Breeze (PrtSc, región multi-monitor, ventana, retardo, anotaciones y atajos en kcm_keys)",
+      "check": {
+        "type": "cmd",
+        "any": [
+          "spectacle"
+        ]
+      },
+      "packages": {
+        "gentoo": "kde-plasma/spectacle",
+        "arch": "spectacle",
+        "fedora": "spectacle",
+        "opensuse": "spectacle",
+        "debian": "kde-spectacle"
+      }
+    },
+    "bwm-screenshot": {
+      "label": "Servicio ScreenShot2 de Breeze (bwm-screenshot)",
+      "why": "Servicio D-Bus org.kde.KWin.ScreenShot2 v5 sobre protocolos Wayland de Hyprland para que Spectacle funcione en Breeze",
+      "check": {
+        "type": "path",
+        "any": [
+          "~/.local/share/bwm/bin/bwm-screenshot"
+        ]
+      },
+      "provider": "build",
+      "build": "python3 {repo}/config/hypr/skins/plasma/scripts/kde-screenshot.py build",
+      "notes": {
+        "all": "Usa ext-image-copy-capture-v1, ext-image-capture-source-v1, ext-foreign-toplevel-list-v1 y hyprland-toplevel-mapping-v1. Proceso aparte; no reclama org.kde.KWin."
+      }
+    },
+    "bwm-screenshot-build": {
+      "label": "Compilación de bwm-screenshot",
+      "why": "Construye el servicio ScreenShot2 de Breeze para Spectacle",
+      "check": {
+        "type": "path",
+        "any": [
+          "/usr/include/LayerShellQt/window.h"
+        ],
+        "cmds": [
+          "cmake",
+          "c++",
+          "wayland-scanner"
+        ]
+      },
+      "packages": {
+        "gentoo": "dev-qt/qtbase dev-qt/qtwayland kde-plasma/layer-shell-qt dev-libs/wayland dev-libs/wayland-protocols gui-libs/hyprland-protocols dev-build/cmake",
+        "arch": "qt6-base qt6-wayland layer-shell-qt wayland wayland-protocols hyprland-protocols cmake",
+        "fedora": "qt6-qtbase-devel qt6-qtwayland-devel layer-shell-qt-devel wayland-devel wayland-protocols-devel cmake",
+        "opensuse": "qt6-base-devel qt6-wayland-devel layer-shell-qt6-devel wayland-devel wayland-protocols-devel cmake",
+        "debian": "qt6-base-dev qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev wayland-protocols cmake"
+      }
+    },
     "bwm-systemsettings-build": {
       "label": "Compilación de KCM nativos BWM (Qt Widgets y KF6)",
       "why": "Construye los módulos nativos experimentales para System Settings real",
@@ -1172,6 +1226,28 @@
         "gentoo": "R4 se contrasta con 6.7.5. Revisar emerge --pretend antes de instalar. -semantic-desktop evita añadir Baloo para este ensayo; es una elección temporal si se aplica mediante USE en el comando.",
         "all": "La presencia del paquete sólo acredita recursos disponibles. Modelo de tareas, escritorios y APIs del shell necesitan adaptadores BWM y validación independiente."
       }
+    },
+    "bwm-system-monitor": {
+      "label": "Agrupación BWM en el Monitor del sistema",
+      "why": "Fila BWM y filtro de procesos propios sobre los modelos originales de KDE",
+      "provider": "bwm",
+      "check": {"type": "path", "any": ["~/.local/share/bwm/system-monitor-integration/lib/qt6/qml/org/bwm/monitor/libbwmmonitorplugin.so"]},
+      "packages": {"gentoo": null, "arch": null, "fedora": null, "opensuse": null, "debian": null},
+      "manual": "bash ~/.config/hypr/skins/plasma/scripts/install-system-monitor.sh --integration-only",
+      "notes": {"all": "Se compila con Qt 6 y las bibliotecas de desarrollo de libksysguard/KService, las mismas del Monitor del sistema original. Sólo adapta sus tablas; no mueve procesos ni cambia servicios/cgroups."}
+    },
+    "busctl": {
+      "label": "busctl (D-Bus de systemd)",
+      "why": "Preparar los sensores nativos de KSystemStats antes de abrir el Monitor del sistema de Breeze",
+      "check": {"type": "cmd", "any": ["busctl"]},
+      "packages": {"gentoo": "sys-apps/systemd", "arch": "systemd", "fedora": "systemd", "opensuse": "systemd", "debian": "systemd"}
+    },
+    "plasma-systemmonitor": {
+      "label": "Monitor del sistema de Plasma",
+      "why": "Monitor original de KDE: aplicaciones, procesos, CPU, memoria e historial; sólo en Breeze",
+      "check": {"type": "cmd", "any": ["plasma-systemmonitor", "~/.local/share/bwm/plasma-systemmonitor/bin/plasma-systemmonitor"]},
+      "packages": {"gentoo": "kde-plasma/plasma-systemmonitor", "arch": "plasma-systemmonitor", "fedora": "plasma-systemmonitor", "opensuse": "plasma6-systemmonitor", "debian": "plasma-systemmonitor"},
+      "notes": {"all": "Se prefiere el paquete de la distribución. Alternativa sin sudo con las dependencias de desarrollo instaladas: bash ~/.config/hypr/skins/plasma/scripts/install-system-monitor.sh (KDE 6.7.5 original, prefijo privado de BWM)."}
     },
     "ksystemstats": {
       "label": "KSystemStats",

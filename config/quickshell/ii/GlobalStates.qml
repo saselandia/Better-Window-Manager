@@ -29,6 +29,7 @@ Singleton {
     property bool superDown: false
     property bool superReleaseMightTrigger: true
     property bool wallpaperSelectorOpen: false
+    property bool skinSelectorOpen: false
     property bool workspaceShowNumbers: false
     // TrayState exposes the notification history state to the common notification server.
     property bool plasmaNotificationsOpen: false
