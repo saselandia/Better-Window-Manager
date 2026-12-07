@@ -83,6 +83,15 @@ def stop_engines():
             pass
 
 
+def stop_stale():
+    """Un motor de fondo (swww, mpvpaper, OWE) arrancado tarde por una skin anterior quedaría
+    encima del escritorio nativo: con el anfitrión listo, se retira."""
+    if host.current_skin() != "plasma" or not host.native_host_enabled() or host.ready_pid() is None:
+        return 1
+    stop_engines()
+    return 0
+
+
 def render_boot():
     subprocess.run([sys.executable, str(SCRIPTS / "bwm_boot.py"), "render"],
                    stdout=subprocess.DEVNULL, check=False, timeout=10)
@@ -166,6 +175,7 @@ def main(args):
         if args[0] == "resume": return resume()
         if args[0] == "fallback": return fallback()
         if args[0] == "install": return install()
+        if args[0] == "stop-stale": return stop_stale()
         return 2
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         print(f"Fondo Plasma: {error}", file=sys.stderr)

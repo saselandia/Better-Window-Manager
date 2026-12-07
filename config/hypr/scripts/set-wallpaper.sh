@@ -62,6 +62,12 @@ echo "Aplicando wallpaper: $WALLPAPER"
 if [[ "$CURRENT_THEME" != "plasma" ]]; then
     setsid -f bash -c '
         REQ="$4"
+        # El trabajo sigue después de que vuelva el control: si ya se cambió a otra skin
+        # (p. ej. Breeze, con su propio fondo nativo), no arranca swww encima de ella.
+        skin_changed() {
+            [[ -n "$5" ]] && ! grep -q "name = \"$5\"" "$HOME/.config/hypr/modules/theme.lua" 2>/dev/null
+        }
+        skin_changed && exit 0
         STATE_DIR="$HOME/.local/state/bwm/omarchy"
         REQ_FILE="$STATE_DIR/theme.req"
         mkdir -p "$STATE_DIR"
@@ -73,6 +79,7 @@ if [[ "$CURRENT_THEME" != "plasma" ]]; then
         if [[ -n "$REQ" && -f "$REQ_FILE" && "$(cat "$REQ_FILE" 2>/dev/null)" != "$REQ" ]]; then
             exit 0
         fi
+        skin_changed && exit 0
         if ! pgrep -x "$1" >/dev/null 2>&1; then
             "$1" >/dev/null 2>&1 &
             for _ in $(seq 1 100); do
@@ -83,8 +90,9 @@ if [[ "$CURRENT_THEME" != "plasma" ]]; then
         if [[ -n "$REQ" && -f "$REQ_FILE" && "$(cat "$REQ_FILE" 2>/dev/null)" != "$REQ" ]]; then
             exit 0
         fi
+        skin_changed && exit 0
         "$2" img "$3" --transition-type none >/dev/null 2>&1 || true
-    ' _ "$WALL_DAEMON" "$WALL_BIN" "$STILL" "${BWM_RETRO_REQ:-}" >/dev/null 2>&1
+    ' _ "$WALL_DAEMON" "$WALL_BIN" "$STILL" "${BWM_RETRO_REQ:-}" "$CURRENT_THEME" >/dev/null 2>&1
 else
     if ! pgrep -x "$WALL_DAEMON" > /dev/null 2>&1; then
         echo "Iniciando $WALL_DAEMON..."

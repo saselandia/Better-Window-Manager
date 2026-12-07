@@ -186,6 +186,38 @@ def adopt_new_monitors():
         print(f"window-guard: monitores nuevos: {exc}", file=sys.stderr, flush=True)
 
 
+_monitor_lock = threading.Lock()
+_monitor_state = {"running": False, "pending": False, "added": False}
+
+
+def request_monitor_update(added=False):
+    """Cada recarga de Hyprland (un cambio de skin hace varias) avisa de monitores: un solo hilo
+    los atiende y agrupa los avisos que lleguen mientras trabaja. Varios hilos a la vez usaban Xlib
+    (xwayland-primary, por ctypes) en paralelo y dañaban la memoria: el vigilante abortaba en glibc."""
+    with _monitor_lock:
+        _monitor_state["added"] = _monitor_state["added"] or added
+        if _monitor_state["running"]:
+            _monitor_state["pending"] = True
+            return False
+        _monitor_state["running"] = True
+    threading.Thread(target=_monitor_worker, daemon=True).start()
+    return True
+
+
+def _monitor_worker():
+    while True:
+        with _monitor_lock:
+            added, _monitor_state["added"], _monitor_state["pending"] = _monitor_state["added"], False, False
+        try:
+            on_monitors_changed(added)
+        except Exception as exc:
+            print(f"window-guard: monitores: {exc!r}", file=sys.stderr, flush=True)
+        with _monitor_lock:
+            if not _monitor_state["pending"]:
+                _monitor_state["running"] = False
+                return
+
+
 def on_monitors_changed(added=False):
     if added:
         adopt_new_monitors()
@@ -214,6 +246,30 @@ def keep_shell(checks=None, sleep=time.sleep):
 
 
 WALLPAPER_CHECK_SECS = 30
+WALLPAPER_ENGINES = {"swww-daemon", "awww-daemon", "mpvpaper", "owed"}
+
+
+def wallpaper_engine_running() -> bool:
+    """¿Corre algún motor de fondo de este usuario? Lee /proc/*/comm en el propio proceso: un
+    pgrep cada 2 s costaba ~18 ms de CPU por llamada."""
+    uid = os.getuid()
+    try:
+        entries = os.scandir("/proc")
+    except OSError:
+        return False
+    with entries:
+        for entry in entries:
+            if not entry.name.isdigit():
+                continue
+            try:
+                if entry.stat().st_uid != uid:
+                    continue
+                with open(f"/proc/{entry.name}/comm", encoding="utf-8", errors="ignore") as stream:
+                    if stream.read().strip() in WALLPAPER_ENGINES:
+                        return True
+            except OSError:
+                continue
+    return False
 
 
 def keep_wallpaper(checks=None, sleep=time.sleep):
@@ -234,6 +290,11 @@ def keep_wallpaper(checks=None, sleep=time.sleep):
                     previous_native = False
             if native:
                 previous_native = True
+                # Un swww/mpvpaper arrancado tarde por la skin anterior (un trabajo de fondo que
+                # terminó después de entrar en Breeze) taparía el escritorio nativo de Plasma
+                if not bwm_session.theme_manager_busy() and wallpaper_engine_running():
+                    subprocess.run([sys.executable, os.path.join(HERE, "../skins/plasma/scripts/wallpaper-sync.py"), "stop-stale"],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
             elapsed += 2
             if not native and elapsed >= WALLPAPER_CHECK_SECS and black_outputs() and not bwm_session.theme_manager_busy():
                 restore_wallpapers(tries=3)
@@ -288,7 +349,7 @@ def watch():
                             monitors_changed = True
                             monitor_added = monitor_added or name == b"monitoradded"
                     if monitors_changed:
-                        threading.Thread(target=on_monitors_changed, args=(monitor_added,), daemon=True).start()
+                        request_monitor_update(monitor_added)
         except OSError:
             pass
         except Exception as exc:  # que quede rastro en el log y se siga vigilando

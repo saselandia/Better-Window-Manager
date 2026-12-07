@@ -22,6 +22,12 @@ hl.layer_rule({ name = "breeze-blur-frames",
     ignore_alpha = 0.01, blur_popups = true })
 -- Static helper layers (desktop click catcher and snap outline, which animates its own rect):
 -- never apply KWin popup fade-in/out (600 ms OutQuart) when showing/hiding them.
+-- The native Plasma desktop owns the wallpaper. A swww/awww/mpvpaper/OWE layer started late by
+-- another skin's background job (or its restore) shares the background level: keep it beneath the
+-- desktop (a higher order is drawn further back) instead of covering it with another wallpaper.
+hl.layer_rule({ name = "breeze-wallpaper-engines-below",
+    match = { namespace = "^(swww-daemon.*|awww-daemon.*|mpvpaper|owe.*)$" },
+    order = 10 })
 hl.layer_rule({ name = "breeze-static-layers",
     match = { namespace = "^quickshell:(plasmaDesktop|plasmaOutline)$" },
     no_anim = true })

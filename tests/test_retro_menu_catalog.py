@@ -135,6 +135,16 @@ class ShimTests(unittest.TestCase):
         # the shell is nudged to read the flag, as upstream does
         self.assertIn("-q omarchy.bar syncHidden", self.calls.read_text())
 
+    def test_workspace_layout_query_is_quiet_outside_retro(self):
+        theme = Path(self.home) / ".config/hypr/modules/theme.lua"
+        theme.parent.mkdir(parents=True, exist_ok=True)
+        theme.write_text('return {\n    name = "default",\n}\n')
+        query = self.run_shim("omarchy-hyprland-workspace-layout-default")
+        self.assertEqual(query.returncode, 0)
+        self.assertNotIn("omarchy-notification-send", self.calls.read_text() if self.calls.exists() else "")
+        self.assertNotEqual(self.run_shim("omarchy-hyprland-workspace-layout-default", "floating").returncode, 0)
+        self.assertIn("Workspace layouts are part of the Retro skin", self.calls.read_text())
+
     def test_animations_toggle_copies_and_removes_the_hyprland_flag(self):
         flag = self.state("toggles/hypr/no-animations.lua")
         self.assertNotEqual(self.run_shim("omarchy-hyprland-animations-off").returncode, 0)  # animations start on

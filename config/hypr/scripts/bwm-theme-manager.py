@@ -709,16 +709,19 @@ def sync_floating_windows(skin: str, previous_skin=None, original_clients=None):
     - tradicional ("windows": "traditional", KDE Plasma): todas flotan en su mismo sitio
       (bwm_windows.float_in_place);
       en Plasma además se activan las barras de título de hyprbars.
-    - mosaico ("tiling"): vuelven al mosaico salvo las flotantes persistentes de persistent_rules.json.
+    - mosaico ("tiling"): al venir de una skin tradicional vuelven todas al mosaico salvo las que
+      flotaban la última vez en el mosaico (Alt+Q…) y siguen siendo la misma ventana: ésas vuelven
+      a flotar donde estaban y con su apilado. Los workspaces flotantes del modo de Retro
+      (Omarchy) conservan sus ventanas flotando.
     """
     import bwm_windows
     to_traditional = bwm_windows.is_traditional(skin)
     try:
         res = subprocess.run(["hyprctl", "clients", "-j"], capture_output=True, text=True, timeout=2)
         clients = json.loads(res.stdout)
+        live_clients = {(c["address"], c.get("pid")): c for c in clients}
         if original_clients is not None:
-            live = {(c["address"], c.get("pid")) for c in clients}
-            clients = [c for c in original_clients if (c["address"], c.get("pid")) in live]
+            clients = [c for c in original_clients if (c["address"], c.get("pid")) in live_clients]
     except Exception as e:
         print(f"[Warning] Error consultando clientes de Hyprland: {e}", file=sys.stderr)
         return
@@ -736,24 +739,13 @@ def sync_floating_windows(skin: str, previous_skin=None, original_clients=None):
     if previous_skin is not None and bwm_windows.is_traditional(previous_skin) == to_traditional:
         return
 
-    persistent_float_classes = set()
-    persist_json = CONFIG_DIR / "hypr" / "persistent_rules.json"
-    if persist_json.exists():
-        try:
-            with open(persist_json, "r", encoding="utf-8") as f:
-                rules = json.load(f)
-                for k, v in rules.items():
-                    if v.get("float", True):
-                        c = v.get("match", {}).get("class", "")
-                        clean_c = c.replace("^", "").replace("$", "").replace("\\", "")
-                        if clean_c:
-                            persistent_float_classes.add(clean_c)
-        except Exception:
-            pass
-
     lua_cmds = []
-    # Al volver al mosaico, cada workspace se rehace de izquierda a derecha y de arriba abajo:
-    # el orden en que se colocaron, así las ventanas quedan cerca de donde estaban
+    # Las que flotaban la última vez en la skin de mosaico (Alt+Q…) vuelven a flotar donde estaban
+    keep_floating = set() if to_traditional else bwm_windows.tiling_float_ids(clients)
+    stacked_clients = list(clients)  # orden de Hyprland: de abajo arriba
+    to_tile = {}
+    # Sin plan (ventanas ya en mosaico, otro layout…), cada workspace se rehace de izquierda a
+    # derecha y de arriba abajo: el orden en que se colocaron, así quedan cerca de donde estaban
     clients = sorted(clients, key=lambda c: (c.get("workspace", {}).get("id", 0), *c.get("at", [0, 0])))
     for client in clients:
         addr = client.get("address")
@@ -766,16 +758,39 @@ def sync_floating_windows(skin: str, previous_skin=None, original_clients=None):
         if to_traditional:
             continue  # bwm_windows.float_in_place, abajo
         else:
-            # Al salir de plasma: limpiar tags de snap y restaurar mosaico si no es flotante persistente
+            # Al salir de una skin tradicional: quitar su estado (encaje/maximizado) y volver al mosaico
             for tag in bwm_windows.skin_state_tags(client):
                 lua_cmds.append(f'do local win = hl.get_window("address:{addr}"); if win and win.pid == {int(client.get("pid") or 0)} then hl.dispatch(hl.dsp.window.tag({{ tag = {json.dumps("-" + tag)}, window = win }})) end end')
-            is_persistent = False
-            for p_cls in persistent_float_classes:
-                if p_cls.lower() in cls.lower():
-                    is_persistent = True
-                    break
-            if not is_persistent and is_floating:
-                lua_cmds.append(f'do local win = hl.get_window("address:{addr}"); if win then hl.dispatch(hl.dsp.window.float({{ action = "disable", window = win }})) end end')
+            live = live_clients.get((addr, client.get("pid")), {})
+            # Workspace en modo flotante de Retro (Omarchy): sus ventanas siguen flotando
+            if any(str(t).rstrip("*").startswith(("omarchy-floating-workspace", "omarchy-mode-floated"))
+                   for t in live.get("tags", [])):
+                continue
+            if (addr, client.get("pid")) in keep_floating:
+                continue  # bwm_windows.restore_tiling_floats, abajo
+            if is_floating or live.get("floating"):
+                to_tile[(addr, client.get("pid"))] = f'do local win = hl.get_window("address:{addr}"); if win and win.pid == {int(client.get("pid") or 0)} then hl.dispatch(hl.dsp.window.float({{ action = "disable", window = win }})) end end'
+
+    planned, planned_ids = [], set()
+    if to_tile and not to_traditional and bwm_windows.is_traditional(previous_skin or ""):
+        # De un escritorio tradicional al mosaico: cada ventana al hueco de su posición, con el
+        # tamaño de lo que se veía de ella (bwm_tile_plan)
+        try:
+            import bwm_tile_plan
+            options = {}
+            for key in ("use_active_for_splits", "smart_split", "split_bias", "precise_mouse_move",
+                        "force_split", "default_split_ratio", "split_width_multiplier", "preserve_split"):
+                value = json.loads(subprocess.run(["hyprctl", "getoption", f"dwindle:{key}", "-j"],
+                                                  capture_output=True, text=True, timeout=2).stdout)
+                options[key] = value.get("bool", value.get("int", value.get("float")))
+            preserve = bool(options.pop("preserve_split"))
+            planned, planned_ids = bwm_tile_plan.plan_workspaces(
+                stacked_clients, set(to_tile), bwm_windows.hypr_json("monitors") or [], preserve,
+                float(options.get("split_width_multiplier") or 1.0))
+        except Exception as error:
+            print(f"[Warning] No se pudo planificar el mosaico: {error}", file=sys.stderr)
+            planned, planned_ids = [], set()
+    lua_cmds += [cmd for key, cmd in to_tile.items() if key not in planned_ids]
 
     if lua_cmds:
         full_lua = "(function() " + " ".join(lua_cmds) + " return hl.dsp.no_op() end)()"
@@ -792,6 +807,14 @@ def sync_floating_windows(skin: str, previous_skin=None, original_clients=None):
         subprocess.run(["hyprctl", "dispatch", full_lua], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if split is not None:
             subprocess.run(["hyprctl", "keyword", "dwindle:force_split", str(split)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    if planned:
+        import bwm_tile_plan
+        subprocess.run(["hyprctl", "dispatch", bwm_tile_plan.lua_build(planned, options, preserve)],
+                       check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    if keep_floating:
+        bwm_windows.restore_tiling_floats([c for c in clients if (c.get("address"), c.get("pid")) in keep_floating])
 
     if to_traditional:
         # Las ventanas en mosaico flotan en el mismo sitio (con su barra de título y un margen
@@ -868,6 +891,8 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
         original_clients = bwm_windows.hypr_json("clients")  # antes de que las reglas cambien floating/geometría
         if bwm_windows.is_traditional(curr_theme) and not bwm_windows.is_traditional(theme_name):
             bwm_windows.remember_traditional(curr_theme, original_clients)
+        elif not bwm_windows.is_traditional(curr_theme) and bwm_windows.is_traditional(theme_name):
+            bwm_windows.remember_tiling(original_clients)
         _mark("snapshot")
 
         # Determinar desde el principio si Breeze usará el anfitrión nativo y si Quickshell

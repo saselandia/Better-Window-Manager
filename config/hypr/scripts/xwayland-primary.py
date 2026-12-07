@@ -33,8 +33,18 @@ class _Out(C.Structure):
                 ("name", C.c_char_p), ("nameLen", C.c_int)]
 
 
+_LIBS = None
+
+
 def _libs():
+    """Xlib no admite varios hilos sin XInitThreads, que ha de ser su primera llamada (window-guard
+    usa este módulo desde hilos): se inicializa una vez y se reutilizan las bibliotecas."""
+    global _LIBS
+    if _LIBS is not None:
+        return _LIBS
     x11 = C.CDLL("libX11.so.6")
+    x11.XInitThreads.restype = C.c_int
+    x11.XInitThreads()
     xrr = C.CDLL("libXrandr.so.2")
     x11.XOpenDisplay.restype = C.c_void_p
     x11.XOpenDisplay.argtypes = [C.c_char_p]
@@ -51,7 +61,8 @@ def _libs():
     xrr.XRRGetOutputPrimary.restype = C.c_ulong
     xrr.XRRGetOutputPrimary.argtypes = [C.c_void_p, C.c_ulong]
     xrr.XRRSetOutputPrimary.argtypes = [C.c_void_p, C.c_ulong, C.c_ulong]
-    return x11, xrr
+    _LIBS = (x11, xrr)
+    return _LIBS
 
 
 def _hyprctl(*args):

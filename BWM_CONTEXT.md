@@ -826,6 +826,13 @@ end-4/illogical-impulse), con tres estilos que cambian todo el escritorio y las 
 * **Autoarranque (§3.76):** `autostart-manager.py run-all` empieza en el workspace 1 y, durante 3 min, manda todas las ventanas de cada app de inicio (también la principal que llega tras una de carga, como en Steam) a su `X-Hyprland-Workspace`, sin quitarte el foco. Reglas temporales por clase + ventanas que descienden del proceso lanzado.
 * Regla `electron-render-unfocused`: incluye `codex`, `codex-desktop`, `chatgpt` y `ChatGPT`. Regla persistente de virt-manager: flotante (`float = true`), según el estado guardado actual.
 
+* **Ventanas entre Breeze y las skins de mosaico (§3.442):** al salir de Breeze todas vuelven al
+  mosaico en el hueco de su posición, con tamaño según lo que se veía de ellas (§3.445) (las reglas persistentes de Alt+Q sólo deciden cómo se abren las nuevas; los workspaces
+  flotantes del modo de Retro siguen flotando). Al volver a Breeze cada ventana recupera su marco
+  exacto y su maximizado/encaje, aunque se moviera de workspace; en otro monitor conserva la
+  posición relativa ajustada. También se recupera el apilado (qué ventana estaba delante).
+  Las que flotaban en el mosaico (Alt+Q, reglas) vuelven a flotar donde estaban al regresar a él
+  (§3.443). Una ventana cerrada o reabierta (otro PID/inicio) no hereda nada.
 * **Cambio de skin sin interrumpir apps (§3.57):** una sola generación de paleta/recarga de Hyprland;
   `bwm_transition.py` propaga política a hooks separados. No reinicia Firefox, Steam, Spotify, Nautilus,
   Stremio ni Vesktop durante el cambio. Recarga paneles con `bwmSkin.reload` sin matar Quickshell;
@@ -9313,3 +9320,185 @@ git status; git log --oneline -5; git push origin main
   `quickshell-session.log` y `hyprctl configerrors` vacío; `bash -n`, `py_compile`,
   `test_retro_wallpapers.py` (13/13 OK), `test_skin_switch.py` y `test_skins.py` (16/16 OK).
   Confirmado por el usuario en `Alt+R`.
+
+### 442. Breeze ↔ mosaico: todas al mosaico y Breeze recuerda cómo estaban (2026-12-06)
+
+* **Petición:** al pasar de Breeze a una skin de mosaico no todas las ventanas se ponían en mosaico;
+  al volver a Breeze deben quedar como estaban, salvo que se hayan cerrado o reabierto.
+* **Causa:** `sync_floating_windows` dejaba flotando cualquier ventana cuya clase contuviera la de
+  una regla persistente con `float` (subcadena: la regla de Steam «Amigos» con título dejaba
+  flotando todas las de Steam; `antigravity`, `firefox-bin`…). Al volver, `remembered_box` sólo
+  restauraba si la ventana seguía en el mismo workspace y monitor, no recordaba maximizado/encaje
+  (`free_window` los excluía) y saltaba las que flotaban en la skin de mosaico.
+* **Hecho:** al salir de una skin tradicional se quita su estado y se desactiva la flotación de
+  todas las ventanas (también las persistentes de Alt+Q, cuyas reglas siguen valiendo para ventanas
+  nuevas), salvo las de un workspace flotante del modo de Retro (etiquetas `omarchy-floating-workspace`
+  / `omarchy-mode-floated` leídas tras la recarga). `remember_traditional` guarda también contenido,
+  bordes y etiquetas `bwm-max*`/`snapped*`; `float_in_place` restaura por dirección + PID + inicio
+  del proceso: mismo monitor → geometría exacta del contenido y etiquetas; otro monitor/modo →
+  posición relativa del marco, ajustada para caber, sin etiquetas. Un workspace distinto se respeta.
+  La restauración de KWin del maximizado (`bwm-kwin-windows.json`) sigue en su archivo.
+* **Comprobado:** `test_skin_switch` y regresiones de skins/minimizar/KWin/foco (45). En sesión real
+  Breeze → default → Breeze con 11 ventanas + una kitty de prueba maximizada en el workspace 9: en
+  default las 12 en mosaico; de vuelta en Breeze posición, tamaño, workspace y etiquetas idénticos
+  en las 12. Un primer intento restauraba el marco con los bordes que informa el plugin al
+  reactivarse (Kate 2 px, Antigravity 30 px): ahora se usa la geometría guardada del contenido.
+  Kitty cerrada por PID, regla temporal retirada, `configerrors` vacío, mismos workspaces y foco.
+* **No probado:** Retro (reinicia Firefox al entrar/salir, §3.85) ni un workspace flotante de Retro.
+
+### 443. Apilado de Breeze y flotantes de Alt+Q que sobreviven al cambio de skin (2026-12-06)
+
+* **Petición:** al volver a Breeze otra ventana quedaba delante (p. ej. Firefox estaba en primer
+  plano); y que las ventanas flotantes con Alt+Q en el mosaico sigan flotando al volver a él si no
+  se han cerrado ni reabierto. En general, que cada familia de skins recuerde cómo estaban.
+* **Causa:** `float_in_place` hacía flotar las ventanas en el orden de la lista (ordenada por
+  workspace y posición), y cada una flotada quedaba encima de la anterior; no se guardaba el
+  apilado. La memoria sólo existía para la skin tradicional.
+* **Hecho (`bwm_windows.py`):** la lista de clientes de Hyprland 0.56.2 va de abajo arriba
+  (comprobado: `alter_zorder top` mueve la ventana al final). `_remember_windows` guarda además su
+  índice (`stack`) y si era la activa. Al entrar en Breeze, `stacking_lua` sube con
+  `alter_zorder top` las recordadas en su orden y encima las nuevas; si el foco cambió mientras
+  tanto, la activa queda arriba, como al activarla. Nueva memoria `tiling` (default y Retro la
+  comparten) con `remember_tiling` al salir del mosaico hacia Breeze: las flotantes, salvo las de
+  un workspace flotante del modo de Retro. Al volver al mosaico, `tiling_float_ids` las excluye
+  del paso a mosaico y `restore_tiling_floats` las vuelve a hacer flotar con su geometría y
+  apilado. Las demás (también las abiertas en Breeze) van al mosaico.
+* **Comprobado:** 46 pruebas (dos nuevas: apilado con ventanas nuevas y foco cambiado; flotante de
+  Alt+Q que sobrevive a Breeze, y reabierta que no). En sesión, dos ciclos Breeze → default →
+  Breeze con 11 ventanas y dos kitty de prueba en el workspace 9 (una subida al frente en Breeze y
+  la otra flotada en default con geometría propia, como Alt+Q sin crear regla): de vuelta en
+  Breeze orden de apilado, posición, tamaño y workspace idénticos en las 13; en el segundo paso
+  por default la flotante seguía en su sitio. Kitty cerradas por PID, regla retirada,
+  `configerrors` vacío.
+* **No probado:** Retro y el Alt+Q real (crea una regla persistente; el ensayo flotó la ventana
+  directamente).
+
+### 444. Fondo de Retro al entrar en Breeze y aviso de Retro al entrar en default (2026-12-06)
+
+* **Petición:** al cambiar de default (end-4) a Breeze salió un fondo de Retro; al entrar en default
+  aparecía una notificación sin motivo.
+* **Fondo, causa comprobada:** `swww-daemon` (PID 85667) arrancó a las 21:35:06, 1 s después de
+  `bwm-plasma-host` (21:35:05), en el mismo nivel `background`: su capa quedó encima de
+  `bwm-r5-desktop`. Mostraba la última imagen de su caché (ristretto, de Retro). Lo arrancó el trabajo
+  desacoplado de `set-wallpaper.sh` del cambio anterior a default (21:35:00, `setsid -f`), que siguió
+  después de entrar en Breeze; el anfitrión ya había retirado los motores al arrancar.
+* **Fondo, arreglo:** el trabajo de `set-wallpaper.sh` recibe la skin para la que se lanzó y sale si
+  `theme.lua` ya nombra otra (antes de arrancar el demonio y antes de `img`). Red de seguridad:
+  `window-guard.py` (cada 2 s, fuera de cambios de skin) retira con `wallpaper-sync.py stop-stale`
+  cualquier swww/awww/mpvpaper/owed vivo mientras el escritorio nativo de Breeze esté listo.
+  Vigilante relanzado como hijo de Hyprland con su log.
+* **Aviso, causa:** `dbus-monitor` durante Breeze → default capturó «Workspace layouts are part of
+  the Retro skin» de `omarchy-hyprland-workspace-layout-default`: el menú/barra de Retro lo consultan
+  sin argumentos al recargarse y fuera de Retro avisaba igual. Ahora sólo avisa cuando se pide
+  cambiar el modo; la consulta responde en silencio (parche BWM marcado en el shim).
+* **Comprobado:** default → Breeze, Breeze → default → Breeze con 1,5 s en default y Breeze → default:
+  en Breeze ninguna capa ni proceso swww (sólo `bwm-r5-desktop`), en default swww con cyberpunk.jpg,
+  y cero `Notify` en el bus durante los tres cambios. Pruebas nuevas en
+  `test_window_guard_wallpaper` y `test_retro_menu_catalog`; 66 pruebas relacionadas OK,
+  `configerrors` vacío. Sesión devuelta a Breeze.
+
+### 445. De Breeze al mosaico según posición y primer plano (2026-12-06)
+
+* **Petición:** al pasar de una skin tradicional (Breeze) a una de mosaico, que cada ventana vaya al
+  hueco de su posición (la de arriba a la izquierda, arriba a la izquierda) y con un tamaño según
+  cómo estaba: la de delante en medio, más grande; las de detrás o pequeñas, más pequeñas.
+* **Cómo inserta dwindle (Hyprland 0.56.2, `DwindleAlgorithm::addTarget`, fuente de distfiles):**
+  una ventana que deja de flotar parte el nodo de la ventana activa si está en mosaico en ese
+  workspace; si no, el más cercano al cursor. Al crear el nodo lee en ese momento
+  `default_split_ratio` (proporción del primer hijo, 0,1–1,9), `force_split` (lado) y, con
+  `preserve_split`, fija la orientación según `split_width_multiplier`. `layoutmsg` sólo actúa en el
+  workspace activo del monitor con foco, así que no sirve para workspaces ocultos. `hl.config` en
+  un bloque `hyprctl dispatch` cambia esas opciones en caliente.
+* **Hecho:** `scripts/bwm_tile_plan.py`. Peso de cada ventana = parte visible (rejilla 64×36 por
+  monitor recorrida por el apilado; las que siguen flotando tapan pero no se mosaican) + 15 % de su
+  tamaño, suavizado (`**0,6`). Árbol tipo dwindle: en cada región se separan los centros por un eje
+  (libre con `preserve_split`; si no, el que impone la forma, como dwindle) y la proporción sale de
+  los pesos, con un mínimo del 25 % por lado. `operations` lo convierte en inserciones (cada nueva
+  parte la primera hoja ya colocada de su hermano) y `lua_build` las hace en un único bloque Lua
+  por cambio de skin: cursor al centro del hueco objetivo, opciones de dwindle por inserción, foco
+  sólo en el workspace de la ventana activa; al final vuelven las opciones, el cursor y el foco.
+  No se pinta ningún fotograma intermedio ni se cambia de workspace. Si el workspace no usa dwindle
+  (modo desplazamiento de Retro) sólo se quita la flotación; con ventanas ya en mosaico, camino
+  anterior. `sync_floating_windows` lo usa sólo al venir de una skin tradicional.
+* **Comprobado:** 10 pruebas nuevas (`tests/test_tile_plan.py`: hojas y áreas, la de delante mayor,
+  posiciones relativas, tapadas menores sin bajar del 20 %, eje sin `preserve_split`, orden de
+  inserciones, Lua y la integración en `sync_floating_windows`). En sesión: bloque Lua directo
+  sobre 4 kitty de prueba en el workspace 9 (oculto) y después Breeze → default con 11 ventanas
+  tuyas + las 4: cada workspace reparte según la posición; en el 9 la pequeña de arriba a la
+  izquierda arriba a la izquierda, la mediana debajo, la grande de delante en medio (912 px) y la
+  de detrás a la derecha estrecha (631 px). Opciones de dwindle de vuelta (0 / 1,0 / 1,0).
+  De vuelta en Breeze, posición, tamaño y apilado idénticos en las 15. Kitty cerradas, regla
+  retirada, `configerrors` vacío. En una primera ejecución directa se observó la ventana activa
+  vacía después; no se reprodujo aislando cursor, opciones ni flotación, ni en ejecuciones
+  posteriores: sin causa atribuible al bloque.
+* **No probado:** Retro (modo desplazamiento/flotante) ni `preserve_split` desactivado en sesión
+  (sólo en pruebas).
+
+### 446. Corrección de desfase visual en menús/popups de ventanas CSD con sombra (Firefox, GTK3…) (2026-12-06)
+
+* **Petición:** en Firefox (menú de las tres barras, marcadores…), el hover y el clic caían desplazados respecto a la opción visible bajo el cursor.
+* **Causa raíz:** en Hyprland 0.56.2, `Render::IHyprRenderer::renderWindow` resta `pWindow->m_xdgSurface->m_current.geometry.pos()` de `rdata.pos` antes de recorrer `m_popupHead->breadthfirst(...)` para renderizar popups, mientras que `xdg_positioner`, `CPopup::coordsGlobal()`, `CViewHitTester::{windowSurfaceAt,surfaceLocalAt}` y el damage anclan los popups a la geometría de la ventana padre (`window->position()`), sin esa resta. En Breeze con `ClientFrame` (`client_frames({ enabled = true })`), las ventanas flotantes CSD conservan su sombra real (`geometry = (45, 45, W, H)` en Firefox), por lo que sus `xdg_popup` se dibujaban desplazados `(-45, -45)` px lógicos respecto al punto real de interacción.
+* **Hecho:** en `src/breezebars/ClientFrame.cpp` (`textureBox`, hook de `CSurfacePassElement::getTexBox()`), cuando `enabled() && d.popup && d.pWindow && !d.pWindow->m_isX11 && d.pWindow->m_xdgSurface`, si el inset `geometry.pos()` es distinto de `(0, 0)` se traslada la caja devuelta por `+inset`. Todos los consumidores de `CSurfacePassElement` (`boundingBox`, `opaqueRegion`, `visibleRegion`, `drawSurface`) pasan por `getTexBox()`; `makeSnapshotFB(WP<CPopup>)` y popups de layer surfaces tienen `d.pWindow == nullptr`, así que no se ven afectados. Compilado con `-fno-gnu-unique` e instalado con `make -C src/breezebars install` (reemplazo atómico).
+* **Comprobado:** reproducción real de Firefox en Hyprland anidado a escala `1.0×` y `1.25×` con `WAYLAND_DEBUG=1` y capturas medidas: antes del parche el menú hamburguesa se dibujaba desplazado `(-45, -45)` px respecto al cursor y al botón; tras el parche queda alineado al píxel con el botón y el hover/clic coincide exactamente con la opción bajo el puntero en ambas escalas. `tests/test_breezebars.py`: 4/4 OK.
+* **Pendiente:** el plugin instalado (`config/hypr/plugins/breezebars.so`) surte efecto tras reiniciar la sesión de Hyprland (regla #1: no recargar plugins C++ en caliente).
+
+### 446. De Breeze al mosaico: huecos con forma de espiral de dwindle (2026-12-06)
+
+* **Petición:** con §3.445 la ventana de delante sí quedaba mayor, pero otras salían muy
+  estiradas (Kate 469×1388, Antigravity 1428×364, Vesktop en columna en el LG). Que siga más la
+  espiral de Fibonacci con la que dwindle abre ventanas, manteniendo las reglas anteriores.
+* **Causa:** el reparto de §3.445 separaba grupos por la posición y fijaba la proporción sólo por
+  los pesos: con cuatro ventanas en fila salían tres columnas en un monitor 16:9.
+* **Hecho (`bwm_tile_plan.py`):** cada división separa una ventana del resto, como dwindle al abrir
+  ventanas, en el lado donde estaba respecto a las demás, por el lado largo del hueco (con
+  `preserve_split` también por el otro). Su parte se elige entre la de los pesos (acercada a la
+  mitad), ½ y la áurea (0,618/0,382), con un mínimo del 30 %. Desde 4 ventanas también se prueban
+  dos grupos (filas o columnas), un poco menos preferidos. Se elige el árbol de menor puntuación:
+  posición (centro del hueco frente al de la ventana), tamaño (log del área frente a su peso) y
+  forma, sin penalizar entre 0,8 y 2 de ancho/alto y mucho fuera de ese rango. Búsqueda completa
+  hasta 4 ventanas, las 2 divisiones más prometedoras hasta 8 y la mejor estimada después:
+  7–32 ms con 4–20 ventanas (la versión sin límite tardaba hasta 8 s con 14).
+* **Comprobado:** 11 pruebas en `tests/test_tile_plan.py`, incluida la disposición del usuario
+  (todas las formas entre 0,7 y 2,1, Firefox de delante el mayor) y la orientación como dwindle
+  (dos ventanas una encima de otra en un monitor ancho: lado a lado; en uno vertical, apiladas).
+  Con las disposiciones reales guardadas de los workspaces 1, 2, 9 y 10: formas de 0,72 a 2,03.
+  En sesión (Retro, sin cambiar de skin porque entrar o salir de Retro reinicia Firefox): 4 kitty
+  en el workspace 9 con la geometría de Breeze del workspace 1 y el bloque Lua real sobre dwindle:
+  Firefox 1269×1388 a la izquierda, Claude 1269×602 arriba a la derecha, Antigravity y Kate
+  ~630×776 abajo; foco conservado. Kitty cerradas, regla retirada, `configerrors` vacío.
+* **No probado:** el cambio de skin completo desde Breeze con esta versión (la sesión estaba en Retro).
+  En la disposición de prueba, la pequeña de arriba a la derecha queda arriba pero en medio: se
+  prefiere eso a una columna estrecha.
+
+### 447. Fondo de Retro otra vez en Breeze: swww siempre debajo y vigilante que ya no aborta (2026-12-06)
+
+* **Reporte:** tras cambiar de skin el fondo estaba «super bugeado»; dudaba si tardaba más.
+* **Comprobado:** en Breeze había otra vez un `swww-daemon` (ristretto, de Retro) encima de
+  `bwm-r5-desktop`. Secuencia por marcas de tiempo: Breeze → default 22:20:36, default → Breeze
+  22:20:41, anfitrión listo 22:20:43,4 y `swww-daemon` nuevo a las 22:20:43. La red de §3.444 no
+  actuó porque `window-guard.py` había muerto a las 21:50:59 (SIGABRT, `tcache_thread_shutdown():
+  unaligned tcache chunk detected`, hilo `on_…`, volcado guardado). Además `swww kill` respondió dos
+  veces «Could not confirm socket deletion» y apareció un demonio nuevo al instante; repetido a
+  mano después no se reprodujo, y el cliente `swww` 0.11.2-master2 no arranca el demonio por sí
+  solo (`query`/`img`/`kill` probados). No se identificó con certeza quién lo relanzó.
+* **Arreglo independiente del lanzador:** regla de capa de Breeze `breeze-wallpaper-engines-below`
+  (`order = 10` para `swww-daemon`, `awww-daemon`, `mpvpaper`, `owe*`). En Hyprland 0.56.2
+  (`arrangeLayersForMonitor`) un orden mayor se dibuja más al fondo dentro del mismo nivel: el
+  escritorio nativo de Plasma siempre queda encima. Comprobado arrancando `swww` con el fondo de
+  Retro bajo el anfitrión: `hyprctl layers` lo lista primero y un píxel libre del escritorio da
+  (242,242,244), el de Breeze (Retro daría (28,14,0)); captura borrada y `swww` retirado.
+* **Vigilante:** cada `configreloaded` lanzaba un hilo que llamaba a Xlib por `ctypes`
+  (`xwayland-primary`) sin `XInitThreads`; con varias recargas seguidas (un cambio de skin hace
+  varias) se solapaban: causa probable del daño de memoria. Ahora `request_monitor_update` deja un
+  solo hilo que agrupa los avisos, y `xwayland-primary` llama a `XInitThreads` una vez y reutiliza
+  las bibliotecas. Prueba nueva de serialización/agrupación. Vigilante relanzado: sobrevive a dos
+  ciclos Breeze → default → Breeze y 8 recargas seguidas. Puede explicar también la muerte del
+  vigilante de §3.348.
+* **Tiempos (sin regresión):** Breeze → default 1,12–1,30 s, default → Breeze 1,77–2,0 s (1,0 s es
+  esperar al anfitrión de Plasma); antes 1,8–1,9 s y 1,7 s (§3.439).
+* **Coste (medido después):** la comprobación de §3.444 lanzaba `pgrep` cada 2 s en Breeze
+  (18 ms de CPU por llamada, ~0,9 % de un núcleo continuo). Ahora `wallpaper_engine_running`
+  lee `/proc/*/comm` en el propio proceso: 2,5 ms por llamada. Vigilante en reposo en Breeze:
+  0,06 s de CPU propios y 0,05 s en hijos por cada 30 s (~0,4 % de un núcleo en total), 22 MB.
+  La regla de capa no tiene coste en marcha (Hyprland la evalúa al ordenar capas); el planificador
+  del mosaico y la memoria de ventanas sólo corren al cambiar de skin (7–32 ms).

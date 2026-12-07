@@ -230,13 +230,39 @@ def free_window(client: dict) -> bool:
                 and not any(str(tag).startswith(("bwm-max", "snapped")) for tag in client.get("tags", [])))
 
 
-def remember_traditional(skin: str, clients: list):
-    """Remember free floating windows before tiling can rearrange their insertion order."""
-    if not is_traditional(skin):
-        return
+TILING_MEMORY = "tiling"  # una memoria para la familia de mosaico (default y Retro la comparten)
+
+
+def _write_memory(key: str, saved: dict):
+    path = traditional_cache(key)
+    temporary = path.with_suffix(".tmp")
+    try:
+        temporary.write_text(json.dumps(saved), encoding="utf-8")
+        temporary.replace(path)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+
+
+def read_memory(key: str) -> dict:
+    try:
+        saved = json.loads(traditional_cache(key).read_text())
+        return saved if isinstance(saved, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _remember_windows(key: str, clients: list, skip=None):
+    """Recuerda cómo está cada ventana flotante (marco, monitor, estado de maximizado/encaje y su
+    lugar en el apilado) para devolverla igual al volver a esta familia de skins. Identidad:
+    dirección + PID + inicio del proceso; una ventana cerrada o abierta de nuevo no hereda nada.
+    `clients` en el orden de Hyprland: de abajo arriba."""
     monitors, records, saved = hypr_json("monitors"), titlebars(), {}
-    for c in clients:
-        if not free_window(c) or not c.get("floating") or not c.get("address"):
+    active = hypr_json("activewindow")
+    active = active if isinstance(active, dict) else {}
+    for stack, c in enumerate(clients):
+        if (not c.get("address") or not c.get("floating") or not c.get("mapped", True) or c.get("hidden")
+                or c.get("fullscreen", 0) or c.get("pinned") or c.get("workspace", {}).get("id", 0) <= 0
+                or (skip and skip(c))):
             continue
         generation = process_generation(c.get("pid"))
         mon = next((m for m in monitors if m.get("id") == c.get("monitor")), None)
@@ -248,52 +274,127 @@ def remember_traditional(skin: str, clients: list):
             continue
         saved[c["address"]] = {"pid": c["pid"], "generation": generation,
             "workspace": c["workspace"]["id"], "monitor": mon["description"],
-            "monitorBox": monitor_box(mon),
+            "monitorBox": monitor_box(mon), "tags": skin_state_tags(c), "stack": stack,
+            "active": active.get("address") == c["address"] and active.get("pid") == c.get("pid"),
+            "borders": frame, "content": [x, y, w, h],
             "frame": [x-frame["left"], y-frame["top"], w+frame["left"]+frame["right"], h+frame["top"]+frame["bottom"]]}
-    path = traditional_cache(skin)
-    temporary = path.with_suffix(".tmp")
-    try:
-        temporary.write_text(json.dumps(saved), encoding="utf-8")
-        temporary.replace(path)
-    except OSError:
-        temporary.unlink(missing_ok=True)
+    _write_memory(key, saved)
 
 
-def remembered_box(saved: dict, client: dict, mon: dict, borders: dict):
-    """Do not follow a moved window to another workspace/monitor or restore a reused address."""
+def remember_traditional(skin: str, clients: list):
+    """Al salir de una skin tradicional: todas sus ventanas flotan."""
+    if is_traditional(skin):
+        _remember_windows(skin, clients)
+
+
+def remember_tiling(clients: list):
+    """Al salir de una skin de mosaico: las ventanas que flotaban (Alt+Q, reglas…). Las de un
+    workspace flotante del modo de Retro las vuelve a gestionar ese modo."""
+    _remember_windows(TILING_MEMORY, clients, skip=lambda c: any(
+        str(t).rstrip("*").startswith(("omarchy-floating-workspace", "omarchy-mode-floated")) for t in c.get("tags", [])))
+
+
+def _remembered(saved: dict, client: dict, leaving_state: bool = False):
+    """El registro de esa misma ventana (no de una dirección reutilizada ni de una reabierta).
+    `leaving_state`: la ventana aún lleva el estado (maximizado/encaje) de la skin que se deja."""
     item = saved.get(client.get("address"), {})
-    if (not isinstance(item, dict) or not item or not free_window(client) or item.get("pid") != client.get("pid")
-            or item.get("generation") != process_generation(client.get("pid"))
-            or item.get("workspace") != client.get("workspace", {}).get("id")
-            or item.get("monitor") != mon.get("description")
-            or item.get("monitorBox") != list(monitor_box(mon))):
+    free = free_window(dict(client, tags=[])) if leaving_state else free_window(client)
+    if (not isinstance(item, dict) or not item or not free or item.get("pid") != client.get("pid")
+            or item.get("generation") != process_generation(client.get("pid"))):
         return None
     frame = item.get("frame", [])
     if not isinstance(frame, (list, tuple)) or len(frame) != 4 or not all(isinstance(v, (int, float)) and math.isfinite(v) for v in frame):
         return None
-    x, y, w, h = frame
-    # New decoration/theme extents must remain inside the same remembered outer frame.
+    return item
+
+
+def stacking_lua(saved: dict, clients: list, raise_new: bool) -> list:
+    """Bloques que devuelven el apilado recordado: las ventanas recordadas de abajo arriba; con
+    `raise_new`, encima las que no estaban (las más recientes). Si el foco cambió mientras tanto,
+    la ventana activa queda arriba, como al activarla."""
+    remembered, new = [], []
+    for c in clients:
+        if not c.get("floating") or c.get("fullscreen", 0) or c.get("workspace", {}).get("id", 0) <= 0:
+            continue
+        item = _remembered(saved, c, leaving_state=True)
+        stack = item.get("stack") if item else None
+        if isinstance(stack, int) and not isinstance(stack, bool):
+            remembered.append((stack, c))
+        else:
+            new.append(c)
+    order = [c for _, c in sorted(remembered, key=lambda e: e[0])] + (new if raise_new else [])
+    was_active = next((c for _, c in remembered if _remembered(saved, c, True).get("active")), None)
+    active = hypr_json("activewindow")
+    if (isinstance(active, dict) and active.get("address") and order
+            and (was_active is None or was_active.get("address") != active.get("address"))):
+        top = next((c for c in order if c.get("address") == active["address"] and c.get("pid") == active.get("pid")), None)
+        if top is not None:
+            order = [c for c in order if c is not top] + [top]
+    blocks = []
+    for c in order:
+        if not re.fullmatch(r"0x[0-9a-fA-F]+", str(c.get("address", ""))):
+            continue
+        blocks.append(f"local w = hl.get_window('address:{c['address']}'); if w and w.pid == {int(c.get('pid') or 0)} then "
+                      "hl.dispatch(hl.dsp.window.alter_zorder({ mode = 'top', window = w })) end ")
+    return blocks
+
+
+def _same_output(item: dict, mon: dict) -> bool:
+    return item.get("monitor") == mon.get("description") and item.get("monitorBox") == list(monitor_box(mon))
+
+
+def remembered_box(saved: dict, client: dict, mon: dict, borders: dict, leaving_state: bool = False):
+    """Marco que tenía la ventana en la skin tradicional. Si mientras tanto se pasó a otro
+    workspace se queda en él; si está en otro monitor (o éste cambió de modo/escala) conserva su
+    posición relativa y su tamaño, ajustados para que quepa."""
+    item = _remembered(saved, client, leaving_state)
+    if not item:
+        return None
+    content, saved_borders = item.get("content"), item.get("borders")
+    if (_same_output(item, mon) and isinstance(content, list) and len(content) == 4
+            and all(isinstance(v, (int, float)) and math.isfinite(v) for v in content)
+            and content[2] >= MIN_W and content[3] >= MIN_H):
+        # Misma ventana, mismo monitor: exactamente lo que tenía. El marco que informa el
+        # plugin justo al reactivarse puede no estar sincronizado todavía.
+        return tuple(int(v) for v in content)
+    if isinstance(saved_borders, dict):
+        borders = normalized_extents(saved_borders)
+    x, y, w, h = item["frame"]
+    if not _same_output(item, mon):
+        old = item.get("monitorBox")
+        mx, my, mw, mh = monitor_box(mon)
+        ox, oy = (old[0], old[1]) if isinstance(old, (list, tuple)) and len(old) == 4 else (mx, my)
+        w, h = min(w, mw), min(h, mh)
+        x = min(max(mx + (x - ox), mx), mx + mw - w)
+        y = min(max(my + (y - oy), my), my + mh - h)
     cw, ch = w-borders["left"]-borders["right"], h-borders["top"]-borders["bottom"]
     if cw < MIN_W or ch < MIN_H:
         return None
     return int(x+borders["left"]), int(y+borders["top"]), int(cw), int(ch)
 
 
+def remembered_tags(saved: dict, client: dict, mon: dict) -> list:
+    """Estado de maximizado/encaje recordado; sólo vale en el mismo monitor con el mismo modo."""
+    item = _remembered(saved, client)
+    if not item or not _same_output(item, mon):
+        return []
+    tags = item.get("tags", [])
+    return [t for t in tags if isinstance(t, str) and re.fullmatch(r"[A-Za-z0-9_-]+", t)
+            and (t == "snapped" or t.startswith(("snapped_", "bwm-max")))] if isinstance(tags, list) else []
+
+
 def float_in_place(skin: str, clients: list = None):
-    """Al entrar en una skin tradicional, las ventanas en mosaico pasan a flotar en su mismo sitio
-    (con su barra de título, el margen y el hueco de la skin)."""
+    """Al entrar en una skin tradicional, cada ventana vuelve a como estaba la última vez en ella
+    (marco, maximizado/encaje) si es la misma ventana; las demás en mosaico flotan en su mismo
+    sitio (con su barra de título, el margen y el hueco de la skin)."""
     win = windowing(skin)
     clients = clients if clients is not None else hypr_json("clients")
     monitors = hypr_json("monitors")
     bars = titlebars()
-    try:
-        saved = json.loads(traditional_cache(skin).read_text())
-        if not isinstance(saved, dict): saved = {}
-    except (OSError, ValueError):
-        saved = {}
+    saved = read_memory(skin)
     blocks = []
     for c in clients:
-        if (c.get("floating") or c.get("fullscreen", 0) or c.get("pinned") or not c.get("address")
+        if (c.get("fullscreen", 0) or c.get("pinned") or not c.get("address")
                 or not c.get("mapped", True) or c.get("workspace", {}).get("id", 0) <= 0):
             continue
         mon = next((m for m in monitors if m.get("id") == c.get("monitor")), None) \
@@ -301,10 +402,56 @@ def float_in_place(skin: str, clients: list = None):
         if not mon:
             continue
         borders = decoration_extents(c, bars)
-        box = remembered_box(saved, c, mon, borders) or traditional_box(c["at"], c["size"], mon, borders, win)
+        box = remembered_box(saved, c, mon, borders)
+        if box is None:
+            if c.get("floating"):
+                continue  # flotaba ya en la skin de mosaico y no hay nada que recordar
+            box = traditional_box(c["at"], c["size"], mon, borders, win)
+        block = place_lua(c["address"], box=box, make_floating=True, pid=c.get("pid"))
+        tags = remembered_tags(saved, c, mon)
+        if tags:
+            block = block[:-len("end ")] + " ".join(
+                f"hl.dispatch(hl.dsp.window.tag({{ tag = {json.dumps('+' + t)}, window = w }}))" for t in tags) + " end "
+        blocks.append(block)
+    dispatch(blocks)
+    if saved:
+        # Las ventanas se hicieron flotar en el orden de la lista; el apilado de antes manda
+        dispatch(stacking_lua(saved, [c for c in hypr_json("clients") or [] if c.get("floating")], raise_new=True))
+    return len(blocks)
+
+
+def tiling_float_ids(clients: list) -> set:
+    """(dirección, PID) de las ventanas que flotaban la última vez en la familia de mosaico."""
+    saved = read_memory(TILING_MEMORY)
+    return {(c.get("address"), c.get("pid")) for c in clients
+            if saved and _remembered(saved, c, leaving_state=True)}
+
+
+def restore_tiling_floats(clients: list):
+    """Al volver a una skin de mosaico: las ventanas que flotaban en ella (Alt+Q…) vuelven a flotar
+    donde estaban y con su apilado. Devuelve las direcciones que se quedan flotando; las demás van
+    al mosaico (bwm-theme-manager.sync_floating_windows)."""
+    saved = read_memory(TILING_MEMORY)
+    if not saved:
+        return set()
+    monitors = hypr_json("monitors")
+    keep, blocks = set(), []
+    for c in clients:
+        if (c.get("fullscreen", 0) or c.get("pinned") or not c.get("address")
+                or not c.get("mapped", True) or c.get("workspace", {}).get("id", 0) <= 0):
+            continue
+        mon = next((m for m in monitors if m.get("id") == c.get("monitor")), None) \
+            or monitor_for(c["at"], c["size"], monitors)
+        box = remembered_box(saved, c, mon, normalized_extents({}), leaving_state=True) if mon else None
+        if box is None:
+            continue
+        keep.add((c["address"], c.get("pid")))
         blocks.append(place_lua(c["address"], box=box, make_floating=True, pid=c.get("pid")))
     dispatch(blocks)
-    return len(blocks)
+    if keep:
+        live = [c for c in hypr_json("clients") or [] if (c.get("address"), c.get("pid")) in keep]
+        dispatch(stacking_lua(saved, live, raise_new=False))
+    return keep
 
 
 def restored_box(record: dict, client: dict):
