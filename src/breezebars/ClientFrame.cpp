@@ -374,6 +374,18 @@ SP<CWLSurfaceResource> surfaceAt(Desktop::CViewHitTester* self,const Vector2D& p
 }
 CBox textureBox(CSurfacePassElement* s) {
     auto& d=s->m_data;
+    if (enabled() && d.popup && d.pWindow && !d.pWindow->m_isX11 && d.pWindow->m_xdgSurface) {
+        // Hyprland's renderWindow subtracts pWindow->m_xdgSurface->m_current.geometry.pos()
+        // from rdata.pos before traversing m_popupHead->breadthfirst(), whereas xdg_positioner,
+        // CPopup::coordsGlobal(), hit-testing, and damage all anchor popups to the parent's
+        // window geometry. Restore that offset so popups render where input and damage expect them.
+        const auto inset=d.pWindow->m_xdgSurface->m_current.geometry.pos();
+        if (inset.x!=0.0 || inset.y!=0.0) {
+            auto box=reinterpret_cast<CBox(*)(CSurfacePassElement*)>(surfaceHook->m_original)(s);
+            box.translate(inset);
+            return box;
+        }
+    }
     if (enabled() && !d.popup && d.pWindow && surfaceOwner(d.surface)==d.pWindow) {
         const auto mode=bufferMode(d.pWindow);
         if (mode!=BwmCsd::ClientBufferMode::None && d.surface!=d.pWindow->resource()) {

@@ -33,6 +33,21 @@ namespace BwmDeco {
 
     constexpr uint32_t TITLE_BAR_AREA = 9;
 
+    // Cursor for a KDecoration section, as KWin shows over a frame edge (nullptr: the normal one).
+    inline const char* cursorForSection(uint32_t section) {
+        switch (section) {
+            case 1: return "left_side";
+            case 2: return "top_left_corner";
+            case 3: return "top_side";
+            case 4: return "top_right_corner";
+            case 5: return "right_side";
+            case 6: return "bottom_right_corner";
+            case 7: return "bottom_side";
+            case 8: return "bottom_left_corner";
+            default: return nullptr;
+        }
+    }
+
     // Dónde va cada pieza (arriba, abajo, izquierda, derecha) para un marco del tamaño actual. Si la
     // ventana cambió de tamaño y aún no hay imagen nueva, la última se estira a estos rectángulos.
     inline std::array<SRectD, 4> partTargets(const SRectD& frame, const SExtents& b) {

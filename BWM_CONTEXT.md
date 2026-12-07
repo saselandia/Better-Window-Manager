@@ -9502,3 +9502,82 @@ git status; git log --oneline -5; git push origin main
   0,06 s de CPU propios y 0,05 s en hijos por cada 30 s (~0,4 % de un núcleo en total), 22 MB.
   La regla de capa no tiene coste en marcha (Hyprland la evalúa al ordenar capas); el planificador
   del mosaico y la memoria de ventanas sólo corren al cambiar de skin (7–32 ms).
+
+### 448. Integración nativa de Spectacle en Breeze (`org.kde.KWin.ScreenShot2` v5, atajos y System Settings) (2026-12-07)
+
+* **Petición:** que al pulsar `PrtSc` en la skin Breeze se abra la herramienta de capturas de KDE Plasma (Spectacle) en lugar de la de default, con sus atajos reflejados en KDE System Settings, todas sus opciones funcionales y soporte de capturas multi-monitor combinadas.
+* **Hecho:**
+  - `src/bwm-screenshot/`: servicio nativo Qt6/Wayland que registra únicamente el nombre de bus dedicado `org.kde.KWin.ScreenShot2` (`/org/kde/KWin/ScreenShot2`, `Version = 5`), sin reclamar ni suplantar `org.kde.KWin`. Captura salidas y toplevels por los protocolos nativos de Hyprland (`ext-image-copy-capture-v1`, `ext-image-capture-source-v1`, `ext-foreign-toplevel-list-v1`, `hyprland-toplevel-mapping-v1`) con `paint_cursors` y escritura asíncrona no bloqueante al pipe en `QThreadPool`. Implementa los 7 métodos (`CaptureWorkspace` multi-monitor con escalas mixtas y `native-resolution`, `CaptureScreen`, `CaptureActiveScreen`, `CaptureArea` cruzando monitores, `CaptureActiveWindow` y `CaptureWindow` con `include-decoration`/`include-shadow` usando `breezebars-csd`/`breezebars-client-frame`, `CaptureInteractive` con selector `LayerShellQt` para ventana y pantalla) y `hide-caller-windows` mediante la etiqueta temporal `bwm-no-capture` (`no_screen_share`). Comprobación de autorización del llamante por UID y `.desktop` / `spectacle` / `xdg-desktop-portal-kde`.
+  - Supervisor `config/hypr/skins/plasma/scripts/kde-screenshot.py` (`build|install|start|stop|status`), integrado en `autostart.sh` y `bwm-theme-manager.py` sólo para Breeze; regla `no_anim = true` para `bwm-screenshot-picker` y `spectacle` en `skins/plasma/hypr/rules.lua`.
+  - Atajos: `screenshot_print` (`Print`) y `screenshot_super` (`Super+Shift+S`) restringidos con `"skins_except": ["plasma"]` en `keybinds.json` y `keybinds-manager.py` (default y Retro intactos). `bwm-kglobalaccel` enlaza sin conflictos los 10 atajos de `org.kde.spectacle.desktop` (`Print`, `Super+Shift+S`, `Shift+Print`, `Super+Print`, `Super+Shift+Print`, `Super+Ctrl+Print`, etc.), reflejados y editables en KDE System Settings → Atajos (`kcm_keys`) y en Configurar Spectacle → Atajos; notificaciones en `kcm_notifications`.
+  - `native-settings.py` filtra ahora `skins_except` en `kcm_bwm_shortcuts` para no mostrar los atajos excluidos de Breeze; `Catalog.js` (fallback QML) añade `kcm_keys` y `kcm_notifications`.
+  - Requisitos declarados (`spectacle`, `bwm-screenshot`, `bwm-screenshot-build`) en `requirements.json`, `skins/plasma/skin.json` y `docs/REQUIREMENTS.md`.
+* **Comprobado:** CTest `test-capture-math` (6/6 OK: multi-monitor 1.0×+1.25×, recorte entre monitores, decoraciones SSD/sombra CSD, hit-test); `tests/test_bwm_screenshot.py` (4/4 OK); `tests/test_plasma_settings.py` (3/3 OK); `bwm-requirements.py check --skin plasma` (`ok: True`, cero faltantes); `hyprctl configerrors` vacío; `bwm-kglobalaccel --status` con los 10 atajos de Spectacle enlazados y 0 conflictos de Spectacle; Spectacle 6.7.6 real verificado en sesión con `-f` (multi-monitor), `-f --scaled` (`5632×1728`), `-m` (`2560×1440`), `-a` (con decoración/sombra), `-a -e -S` (sin decoración/sombra), `-f -p` (con puntero) y `-d 300` (retardo).
+* **Límites conocidos / pendiente de uso interactivo:** la grabación de vídeo de Spectacle requiere el protocolo Wayland privado de KWin `zkde_screencast_unstable_v1` (no expuesto por Hyprland). En modo CLI efímero (`spectacle -b -c`), Klipper/cliphist almacenan la imagen en el historial pero el portapapeles activo de Wayland se vacía al cerrarse el proceso si no queda abierto (en uso interactivo normal de Spectacle el portapapeles funciona mientras está abierto y queda en el historial). Pendiente prueba visual interactiva del usuario con `PrtSc`, región rectangular multi-monitor y `CaptureInteractive` (`Meta+Ctrl+Print`).
+
+### 449. Barra flotante, maximizar desde la app, bordes y cursor de redimensionar en Breeze (2026-12-07)
+
+* **Petición:** la barra flotante no se pegaba al borde al acercar ventanas ni con Alt+Intro; el
+  monitor derecho parecía cambiado; no se podía maximizar desde el botón; un clic en el borde de
+  una ventana tapada no la subía; el cursor de redimensionar salía donde no había borde.
+* **Barra flotante (causa):** el proveedor de escritorios nativos (`bwm-plasma-desktops`) llevaba
+  desactivado desde el 2026-12-01 13:54. La protección de arranque (§255) lo apagó al ver pendiente
+  la marca de un inicio que coincidió con el fallo de Aquamarine al salir y con un segundo Hyprland
+  abierto en tty2 (§433). Sin proveedor, `VirtualDesktopInfo` no tiene escritorio actual y el
+  `visibleWindowsModel` de `Panel.qml` (`filterByCurrentVirtualDesktop: true`, fijo en el QML
+  original) descarta todas las ventanas: `touchingWindow` nunca se activa, así que el panel no se
+  pega al borde ni esquiva ventanas.
+* **Arreglo:** `native-desktops.py` sólo apaga el proveedor si Hyprland escribió un informe de fallo
+  (`~/.cache/hyprland/hyprlandCrashReport*.txt`) después de cargarlo. Un cierre de sesión normal
+  en ese minuto, o el fallo de Aquamarine al salir (que no escribe informe), ya no lo desactivan.
+  Tampoco lo desactiva otro Hyprland que siga vivo con esa marca. Reactivado (efecto en el próximo
+  inicio de sesión). Además, `native-tasks.py`, sin proveedor cargado en esta instancia (marca de
+  sesión), marca como «en todos los escritorios» las ventanas de un workspace visible y deja las
+  demás en el suyo: el filtro de KDE vuelve a ver justo lo que se ve. Activo al momento (el host
+  lanza el ayudante en cada instantánea): comprobado en la sesión, la barra del MSI se pega al borde
+  con una ventana encima. Pruebas `test_r4_native_desktops_startup` (crash/cierre normal/otro
+  Hyprland vivo) y `test_r4_native_tasks`.
+* **Maximizar desde la app (causa):** desde §426 las apps con marco propio reciben los estados
+  normales y muestran «maximizar»; su petición (`xdg_toplevel.set_maximized`, o `_NET_WM_STATE` en
+  X11) la descarta la regla global `suppress-maximize-events`. **Arreglo:** `breezebars` escucha
+  `stateChanged` y, sólo en Breeze y si la ventana tiene suprimido el maximizado, la pasa a
+  `kwin-window.py maximize --mode full|restore` (mismo maximizado por ejes, área útil y
+  restauración que el botón de KDE y Alt+Intro).
+* **Bordes (causa):** Hyprland amplía 15 px (`extend_border_grab_area`) la zona de clic y de cursor
+  de cada ventana flotante. En Breeze (`border_size` 0) esa franja invadía la barra de título, la
+  sombra y la ventana de debajo. En una ventana con marco propio se sumaba a sus asas de 10 px. Un
+  clic en el borde de la ventana tapada empezaba a redimensionar la de encima, sin activar ni subir
+  la pulsada. **Arreglo:** `skins/plasma/hypr/misc.lua` pone `general:resize_on_border = false`
+  (`modules/appearance.lua` lo repone en las demás skins). Se redimensiona como en KWin: por las
+  secciones de la decoración de KDE (breezebars ya sube y activa al pulsar) y por las asas del
+  cliente. `breezebars` pone el cursor de cada sección (`cursorForSection`, `top_side`…) en el grupo
+  `WINDOW_EDGE`, sólo con `resize_on_border` desactivado. Alt + botón derecho sigue redimensionando.
+* **Pruebas:** nuevo `tests/check_window_interaction_nested.py` (Hyprland anidado, cliente GTK con
+  marco propio real y ratón virtual guardado por PID del peer). Petición de maximizar/restaurar de
+  la app y clic a 8 px del borde de la ventana de encima: el plugin instalado antes falla
+  (`maximized: false`); con la franja anterior no se activa la ventana pulsada. El candidato pasa
+  las tres comprobaciones. `breezebars_wire_test` comprueba el cursor de cada sección. Suites de
+  breezebars, CSD, sombras, puente KDE, tareas, arranque del proveedor, geometría tradicional y
+  `kwin-window` (95 pruebas) en verde. El cliente Qt de geometría admite `maximize-request`. El
+  binario `build/traditional-geometry/drag-input` era anterior al prefijo `bwm-r6-surface-` y se
+  recompiló en `build/window-interaction/`.
+* **Instalado:** `breezebars.so` con `make install` (SHA256 `fcba2eb4133cf4d0…`, sin UNIQUE),
+  idéntico al probado; **la escucha de maximizar y el cursor de las secciones entran en el próximo
+  inicio de sesión**. `resize_on_border = false` ya está activo tras `hyprctl reload`. Hasta el
+  próximo inicio, las ventanas con marco de KDE se redimensionan por su borde sin el cursor.
+* **Monitor derecho:** configuración guardada correcta (LG 1,25, MSI 1). Su barra mide 32 px
+  lógicos (§416, elegido entonces), 40 px físicos frente a los 46 del MSI. `monitors_layout.json`
+  conserva entradas `FALLBACK`/`BWM-*-HOST` del 1 de diciembre, sin efecto: el Lua generado las
+  filtra y se limpian en la próxima escritura. A petición del usuario, después se quitó el
+  `thickness=32` del Panel 1 (LG) en `~/.config/bwm-plasma-host/plasmashellrc` (anfitrión parado,
+  `kwriteconfig6 --delete`, arrancado de nuevo). Los dos paneles usan ahora el valor de la plantilla
+  de Plasma (46 px). Comprobado: reserva `[0,0,0,46]` y capa de 62 px en ambos, una sola instancia
+  `ii` (Quickshell se reinició por el relevo de notificaciones) y avisos en el anfitrión.
+* **Observado:** Quickshell se cayó a las 05:33:48 (se reinició solo) al abrir Alt+Tab justo cuando
+  el ensayo retiraba su salida headless temporal. La pila apunta a un binding de QML que lee un
+  `QVariantMap` con un objeto ya destruido. Los ensayos anidados que añaden una salida temporal a
+  la sesión diaria pueden tumbar Quickshell; ejecutarlos con la sesión en reposo. El 2026-12-06
+  entre 01:06 y 01:09 Hyprland entró en bucle al arrancar (~265 informes,
+  `bad_variant_access` en `CHyprOpenGLImpl()`, GPU aún no lista): no relacionado con estos cambios.
+* **Pendiente:** comprobar tras el próximo inicio de sesión el maximizado desde Firefox/Claude/GTK,
+  el cursor de los bordes de KDE y la barra flotante con el proveedor cargado.

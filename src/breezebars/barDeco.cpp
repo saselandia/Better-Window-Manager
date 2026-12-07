@@ -172,6 +172,8 @@ CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
                 std::string addr = std::format("0x{:x}", (uintptr_t)pw.get());
                 Config::Supplementary::executor()->spawn("/home/sasel/.config/hypr/scripts/toggle-minimize.py min " + addr);
             }
+            if (top)
+                onClientMaximizeRequest(top->m_state.requestsMaximize);
         });
     } else if (auto pXWayland = pWindow->m_xwaylandSurface.lock()) {
         m_pStateChangedCallback = pXWayland->m_events.stateChanged.listen([this, wpXW = pWindow->m_xwaylandSurface] {
@@ -181,11 +183,29 @@ CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
                 std::string addr = std::format("0x{:x}", (uintptr_t)pw.get());
                 Config::Supplementary::executor()->spawn("/home/sasel/.config/hypr/scripts/toggle-minimize.py min " + addr);
             }
+            if (xw)
+                onClientMaximizeRequest(xw->m_state.requestsMaximize);
         });
     }
 }
 
+// BWM: a client's own maximize/restore (CSD title bar button or double click, X11 _NET_WM_STATE).
+// BWM suppresses client maximize requests globally (rule suppress-maximize-events), so Hyprland
+// ignores them; KWin honours them. In Breeze the request goes to kwin-window.py, the same
+// per-axis maximize with work area and restore geometry as the KDE button and Alt+Enter.
+void CHyprBar::onClientMaximizeRequest(std::optional<bool> maximize) {
+    auto PW = m_pWindow.lock();
+    if (!maximize.has_value() || !PW || !PW->m_isMapped || !g_pGlobalState || !g_pGlobalState->config.enabled->value())
+        return;
+    if (!(PW->m_suppressedEvents & Desktop::View::SUPPRESS_MAXIMIZE))
+        return; // Hyprland handles it itself (no suppress rule for this window)
+    if (Fullscreen::controller()->isFullscreen(PW, Fullscreen::FSMODE_FULLSCREEN))
+        return;
+    runKWinWindow(*maximize ? "maximize --mode full" : "maximize --mode restore");
+}
+
 CHyprBar::~CHyprBar() {
+    releaseEdgeCursor();
     // Sin recolocar nada: la ventana puede estar destruyéndose
     if (m_remote.created && g_pDecoClient)
         g_pDecoClient->send(BwmDeco::destroyWindow(m_remote.id));

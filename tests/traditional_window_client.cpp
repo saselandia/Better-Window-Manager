@@ -33,6 +33,12 @@ int main(int argc, char** argv) {
         child.resize(420,280);child.show();
     }
     if(args.contains("late"))QTimer::singleShot(700,&main,[&](){main.resize(4000,2400);});
+    // The client's own maximize/restore (xdg_toplevel.set_maximized / unset_maximized), as a
+    // client-side title bar button sends it. Separate steps so the runner can check each state.
+    if(args.contains("maximize-request")) {
+        QTimer::singleShot(600,&main,[&](){main.showMaximized();});
+        QTimer::singleShot(2200,&main,[&](){main.showNormal();});
+    }
     QTimer::singleShot(120000,&app,&QCoreApplication::quit);
     return app.exec();
 }

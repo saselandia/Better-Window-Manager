@@ -27,6 +27,8 @@
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/output/Monitor.hpp>
+#include <hyprland/src/pointer/cursor/CursorShapeOverrideController.hpp>
+#include <hyprland/src/config/ConfigValue.hpp>
 #include <hyprland/src/protocols/LayerShell.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/render/Renderer.hpp>
@@ -393,6 +395,7 @@ void CHyprBar::onRemoteMessage(const SMessage& msg, int fd) {
         damageEntire();
     } else if (msg.section) {
         m_remote.section = *msg.section;
+        updateEdgeCursor();
     } else if (msg.pointerResult) {
         handlePointerResult(*msg.pointerResult);
     } else if (msg.request) {
@@ -572,7 +575,38 @@ void CHyprBar::remoteMouseMove(const Vector2D& mouse) {
         m_remote.lastPointer   = {-1, -1};
         m_remote.section       = 0;
         hideDecorationToolTip();
+        updateEdgeCursor();
     }
+}
+
+// KWin shows the resize cursor over the frame edges of the decoration (its sections), not over a
+// band around the window. Breeze turns off Hyprland's own border resizing (resize_on_border), which
+// also drew that cursor in a 15 px band over the title bar, shadows and windows below; the
+// decoration's sections take over. One bar owns the edge cursor at a time.
+static CHyprBar* s_edgeCursorOwner = nullptr;
+
+void CHyprBar::updateEdgeCursor() {
+    static auto resizeOnBorder = CConfigValue<Config::INTEGER>("general:resize_on_border");
+    const char* shape          = nullptr;
+    if (!*resizeOnBorder && m_remote.pointerInside && remoteActive() && !m_bDraggingThis) {
+        auto PW = m_pWindow.lock();
+        if (PW && !Fullscreen::controller()->isFullscreen(PW))
+            shape = BwmDeco::cursorForSection(m_remote.section);
+    }
+    if (shape) {
+        Pointer::Cursor::overrideController->setOverride(shape, Pointer::Cursor::CURSOR_OVERRIDE_WINDOW_EDGE);
+        s_edgeCursorOwner = this;
+    } else if (s_edgeCursorOwner == this && !m_bResizing) {
+        Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_WINDOW_EDGE);
+        s_edgeCursorOwner = nullptr;
+    }
+}
+
+void CHyprBar::releaseEdgeCursor() {
+    if (s_edgeCursorOwner != this)
+        return;
+    Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_WINDOW_EDGE);
+    s_edgeCursorOwner = nullptr;
 }
 
 bool CHyprBar::remoteMouseButton(Event::SCallbackInfo& info, const IPointer::SButtonEvent& e) {
@@ -625,6 +659,7 @@ bool CHyprBar::remoteMouseButton(Event::SCallbackInfo& info, const IPointer::SBu
         if (g_layoutManager->dragController()->target())
             g_layoutManager->endDragTarget();
         m_bResizing = false;
+        updateEdgeCursor();
     }
     if (button == 1 && (m_bDraggingThis || m_bDragPending))
         handleUpEvent(info);

@@ -78,6 +78,9 @@ class CHyprBar : public IHyprWindowDecoration {
     bool                               keyboardActive();
     void                               onRemoteReady();
     void                               onRemoteLost();
+    void                               onClientMaximizeRequest(std::optional<bool> maximize);
+    void                               updateEdgeCursor();
+    void                               releaseEdgeCursor();
     void                               onRemoteReconfigured();
     void                               onRemoteMessage(const BwmDeco::SMessage& msg, int fd);
     const SRemoteState&                remote() const {

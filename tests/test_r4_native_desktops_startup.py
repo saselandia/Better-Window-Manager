@@ -86,15 +86,47 @@ class StartupTest(unittest.TestCase):
         self.assertTrue(self.m.loaded_in_this_session())
         self.assertFalse(self.m.GUARD.exists())
 
-    def test_previous_unstable_start_disables_opt_in_and_skips_loading(self):
+    def test_previous_start_that_crashed_disables_opt_in_and_skips_loading(self):
         self.m.main(['enable'])
         self.m.write_json(self.m.GUARD, {'version': 1, 'pending': True, 'instance': 'session-A', 'started': 1})
+        reports = Path(self.tmp.name)/'cache/hyprland'
+        reports.mkdir(parents=True)
+        (reports/'hyprlandCrashReport4242.txt').write_text('crash')
         fake = FakeHyprland()
-        self.assertEqual(self.start(fake)['skipped'], 'disabled-after-unstable-start')
+        with patch.dict(os.environ, {'XDG_CACHE_HOME': str(Path(self.tmp.name)/'cache')}):
+            self.assertEqual(self.start(fake)['skipped'], 'disabled-after-crash')
         self.assertFalse(self.m.opted_in())
         self.assertFalse(any(c[:2] == ('plugin', 'load') for c in fake.calls))
         self.assertTrue(self.notes)
         self.assertFalse(self.m.GUARD.exists())
+
+    def test_previous_start_ended_without_crash_keeps_loading(self):
+        # §3.448: a normal logout in the first minute (or one where Hyprland only segfaults
+        # inside Aquamarine at exit, which writes no report) disabled the provider for days.
+        import time
+        self.m.main(['enable'])
+        self.m.write_json(self.m.GUARD, {'version': 1, 'pending': True, 'instance': 'session-A', 'started': time.time()})
+        reports = Path(self.tmp.name)/'cache/hyprland'
+        reports.mkdir(parents=True)
+        old = reports/'hyprlandCrashReport1.txt'
+        old.write_text('older crash')
+        os.utime(old, (1, 1))
+        with patch.dict(os.environ, {'XDG_CACHE_HOME': str(Path(self.tmp.name)/'cache')}):
+            report = self.start(FakeHyprland())
+        self.assertTrue(report['loaded'])
+        self.assertEqual(report['previousStart'], 'ended-without-crash-report')
+        self.assertTrue(self.m.opted_in())
+        self.assertFalse(self.notes)
+
+    def test_second_hyprland_while_first_is_starting_keeps_opt_in(self):
+        self.m.main(['enable'])
+        self.m.write_json(self.m.GUARD, {'version': 1, 'pending': True, 'instance': 'session-A', 'started': 1})
+        fake = FakeHyprland()
+        with patch.object(self.m, 'instance_alive', lambda signature: signature == 'session-A'):
+            self.assertEqual(self.start(fake)['skipped'], 'another-instance-starting')
+        self.assertTrue(self.m.opted_in())
+        self.assertTrue(json.loads(self.m.GUARD.read_text())['pending'])
+        self.assertFalse(any(c[:2] == ('plugin', 'load') for c in fake.calls))
 
     def test_crash_during_stability_window_leaves_guard_for_next_start(self):
         self.m.main(['enable'])

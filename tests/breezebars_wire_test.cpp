@@ -5,6 +5,7 @@
 //   g++ -std=c++2b -I src/breezebars tests/breezebars_wire_test.cpp -o /tmp/t && /tmp/t [socket]
 //
 // Lo compila y ejecuta tests/test_breezebars.py.
+#include <string>
 #include "DecoLogic.hpp"
 #include "ShadowBuffer.hpp"
 #include "DecoWire.hpp"
@@ -41,6 +42,15 @@ static void testSections() {
     CHECK(cornerForSection(2) == (1 | 4)); // arriba-izquierda
     CHECK(cornerForSection(6) == (2 | 8)); // abajo-derecha
     CHECK(cornerForSection(7) == 2);     // abajo
+    // §3.448: el cursor de redimensionar sigue la sección de la decoración, como KWin
+    CHECK(cursorForSection(0) == nullptr);
+    CHECK(cursorForSection(TITLE_BAR_AREA) == nullptr);
+    CHECK(std::string(cursorForSection(1)) == "left_side");
+    CHECK(std::string(cursorForSection(3)) == "top_side");
+    CHECK(std::string(cursorForSection(4)) == "top_right_corner");
+    CHECK(std::string(cursorForSection(8)) == "bottom_left_corner");
+    for (uint32_t section = 1; section <= 8; ++section)
+        CHECK(cursorForSection(section) != nullptr && cornerForSection(section) != 0);
     std::puts("ok secciones");
 }
 

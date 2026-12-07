@@ -10,9 +10,10 @@ Run with python3 ~/.config/hypr/skins/plasma/scripts/native-desktops.py followed
 
 The module is never loaded or unloaded during a running session by anything else
 (hot load/unload is unsafe). Startup protection: a pending marker is kept for the
-first STABLE_SECONDS after loading; if a later Hyprland start finds it still pending
-(the previous session ended or crashed early), the opt-in is switched off and the user
-is notified, so a faulty module cannot cause a login crash loop.
+first STABLE_SECONDS after loading; if a later Hyprland start finds it still pending and
+Hyprland wrote a crash report since then, the opt-in is switched off and the user is notified,
+so a faulty module cannot cause a login crash loop. A normal logout in that minute, or a
+second Hyprland started while the first is still running, keeps the opt-in.
 """
 import json
 import os
@@ -92,6 +93,31 @@ def notify(message):
         pass
 
 
+def instance_alive(signature):
+    """A Hyprland instance with this signature still answers on its socket."""
+    if not isinstance(signature, str) or not signature or '/' in signature:
+        return False
+    socket = RUNTIME/'hypr'/signature/'.socket.sock'
+    if not socket.exists():
+        return False
+    env = dict(os.environ, HYPRLAND_INSTANCE_SIGNATURE=signature)
+    try:
+        return subprocess.run(['hyprctl', 'version'], capture_output=True, text=True, timeout=2, env=env).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def crashed_since(started):
+    """Hyprland's crash handler wrote a report after this time (seconds since the epoch)."""
+    if type(started) not in (int, float):
+        return True  # unknown start: keep the conservative behaviour
+    reports = Path(os.environ.get('XDG_CACHE_HOME', Path.home()/'.cache'))/'hyprland'
+    try:
+        return any(report.stat().st_mtime >= started - 1 for report in reports.glob('hyprlandCrashReport*.txt'))
+    except OSError:
+        return False
+
+
 def set_opt_in(enabled, reason=None):
     value = {'version': 1, 'enabled': enabled}
     if reason:
@@ -108,13 +134,24 @@ def startup(clock=time.monotonic, sleep=time.sleep):
         return report
     guard = read_json(GUARD)
     if guard.get('pending') is True and guard.get('instance') != current:
-        # The previous start loaded the module but did not reach the stable mark.
-        set_opt_in(False, 'previous-start-did-not-stabilise')
+        previous = guard.get('instance')
+        if instance_alive(previous):
+            # Another Hyprland (e.g. a second one started from a TTY) is still running its
+            # first minute: not a failed start. Leave its guard and the opt-in alone.
+            report['skipped'] = 'another-instance-starting'
+            return report
         GUARD.unlink(missing_ok=True)
-        notify('El inicio anterior con el proveedor no terminó bien: queda desactivado. '
-               'Reactívalo con python3 ~/.config/hypr/skins/plasma/scripts/native-desktops.py enable si fue un cierre normal.')
-        report['skipped'] = 'disabled-after-unstable-start'
-        return report
+        if crashed_since(guard.get('started')):
+            # The previous start loaded the module and the compositor then crashed (Hyprland's
+            # crash handler wrote a report) before the stable mark: switch the provider off.
+            set_opt_in(False, 'previous-start-crashed')
+            notify('Hyprland se cerró con un fallo justo después de cargar el proveedor: queda desactivado. '
+                   'Reactívalo con python3 ~/.config/hypr/skins/plasma/scripts/native-desktops.py enable.')
+            report['skipped'] = 'disabled-after-crash'
+            return report
+        # A normal logout within the first minute is not a failure (Hyprland 0.56.2 may still
+        # segfault inside Aquamarine at exit, but that writes no crash report).
+        report['previousStart'] = 'ended-without-crash-report'
     if not opted_in():
         SESSION.unlink(missing_ok=True)
         report['skipped'] = 'not-opted-in'

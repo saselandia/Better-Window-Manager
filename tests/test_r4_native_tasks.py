@@ -97,6 +97,29 @@ class NativeTaskTest(unittest.TestCase):
             rows=m.snapshot()['windows']
         self.assertEqual([(r['address'],r['stackingOrder']) for r in rows],[('0xdef',0),('0xabc',1)])
 
+    def test_without_desktop_provider_visible_windows_count_on_all_desktops(self):
+        # §3.448: without bwm-plasma-desktops VirtualDesktopInfo has no current desktop and the
+        # panel's own visibleWindowsModel (floating panel, dodge) saw no window at all.
+        shown=dict(self.client,address='0x111',workspace={'id':1,'name':'1'})
+        hidden=dict(self.client,address='0x222',pid=456,workspace={'id':5,'name':'5'})
+        monitors=[dict(self.monitors[0],activeWorkspace={'id':1})]
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'XDG_RUNTIME_DIR':tmp,'HYPRLAND_INSTANCE_SIGNATURE':'live'}):
+            with patch.object(m,'query',side_effect=[[shown,hidden],{},monitors]):
+                rows={r['address']:r for r in m.snapshot()['windows']}
+            self.assertTrue(rows['0x111']['onAllDesktops'])
+            self.assertFalse(rows['0x222']['onAllDesktops'])
+            self.assertEqual(rows['0x222']['workspace'],'5')
+            # With the provider loaded in this instance the real workspaces are reported
+            Path(tmp,'bwm-native-desktops.json').write_text(json.dumps({'version':1,'instance':'live','loaded':True}))
+            with patch.object(m,'query',side_effect=[[shown,hidden],{},monitors]):
+                rows={r['address']:r for r in m.snapshot()['windows']}
+            self.assertFalse(rows['0x111']['onAllDesktops'])
+            # A marker of another (previous) Hyprland instance does not count
+            Path(tmp,'bwm-native-desktops.json').write_text(json.dumps({'version':1,'instance':'old','loaded':True}))
+            with patch.object(m,'query',side_effect=[[shown,hidden],{},monitors]):
+                rows={r['address']:r for r in m.snapshot()['windows']}
+            self.assertTrue(rows['0x111']['onAllDesktops'])
+
     def test_guarded_action_routes_to_existing_manager_and_rejects_stale_identity(self):
         with tempfile.TemporaryDirectory() as tmp:
             config=Path(tmp)/'illogical-impulse';config.mkdir();(config/'config.json').write_text('{"appearance":{"bwmTheme":"plasma"}}')

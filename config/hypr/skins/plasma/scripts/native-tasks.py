@@ -69,9 +69,27 @@ def record(client,active,monitors):
             'urgent':bool(client.get('urgent',False))}
 
 
+def desktop_provider_loaded():
+    """The native desktop provider (bwm-plasma-desktops) runs in this Hyprland instance.
+
+    native-desktops.py startup writes the marker only after loading and enabling it."""
+    runtime=Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))
+    try:
+        marker=json.loads((runtime/'bwm-native-desktops.json').read_text())
+    except (OSError,ValueError):
+        return False
+    instance=os.environ.get('HYPRLAND_INSTANCE_SIGNATURE','')
+    return isinstance(marker,dict) and marker.get('loaded') is True and bool(instance) and marker.get('instance')==instance
+
+
 def snapshot():
     clients=query('clients');active=query('activewindow');monitors=query('monitors')
     if not isinstance(clients,list) or not isinstance(active,dict) or not isinstance(monitors,list):raise ValueError('Invalid task IPC data')
+    # Without the provider KDE's VirtualDesktopInfo has no current desktop, so every model that
+    # filters by it (the panel's own visibleWindowsModel: floating panel de-float, dodge windows)
+    # would see no window at all. Report windows on a workspace shown on some monitor as on all
+    # desktops and keep the rest on their workspace: the filter then keeps exactly what is visible.
+    shown=None if desktop_provider_loaded() else {m.get('activeWorkspace',{}).get('id') for m in monitors if isinstance(m,dict)}
     rows=[];seen=set()
     # Hyprland 0.56.2 serializes WindowState::windows() bottom-to-top in
     # clientsRequest. Preserve that order, not focusHistoryID (which is MRU).
@@ -80,6 +98,8 @@ def snapshot():
         row=record(client,active,monitors)
         if row:
             if row['address'] in seen:raise ValueError('Duplicate task identity')
+            if shown is not None and not row['minimized'] and client.get('workspace',{}).get('id') in shown:
+                row['onAllDesktops']=True
             row['stackingOrder']=stacking_order
             seen.add(row['address']);rows.append(row)
     return {'version':1,'windows':rows}
