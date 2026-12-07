@@ -7,6 +7,7 @@
 // Lo compila y ejecuta tests/test_breezebars.py.
 #include <string>
 #include "DecoLogic.hpp"
+#include "EdgeResize.hpp"
 #include "ShadowBuffer.hpp"
 #include "DecoWire.hpp"
 
@@ -165,6 +166,36 @@ static void testContentRounding() {
                 CHECK(std::abs(hyprlandRadius(best, s) - target) <= std::abs(hyprlandRadius(v, s) - target) + 1e-9);
         }
     std::puts("ok redondeo");
+
+    // §457: universal resize band around the visible frame (100,100 400x300, band 10, corner 20)
+    {
+        using namespace BwmEdge;
+        const SRect f{100, 100, 400, 300};
+        const SBand b{10, 10, 10, 10};
+        CHECK(section(f, b, 20, 300, 250) == 0);             // inside: the client's content
+        CHECK(section(f, b, 20, 89, 250) == 0);              // beyond the band
+        CHECK(section(f, b, 20, 95, 250) == LEFT);
+        CHECK(section(f, b, 20, 505, 250) == RIGHT);
+        CHECK(section(f, b, 20, 300, 95) == TOP);
+        CHECK(section(f, b, 20, 300, 405) == BOTTOM);
+        CHECK(section(f, b, 20, 95, 95) == (TOP | LEFT));
+        CHECK(section(f, b, 20, 95, 115) == (TOP | LEFT));   // along the edge, within the corner
+        CHECK(section(f, b, 20, 95, 125) == LEFT);
+        CHECK(section(f, b, 20, 115, 405) == (BOTTOM | LEFT));
+        CHECK(section(f, b, 20, 485, 95) == (TOP | RIGHT));
+        CHECK(section(f, b, 20, 505, 385) == (BOTTOM | RIGHT));
+        CHECK(section(f, b, 20, 509.9, 409.9) == (BOTTOM | RIGHT));
+        CHECK(section(f, b, 20, 510, 250) == 0);
+        // Maximized horizontally: no side band, the top/bottom corners lose their side
+        const SBand v{0, 10, 0, 10};
+        CHECK(section(f, v, 20, 95, 250) == 0);
+        CHECK(section(f, v, 20, 105, 95) == TOP);
+        // Fixed width: only vertical edges resize
+        CHECK(section(f, v, 20, 300, 405) == BOTTOM);
+        CHECK(section(SRect{0, 0, 0, 0}, b, 20, 0, 0) == 0);
+        CHECK(std::string(cursor(TOP | LEFT)) == "top_left_corner" && cursor(0) == nullptr);
+    }
+    std::puts("ok franja");
 }
 
 static void testParse() {

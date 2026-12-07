@@ -61,6 +61,7 @@ struct SGlobalState {
         SP<Config::Values::CIntValue>    barTextSize;
         SP<Config::Values::CIntValue>    barPadding;
         SP<Config::Values::CIntValue>    barButtonPadding;
+        SP<Config::Values::CIntValue>    resizeBand; // universal resize band around the visible frame (§457)
         SP<Config::Values::CBoolValue>   barBlur, barTitleEnabled, barPartOfWindow, barPrecedenceOverBorder, enabled, iconOnHover;
         SP<Config::Values::CStringValue> barTextFont, barTextAlign, barButtonsAlignment, onDoubleClick, onWheel;
     } config;

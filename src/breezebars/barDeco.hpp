@@ -87,6 +87,9 @@ class CHyprBar : public IHyprWindowDecoration {
         return m_remote;
     }
     std::optional<CBox>                frameBoxGlobal(bool forRender);
+    // Frame plus the decoration's resize-only borders (KWin's decoration input region).
+    std::optional<CBox>                inputBoxGlobal(bool forRender);
+    BwmDeco::SExtents                  inputExtents();
     void                               renderShadow(PHLMONITOR pMonitor, float a);
 
   private:
@@ -192,4 +195,5 @@ class CHyprBar : public IHyprWindowDecoration {
 
     friend class CBarPassElement;
     friend class CBreezeShadow;
+    friend class CBreezeResizeOnly;
 };

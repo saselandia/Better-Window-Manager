@@ -347,6 +347,27 @@ La lógica y compilación están verificadas; ratón/Wayland real con este plugi
 **reiniciar sesión entrando en Breeze**. Ver `docs/BREEZE_F10_CHECKLIST.md` y arquitectura §13.
 
 
+## Franja de redimensionado (§456–457, §459)
+
+Breeze desactiva la franja propia de Hyprland (`general:resize_on_border = false`). En su lugar:
+
+- **Decoraciones KDE:** las `resizeOnlyBorders` que declara la decoración (Breeze/Aurorae sin bordes
+  laterales: `largeSpacing`, ≈10 px) se suman a su zona de entrada, como `Window::updateDecorationInputShape`
+  de KWin. `hyprctl -j breezebars-csd` las informa en `resizeOnly`.
+- **Cualquier ventana** (`EdgeResize.hpp`): una franja de `plugin:breezebars:resize_band` px lógicos
+  (10 por defecto; 0 la apaga) fuera del marco visible de toda ventana flotante redimensionable.
+  Las secciones de la decoración KDE tienen prioridad. Dentro de la franja BWM redimensiona también
+  sobre el margen transparente del propio cliente (borde de 10 px de Electron `frame:false`, sombra
+  GTK): todas las ventanas responden igual, aunque el cliente atienda mal sus asas (§459). Los popups
+  del cliente conservan sus clics; más allá de la franja, el margen sigue siendo del cliente.
+  Esquinas de 2×franja a lo largo de cada borde.
+  Sin franja en pantalla completa, en ejes maximizados o de tamaño fijo, ni bajo paneles/menús.
+  Pulsar activa, sube y redimensiona; al pasar sale el cursor de borde/esquina.
+
+Ensayo: `tests/check_window_interaction_nested.py --decorator ~/.local/share/bwm/bin/bwm-decorator --universal`;
+`--electron RUTA` añade una app Electron real (p. ej. Antigravity) con perfil desechable, y
+`BWM_TEST_ELECTRON_PROBE=1` mide a qué distancias del borde redimensiona.
+
 ## Movimiento y redimensionado de clientes XWayland (corrección posterior a F13)
 
 CSDDetect.cpp escucha _NET_WM_MOVERESIZE en el root con SubstructureNotify por XCB,

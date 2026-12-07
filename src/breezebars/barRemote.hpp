@@ -86,6 +86,30 @@ class CBreezeShadow : public IHyprWindowDecoration {
     std::optional<CBox>               m_lastDamageBox;
 };
 
+// Input-only band of the decoration's resizeOnlyBorders (Breeze/Aurorae without side or
+// bottom borders). KWin adds them to the decoration input region
+// (Window::updateDecorationInputShape); it draws nothing and reserves no space.
+class CBreezeResizeOnly : public IHyprWindowDecoration {
+  public:
+    CBreezeResizeOnly(PHLWINDOW window, WP<CHyprBar> bar);
+    virtual ~CBreezeResizeOnly() = default;
+
+    virtual SDecorationPositioningInfo getPositioningInfo();
+    virtual void                       onPositioningReply(const SDecorationPositioningReply& reply);
+    virtual void                       draw(PHLMONITOR, float const& a);
+    virtual eDecorationType            getDecorationType();
+    virtual void                       updateWindow(PHLWINDOW);
+    virtual void                       damageEntire();
+    virtual eDecorationLayer           getDecorationLayer();
+    virtual uint64_t                   getDecorationFlags();
+    virtual std::string                getDisplayName();
+
+  private:
+    PHLWINDOWREF                     m_window;
+    WP<CHyprBar>                     m_bar;
+    std::optional<BwmDeco::SExtents> m_positioned;
+};
+
 class CBreezeShadowPassElement : public IPassElement {
   public:
     CBreezeShadowPassElement(CBreezeShadow* deco, float a) : m_deco(deco), m_a(a) {}
@@ -109,6 +133,17 @@ class CBreezeShadowPassElement : public IPassElement {
     CBreezeShadow* m_deco;
     float          m_a;
 };
+
+// Universal resize band (§457, EdgeResize.hpp): hit test, cursor and input extents.
+struct SEdgeHit {
+    PHLWINDOW window;
+    uint8_t   edges = 0; // Layout::eRectCorner bits
+};
+SEdgeHit          bwmEdgeHitAt(const Vector2D& mouse);
+void              bwmEdgeHover(const Vector2D& mouse, bool keep, bool suppress);
+BwmDeco::SExtents bwmEdgeExtents(PHLWINDOW w); // input extents around the window box
+void              bwmSetEdgeCursor(const void* owner, const char* shape);
+void              bwmEdgeShutdown(); // drop the cursor override before unloading
 
 // Tooltip de los botones (Request 5/6). Uno a la vez, como QToolTip.
 void showDecorationToolTip(const std::string& text, const Vector2D& globalPos);

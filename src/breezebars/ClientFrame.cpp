@@ -48,6 +48,10 @@ bool requested=false;
 CHyprSignalListener preReload;
 struct ChangedState { WP<CXDGToplevelResource> top;std::vector<xdgToplevelState> removed; };
 std::map<CXDGToplevelResource*,ChangedState> changed;
+// Clients seen drawing only a resize inset (Chromium/Electron frameless CSD) keep the
+// TILED_* states: on a normal-state configure they switch to their own square-cornered
+// shadow, which BWM cannot round. Tiled they keep the inset that BWM rounds and shadows.
+std::map<CXDGToplevelResource*,WP<CXDGToplevelResource>> insetOnly;
 uint64_t adopted=0, rendered=0;
 
 bool enabled() {
@@ -76,6 +80,7 @@ bool constrained(PHLWINDOW w) {
         tags.isTagged("bwm-max-h") || tags.isTagged("bwm-max-v") || tags.isTagged("snapped");
 }
 std::optional<CBox> clientInputBox(PHLWINDOW w);
+BwmCsd::ClientBufferMode bufferMode(PHLWINDOW w,bool requireClientFrames=true,BwmCsd::ClientBufferMetrics* out=nullptr);
 
 class ClientFrameDecoration : public IHyprWindowDecoration {
     PHLWINDOWREF window;
@@ -122,10 +127,14 @@ bool normalize(CXDGToplevelResource* top) {
     auto w=top->m_window.lock();
     const auto previous=top->m_pendingApply.states;
     std::erase_if(changed,[](const auto& entry){return entry.second.top.expired();});
+    std::erase_if(insetOnly,[](const auto& entry){return entry.second.expired();});
     if (clientWindow(w) && floating(w) && !constrained(w)) {
-        std::erase_if(top->m_pendingApply.states, [top](auto s) {
-            const bool remove=s==XDG_TOPLEVEL_STATE_MAXIMIZED || s==XDG_TOPLEVEL_STATE_TILED_LEFT ||
-                s==XDG_TOPLEVEL_STATE_TILED_RIGHT || s==XDG_TOPLEVEL_STATE_TILED_TOP || s==XDG_TOPLEVEL_STATE_TILED_BOTTOM;
+        if (bufferMode(w)==BwmCsd::ClientBufferMode::ResizeInsetOnly) insetOnly[top]=top->m_self;
+        const bool keepTiled=insetOnly.contains(top);
+        std::erase_if(top->m_pendingApply.states, [top,keepTiled](auto s) {
+            const bool tiled=s==XDG_TOPLEVEL_STATE_TILED_LEFT || s==XDG_TOPLEVEL_STATE_TILED_RIGHT ||
+                s==XDG_TOPLEVEL_STATE_TILED_TOP || s==XDG_TOPLEVEL_STATE_TILED_BOTTOM;
+            const bool remove=s==XDG_TOPLEVEL_STATE_MAXIMIZED || (tiled && !keepTiled);
             if (remove) {
                 auto& record=changed[top];record.top=top->m_self;
                 if (std::ranges::find(record.removed,s)==record.removed.end()) record.removed.push_back(s);
@@ -164,6 +173,9 @@ void commit(Desktop::View::CWindow* raw) {
     if (clientWindow(w) && w->m_isMapped && !w->isHidden())
         for (auto& deco:w->m_windowDecorations)
             if (auto* frame=dynamic_cast<ClientFrameDecoration*>(deco.get()))frame->updateWindow(w);
+    if (clientWindow(w) && w->m_isMapped && floating(w) && !constrained(w) && w->m_xdgSurface->m_toplevel &&
+        bufferMode(w)==BwmCsd::ClientBufferMode::ResizeInsetOnly)
+        if (auto top=w->m_xdgSurface->m_toplevel.lock()) insetOnly[top.get()]=top;
     if (!clientWindow(w) || !w->m_isMapped || !floating(w) || constrained(w) || w->isHidden() ||
         !w->m_pendingSizeAcks.empty() || g_layoutManager->dragController()->target()==w->layoutTarget())
         return;
@@ -217,7 +229,7 @@ std::optional<BwmCsd::ClientBufferMetrics> bufferMetrics(PHLWINDOW w) {
         combinedOpaque.containsPoint({std::floor(g.x+g.w-1.0-ci),std::floor(g.y+g.h-1.0-ci)});
     return BwmCsd::ClientBufferMetrics{size.x,size.y,g.x,g.y,g.w,g.h,inBox.x,inBox.y,inBox.w,inBox.h,hasOpaque,opaqueCorners};
 }
-BwmCsd::ClientBufferMode bufferMode(PHLWINDOW w,bool requireClientFrames=true,BwmCsd::ClientBufferMetrics* out=nullptr) {
+BwmCsd::ClientBufferMode bufferMode(PHLWINDOW w,bool requireClientFrames,BwmCsd::ClientBufferMetrics* out) {
     if (requireClientFrames && (!clientWindow(w) || !floating(w) || constrained(w)))
         return BwmCsd::ClientBufferMode::None;
     auto metrics=bufferMetrics(w);
@@ -288,6 +300,7 @@ namespace {
 void restore() {
     requested=false;
     auto records=std::move(changed);changed.clear();
+    insetOnly.clear();
     for (auto& [_,record]:records)if(auto top=record.top.lock(); top && top->m_owner && top->m_window && top->m_window->m_isMapped) {
         for(auto state:record.removed)
             if(std::ranges::find(top->m_pendingApply.states,state)==top->m_pendingApply.states.end())top->m_pendingApply.states.push_back(state);
@@ -549,7 +562,7 @@ void initClientFrames() {
                 windows+=std::format(R"({{"address":"0x{:x}","pid":{},"mode":"{}","window":[{},{}],"surface":[{},{}],"geometry":[{},{},{},{}],"input":[{},{},{},{}],"opaqueCorners":{},"reported":[{},{}]}})",
                     reinterpret_cast<uintptr_t>(w.get()),w->getPID(),modeStr,size.x,size.y,m.surfW,m.surfH,g.x,g.y,g.w,g.h,m.inX,m.inY,m.inW,m.inH,m.opaqueCoversCorners,reported.x,reported.y);
             }
-            return std::format("{{\"version\":1,\"surfaceRegionsVersion\":1,\"resizeInsetVersion\":2,\"supported\":{},\"enabled\":{},\"adopted\":{},\"rendered\":{},\"windows\":[{}]}}",supported,requested,adopted,rendered,windows);
+            return std::format("{{\"version\":1,\"surfaceRegionsVersion\":1,\"resizeInsetVersion\":3,\"supported\":{},\"enabled\":{},\"adopted\":{},\"rendered\":{},\"windows\":[{}]}}",supported,requested,adopted,rendered,windows);
         }});
 }
 void finishClientFrames() {

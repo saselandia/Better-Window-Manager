@@ -62,7 +62,7 @@ end-4/illogical-impulse), con tres estilos que cambian todo el escritorio y las 
 * Temas de comunidad en `~/.local/share/bwm/omarchy-themes` (`XDG_DATA_HOME`); también se reconoce `~/.config/omarchy/themes`, que aquí enlaza al repo y no se usa como destino de instalación. `theme_directory()` y `list_omarchy_themes()` comparten precedencia, igual que la CLI y el carrusel.
 * **Animaciones por skin (§3.94):** `config/hypr/skins/<id>/hypr/animations.lua` (default (end-4) = dots-hyprland, Retro = Omarchy, Breeze = las MD3 anteriores). El fondo lo pinta el shell como en el original: `Background.qml` de end-4 en default (cambio directo, sin la transición «grow» de swww) y el plugin background de Omarchy en Retro (`modules/ii/omarchyBackground`, revelación diagonal de 840 ms); swww queda debajo sin animación. Breeze usa el fondo nativo por pantalla y conserva swww como respaldo (§389).
 * **Intros de fondo (Retro, §3.116):** un fondo fijo con `backgrounds/intros/<nombre>.<ext>` la reproduce con OWE al elegirlo (también al cambiar de tema) y al entrar, una vez por sesión tras desbloquear; se apaga en el menú → Estilo → Intros de fondo (`omarchy-theme-bg-intro`) o con las animaciones apagadas.
-* **Selectores de fondos:** todas las skins sólo toman `~/Pictures/Wallpapers` (§311). default (end-4) (§3.93): el de end-4 (`modules/ii/wallpaperSelector`, confinado a esa carpeta) con Alt+W, Ctrl+Super+T y Ctrl+Super+Alt+T (aleatorio de la carpeta); aplica con `switchwall.sh`. Retro (§3.111): carrusel original de Omarchy con Alt+W; backend `skins/retro/scripts/wallpaper-picker.py`. Breeze conserva el rofi de `wallpaper-picker.sh`.
+* **Selectores de fondos:** default (end-4) y Breeze toman sólo `~/Pictures/Wallpapers` (§311); Retro antepone los fondos exclusivos del tema Omarchy activo (`backgrounds/` + `~/.config/omarchy/backgrounds/<tema>`) y después `~/Pictures/Wallpapers` (§452). default (end-4) (§3.93): el de end-4 (`modules/ii/wallpaperSelector`, confinado a esa carpeta) con Alt+W, Ctrl+Super+T y Ctrl+Super+Alt+T (aleatorio de la carpeta); aplica con `switchwall.sh`. Retro (§3.111): carrusel original de Omarchy con Alt+W; backend `skins/retro/scripts/wallpaper-picker.py`. Breeze conserva el selector Plasma / rofi de `wallpaper-picker.sh`.
 * **default (end-4): selección de colores de end-4 (§3.69)**: `set-wallpaper.sh` llama a `switchwall.sh --colors-only`; respeta `appearance.palette.type`, preferencia claro/oscuro de GSettings y `enableAppsAndShell`. El clasificador automático y el generador de terminal son los originales; dependencias aisladas en `~/.local/share/bwm/default-colors-venv`, preparadas por el instalador.
 * **Tema por defecto de cada skin:** default (end-4) = Material You **dinámico** (matugen desde el fondo); Retro = paleta **dinámica** en formato Omarchy (23 temas **estáticos** con Alt+R); Plasma = el tema de Plasma activo, **estático** (Breeze Oscuro de entrada; §3.139). Cada skin en su carpeta `config/hypr/skins/<id>/skin.json` (§2.9, §3.59).
 * Retro estático/dinámico: `~/.local/state/bwm/omarchy/{theme.mode,theme.name,colors.toml,shell.toml}`; en estático cambiar el fondo no toca la paleta. Temas claros (White, Catppuccin Latte…) ponen las apps en claro.
@@ -105,6 +105,27 @@ end-4/illogical-impulse), con tres estilos que cambian todo el escritorio y las 
 * Idioma del shell de Omarchy: menú → Ajustes → Idioma, con el proveedor original de Omarchy; no hay segundo selector de idioma en ajustes generales.
 
 ### 2.4 Breeze (Kde plasma): port sobre Hyprland
+
+* **Consumo del escritorio agrupado (§458):** Overview/Aplicaciones incluye una fila
+  BWM con compositor, Quickshell y componentes propios comprobados; Procesos → Mostrar: BWM
+  los lista sin incorporar las apps hijas. Modelos/medidas nativos de KDE, sin mover procesos,
+  sin doble cómputo y sin cerrar todo el escritorio desde la fila agregada. Adaptador y
+  política en `src/bwm-system-monitor`, instalado en un prefijo privado sólo del monitor.
+
+* **Gestores de tareas originales (§453):** el panel conserva los plasmoides nativos KDE
+  `icontasks`/`taskmanager`. Monitor del sistema original `plasma-systemmonitor` 6.7.5
+  instalado sin cambios en `~/.local/share/bwm/plasma-systemmonitor` (fuentes/licencias incluidas),
+  con prioridad para un paquete de la distro si se instala. Entrada, acciones por página y
+  atajo nativo Super+Esc sólo en Breeze; `system-monitor.py` comprueba la skin también al
+  lanzar y no modifica `apps.taskManager` común ni cierra ventanas al cambiar de skin.
+  `skin-session.py` coordina esa visibilidad y delega el hook anterior de `panel-session.py`.
+  Compilación reproducible sin sudo con `install-system-monitor.sh`; requisitos declarados.
+  Apertura real silenciosa y datos CPU/memoria verificados; aislamiento de las tres skins
+  probado en XDG temporal, sin recorrer las skins del escritorio diario.
+  **Corrección de arranque (§455):** la red podía quedar vacía al iniciar KSystemStats en frío;
+  `system-monitor.py` espera los sensores de interfaces físicas conectadas antes de ejecutar
+  KDE (consulta D-Bus acotada a 2 s, sin espera añadida si están listos). No altera las páginas
+  ni oculta avisos reales. Reapertura de la instancia afectada manteniendo workspace/geometría.
 
 * **Sombras exteriores y esquinas (§426–428):** la recuperación CSD nativa de `ClientFrame.cpp`
   está cargada, pero **§427 no acreditaba igualdad visual con la VM**: la skin todavía usaba
@@ -9582,6 +9603,154 @@ git status; git log --oneline -5; git push origin main
 * **Pendiente:** comprobar tras el próximo inicio de sesión el maximizado desde Firefox/Claude/GTK,
   el cursor de los bordes de KDE y la barra flotante con el proveedor cargado.
 
+### 450. Corrección de barra duplicada al pulsar `PrtSc` con Spectacle en Breeze (2026-12-07)
+
+* **Petición:** al pulsar `PrtSc` en Breeze se veía la barra duplicada (dos barras apiladas abajo).
+* **Causa raíz (comprobada con `WAYLAND_DEBUG=client` en Hyprland anidado con dos monitores `1.25×` + `1.0×` y paneles `LayerTop`):**
+  - Las ventanas del selector de región de Spectacle (`class = "org.kde.spectacle"`, `xdg_tag = "region-editor"`) envían `xdg_toplevel.set_fullscreen(wl_output)` antes del primer commit, pero Hyprland responde con un `configure(0, 0)` inicial sin el estado `fullscreen`.
+  - Al mapearse las dos ventanas, QtWayland reacciona a ese estado inicial enviando `xdg_toplevel.unset_fullscreen()`. Las ventanas salen de pantalla completa (`fullscreen = 0`), Hyprland las centra en el área útil (desplazadas 23 px hacia arriba por los 46 px reservados del panel inferior) y el panel real `LayerTop` se dibuja encima de la barra congelada de la captura, produciendo el efecto de barra duplicada (además de la animación `popin 80%`).
+* **Arreglo:**
+  - En `config/hypr/skins/plasma/hypr/rules.lua`, nueva regla `breeze-spectacle-region-editor` con `match = { class = "^org\\.kde\\.spectacle$", xdg_tag = "region-editor" }`, `fullscreen_state = "2 2"`, `suppress_event = "fullscreen"` y `no_anim = true`. (Nota: en Hyprland 0.56 `xdg_tag` compara literal sin anclas regex `^...$`; las ventanas normales/visor de Spectacle tienen `xdg_tag` vacío y no se ven afectadas.)
+  - En `config/hypr/skins/plasma/scripts/native-tasks.py`, `record()` omite `class == "org.kde.spectacle"` con `xdgTag == "region-editor"` (como `skipTaskbar` en KWin) para que la superposición efímera no dispare `touchingWindow` ni pegue la barra flotante al borde inferior al abrir/cerrar con `Esc` (la ventana normal/visor de Spectacle sigue intacta). Activo al instante porque `bwm-plasma-host` consulta el script en cada instantánea.
+  - Comprobado en Hyprland anidado con dos monitores (1.25× + 1.0×), paneles `LayerTop` y `breezebars.so` cargado (4/4 intentos en `fullscreen = 2`, `ViewerWindow` `-l` en `fullscreen = 0`, capturas `grim` sin doble barra), `hyprctl reload` + `hyprctl configerrors` vacío, `tests/test_bwm_screenshot.py` (4/4 OK) y `tests/test_r4_native_tasks.py` (OK). Pendiente confirmación visual del usuario al volver a pulsar `PrtSc`/`Esc`.
+
+### 451. Nuevo selector de skins de `default (end-4)` estilo Material 3 Expressive (`Alt+T`) (2026-12-07)
+
+* **Petición:** rehacer por completo el menú de cambio de skin de `default (end-4)` (`Alt+T`, que aún usaba rofi) con estética Material 3 / end-4 inspirada en `Alt+W` (`WallpaperSelector`), minimalista y con las funciones justas y necesarias.
+* **Hecho:**
+  - Helper común `config/hypr/scripts/bwm-skin-list.py` (`list` → JSON con skins dinámicas de `bwm_skins.all_skins()`, activa y vistas previas reales, incluido el `preview.png` del tema Omarchy activo para Retro).
+  - Módulo QML propio de end-4 en `config/quickshell/ii/modules/ii/skinSelector/` (`SkinSelector.qml`, `SkinSelectorContent.qml`, `SkinSelectorItem.qml`), montado en `IllogicalImpulseFamily.qml` sólo para `!Appearance.isRetro && !Appearance.isPlasma`, con estado `GlobalStates.skinSelectorOpen` e IPC `quickshell -c ii ipc call skinSelector toggle|open|close`.
+  - Diseño Material 3 Expressive anclado arriba (`slide top`, regla `bwm-ii-skin-selector` en `config/hypr/modules/rules.lua`), tarjetas 16:9 con vista previa + sombra + insignia «Activa» + atajos de teclado (`←/→/↑/↓`, `h/j/k/l`, `1`–`9`, `Intro`, `Esc`, clic fuera vía `GlobalFocusGrab`) y `Toolbar` flotante + `ToolbarPairedFab` inferior con solo **Aplicar**, **Recargar**, **Añadir skins (BWMenu)** y **Cerrar**.
+  - Conectado en `config/hypr/scripts/theme-picker.sh` (con respaldo automático a rofi si Quickshell no tiene el target cargado) y declarado en `config/hypr/skins/default/skin.json`.
+* **Comprobado:** renderizado real de `SkinSelectorContent` en Hyprland anidado con `quickshell -p` temporal (borrado al terminar) y revisión visual por captura (sin errores ni warnings en el módulo nuevo, 3 estados activa/seleccionada/normal verificados), `hyprctl reload` + `hyprctl configerrors` vacío, `tests/test_default_skin_selector.py` + `tests/test_skins.py` (9/9 OK). Como es un módulo QML nuevo y Quickshell corre con `-n`, requiere reiniciar el shell una vez (`bwm-theme-manager.py set default --restart-shell`) al entrar en `default (end-4)`.
+
+### 452. Fondos exclusivos del tema Omarchy activo al principio de `Alt+W` en Retro (2026-12-07)
+
+* **Petición:** que al abrir `Alt+W` en la skin Retro salgan primero los fondos exclusivos del tema de Omarchy activo en ese momento y a continuación los de `~/Pictures/Wallpapers`.
+* **Hecho:**
+  - Actualizado `background_directories()` en `config/hypr/skins/retro/scripts/wallpaper-picker.py`: en modo `static` devuelve en orden `[theme_directory(name)/backgrounds, ~/.config/omarchy/backgrounds/<name>, ~/Pictures/Wallpapers]` (deduplicado por `resolve()` y filtrando existentes; vale tanto para los temas incluidos como para los de comunidad). En modo `dynamic` devuelve sólo `~/Pictures/Wallpapers`.
+  - `omarchy-menu-images` preserva el orden de los directorios pasados (escaneando a profundidad 1, sin incluir `backgrounds/intros/`), así que los fondos del tema activo salen siempre primero.
+  - Actualizados `config/quickshell/ii/modules/ii/bar/omarchy/image-picker/README.md` y `tests/test_retro_wallpapers.py`.
+* **Comprobado:** `wallpaper-picker.py --print-dirs` y `--print-rows` con el tema real activo (`miasma`) listan primero `miasma/backgrounds/{01-nature-of-fear,02-crowned,omarchy}.webp` y después `~/Pictures/Wallpapers/*`; `tests/test_retro_wallpapers.py` **14/14 OK** (incluida prueba de preservación de orden entre múltiples directorios con `omarchy-menu-images`). Sin reinicio necesario.
+
+### 453. Gestor de tareas y Monitor del sistema originales de KDE sólo en Breeze (2026-12-07)
+
+* **Petición:** usar los dos gestores de tareas de KDE: el de ventanas de la barra y el
+  Monitor del sistema (CPU, memoria y procesos), limitados a Breeze.
+* **Hecho:** el panel nativo ya utilizaba `org.kde.plasma.icontasks`; se conserva esa
+  implementación original, compatible también con `org.kde.plasma.taskmanager` de texto.
+  Instalado Plasma System Monitor 6.7.5 sin modificar sus fuentes ni su interfaz, compilado
+  contra las bibliotecas existentes con `install-system-monitor.sh` en el prefijo privado
+  `~/.local/share/bwm/plasma-systemmonitor`. Archivo oficial comprobado por SHA-256,
+  fuentes correspondientes completas y licencias conservadas junto al binario.
+* **Integración:** `system-monitor.py` prefiere un paquete de la distribución; conserva
+  traducciones, icono, acciones de páginas, identidad D-Bus y Meta+Esc del `.desktop`
+  original. Publica copias en `applications/` y `kglobalaccel/`, con `Hidden=true` fuera
+  de Breeze (también oculta un paquete de sistema) y comprueba la skin antes de ejecutar.
+  `skin-session.py` mantiene el hook previo `panel-session.py` y sincroniza los accesos
+  después del cambio; autostart/instalador cubren el inicio directo. No cierra apps ni
+  cambia el monitor predeterminado común (`apps.taskManager`). Requisito recomendado
+  y tabla regenerada; procedencia en `THIRD_PARTY_NOTICES.md`, uso en `docs/SKINS.md`.
+* **Comprobado:** compilación/instalación completas; apertura real de la página de procesos
+  en workspace 9 silencioso (`org.kde.plasma-systemmonitor`, PID 386073, 990×702) sin
+  errores de arranque/QML en el log. KSystemStats1 devolvió CPU y memoria reales.
+  El servicio KDE registró `SUPER + Escape` sin añadir otro bind BWM ni reiniciarse.
+  Host diario vivo/ready, paneles visibles en ambos monitores y plasmoides `icontasks`
+  en su configuración nativa. Instancia de prueba cerrada por PID y ejecutable verificados;
+  regla temporal retirada con `hyprctl reload`, `configerrors` vacío. Sin reiniciar
+  Quickshell/compositor, recompilar/cargar plugins, cerrar otras apps ni cambiar de skin.
+* **Pruebas:** 7 nuevas de visibilidad en tres skins, protección frente a lanzadores en caché,
+  conservación de acciones/traducciones/preferencias, prioridad de paquete, entorno privado,
+  idempotencia y delegación del hook; 7 de manifiestos; 11 de Breeze T6; CTest
+  `isolated-task-application-launch` y `native-task-delegate-render` 2/2.
+  La matriz de skins se probó en XDG temporal; no se afirma un recorrido gráfico de las
+  tres skins ni una prueba manual de todas las acciones de procesos (terminar/prioridad).
+  Sin commit ni push.
+
+### 454. Antigravity/Claude volvían a esquinas cuadradas tras maximizar y restaurar (2026-12-07)
+
+* **Reporte:** algunas ventanas (Antigravity) han pasado a tener esquinas cuadradas.
+* **Causa reproducida** con una instancia de prueba de Antigravity (perfil temporal, `WAYLAND_DEBUG`):
+  Electron/Chromium tiene dos modos de marco. Con los estados `TILED_*` (los que manda Hyprland al
+  mapear) dibuja sólo un borde de redimensionado de 10 px y BWM lo recorta, redondea y le pone la
+  sombra del tema (§434, `resize-inset`). Ese modo se queda aunque luego reciba estados normales;
+  pero tras maximizar y restaurar (posible desde su botón desde §449) recibe un configure sin
+  estados y pasa a su propio modo con sombra (geometría 16,10, márgenes 16/10/16/32, región opaca
+  sin esquinas de 8 px) y contenido cuadrado. BWM lo clasifica `visual-shadow` y respeta el marco
+  del cliente, sin redondear. Antigravity no se había actualizado (binario del 27-nov).
+* **Arreglo (`ClientFrame.cpp`):** las ventanas vistas en modo `resize-inset` quedan marcadas
+  (referencia débil al toplevel, en cada commit y en `normalize`) y conservan los cuatro `TILED_*`;
+  sólo se les quita `MAXIMIZED`. Así siguen en el modo que BWM redondea también al restaurar.
+  GTK/Libadwaita nunca entran en ese modo (tiled ⇒ sin márgenes; normal ⇒ sombra visual) y siguen
+  recibiendo estados normales. `resizeInsetVersion=3` identifica el plugin nuevo.
+* **Comprobado:** pruebas de CSD/breezebars 14/14; ensayo anidado `--resize-inset` con el candidato:
+  esquinas redondeadas y sombra en los dos casos, limpieza verificada (`passed` global false sólo por
+  movimiento del cursor). Instalado con `make install` (SHA256 `031b1f65…`, sin UNIQUE).
+* **Pendiente:** entra al volver a iniciar sesión; las ventanas ya en modo sombra no cambian hasta
+  reabrirlas. Falta comprobar en la sesión maximizar/restaurar Antigravity y Claude.
+
+### 455. Monitor del sistema: sensores de red ausentes por el primer ciclo de KSystemStats (2026-12-07)
+
+* **Síntoma:** captura del usuario con aviso «This page is missing some sensors…» y el
+  panel Networks vacío, aunque CPU/GPU/memoria funcionaban. La comprobación de §453 no
+  cubría la página Overview al arrancar el servicio en frío.
+* **Causa comprobada:** el backend RtNetlink de KSystemStats 6.7.5 publica `network/all`
+  antes de su primer ciclo de 500 ms, que descubre las interfaces. SensorFaceController
+  resuelve sus expresiones una vez y conserva la lista ausente. Reproducido con el servicio
+  real en D-Bus privado: primer catálogo 440 entradas/0 de interfaces; a ~0,54 s,
+  478 entradas/38 de interfaces. No faltaba el plugin de red ni un requisito NetworkManager.
+* **Corrección:** `system-monitor.py prepare_sensors()` activa/consulta el servicio original
+  `org.kde.ksystemstats1` mediante `allSensors` y espera sus sensores de interfaces físicas
+  conectadas (`type=1`, `operstate=up`), sin nombres fijos ni direcciones guardadas. Límite
+  de dos segundos; si no llegan abre KDE con su diagnóstico original, sin esconder el aviso,
+  inventar sensores, editar páginas ni dejar un proceso/sondeo adicional. Con el catálogo
+  preparado abre inmediatamente. Comprueba de nuevo la skin tras esperar para no abrir
+  desde un lanzador en caché durante una transición. `busctl` declarado como recomendado
+  de Breeze y tabla de requisitos regenerada.
+* **Pruebas:** 11 tests de integración del monitor (4 nuevos: descubrimiento tardío, catálogo
+  listo/offline sin demora, timeout y cambio de skin durante la espera). Ensayo nativo
+  en D-Bus privado con `KSysGuard::SensorQuery` real y las expresiones de Overview:
+  los cinco patrones de red fallan antes; tras el bootstrap, ninguno de los 12 patrones
+  de red/CPU/GPU/memoria/swap/discos queda ausente. Espera medida: 0,422 s.
+  Datos/resultados locales en `build/systemmonitor-sensors-probe/`; fuentes oficiales
+  de KSystemStats/libksysguard consultadas en `build/systemmonitor-sensors-source/`, sin
+  cambios ni instalación de esas bibliotecas. El intento previo con SensorFaceController
+  offscreen agotó su timeout, no se cuenta como validación visual.
+* **Sesión:** reabierto sólo el Monitor del sistema afectado mediante cierre Wayland dirigido
+  por dirección y PID 522956; nueva instancia PID 550358, misma posición `[399,669]`,
+  tamaño `[1483,941]` y workspace 1, sin robar el foco. Log de arranque vacío; regla temporal
+  retirada con `hyprctl reload`, sin errores de configuración. No se reinició el escritorio
+  ni se tocaron los servicios de red. No se afirma una inspección visual de la ventana
+  tras reabrirla: quedó detrás de la aplicación activa del usuario. Sin commit ni push.
+
+### 456. Redimensionar ventanas KDE sin borde: franja `resizeOnlyBorders` como KWin (2026-12-07)
+
+* **Reporte:** tras §449 Kate y otras ventanas eran casi imposibles de redimensionar con el
+  ratón; Claude «milimétrico».
+* **Causa:** la decoración Breeze por defecto (Plasma 6) no tiene bordes laterales ni inferior
+  (`borders` 0/28/0/0 en Kate, kitty, Signal…). KWin 6.7.5 compensa con `resizeOnlyBorders`
+  (Breeze `recalculateBorders`: `largeSpacing` = alto de la «M», 10 px con la fuente actual;
+  Aurorae v1/v2 igual) y los suma a la región de entrada (`Window::updateDecorationInputShape`).
+  `bwm-decorator` ya los enviaba en Geometry, pero breezebars los ignoraba: sin
+  `resize_on_border` (§449) sólo quedaba la barra de título.
+* **Hecho (`src/breezebars`):** `CHyprBar::inputExtents/inputBoxGlobal` (marco + resizeOnly,
+  acotado a 64 px; nada en pantalla completa ni en ventanas sólo-sombra/CSD); `remoteHit` usa esa
+  caja y pasa a KDecoration coordenadas fuera de su rectángulo, que ya resuelve la sección
+  (borde/esquina, esquinas de `2×largeSpacing`) como en KWin. Nueva decoración `CBreezeResizeOnly`
+  (no sólida, sin reserva, `ALLOWS_MOUSE_INPUT`) para que `windowAt` asigne esa franja a la
+  ventana; se reposiciona con la geometría y se retira en `PLUGIN_EXIT`. `breezebars-csd` informa
+  `resizeOnly`. Las CSD (Claude, Antigravity, Firefox) conservan su propia franja de 10 px del
+  cliente, igual que en KWin: no se cambia.
+* **Comprobado:** `tests/check_window_interaction_nested.py --decorator` (Hyprland anidado,
+  `bwm-decorator` real con Breeze por defecto, puntero virtual guardado): resizeOnly 10/0/10/10;
+  arrastre desde la franja izquierda +30 px de ancho, desde la inferior +25 px de alto; un clic
+  6 px fuera de la franja activa y sube la ventana de debajo sin tocar la de encima. Control
+  negativo con el plugin instalado antes: no redimensiona. Sin decorador, el ensayo anterior pasa.
+  `test_breezebars`/`test_csd_detection`/`test_plasma_shadow_policy` 17/17 y `check-exit-unload.py`
+  2/2 sin caída. Instalado con `make install` (SHA256 `ed404943…`, sin UNIQUE).
+* **Pendiente:** entra al volver a iniciar sesión (no se carga en caliente). Comprobar Kate y
+  Claude con el ratón; si Claude sigue costando, medir su franja de cliente (no depende de esto).
+
 ### 457. Entorno de aplicaciones lanzadas desde la barra de tareas de Breeze y otros lanzadores (2026-12-07)
 
 * **Síntoma:** al abrir Dolphin desde el botón anclado de la barra de tareas de Breeze se abría
@@ -9609,3 +9778,117 @@ git status; git log --oneline -5; git push origin main
     - `config/quickshell/ii/Commons/Util.qml`: `execDetached` y `execArgv` dejan de usar `bash -lc` y lanzan mediante `bwm-launch-app.py` en el entorno vivo de Hyprland (manteniendo `~/.local/bin` en `PATH`).
     - `DesktopMenu.qml`, `WallpaperPicker.qml`, `SidebarRightContent.qml`, `GlobalThemePicker.qml`, `LauncherSearch.qml`, `Network.qml`, `bwmWelcome.qml`: lanzan `xdg-open`, `bwm-terminal`, `open-settings.sh` y comandos de launcher vía `bwm-launch-app.py`.
 * **Comprobado:** tests nuevos y existentes en `tests/test_native_plasma_host.py`, `tests/test_r4_native_launch.py`, `tests/test_r3_native_settings.py`, `tests/test_file_manager.py`, el nuevo test de `Util.qml` en `tests/test_skin_runtime.py`, y prueba real `src/bwm-plasma-host/check-task-launch.py` (`passed: true`, `originalKdeApplicationLauncherJobVerified: true`). Quickshell recargó en caliente sin errores QML. `bwm-plasma-host` reiniciado en vivo invocando `start` bajo un entorno envenenado (`QT_QPA_PLATFORMTHEME=qt5ct XDG_CONFIG_DIRS=/etc/xdg QT_PLUGIN_PATH= QT_QPA_GENERIC_PLUGINS=`): PID 582058 (`ready: true`), y `native_launch.restore` sobre su `/proc/582058/environ` devuelve `QT_QPA_PLATFORMTHEME=kde`, `XDG_CONFIG_DIRS=/home/sasel/.config/kdedefaults:/etc/xdg`, `QT_PLUGIN_PATH=/home/sasel/.local/share/bwm/plugins`, `QT_QPA_GENERIC_PLUGINS=bwmstylesync`, `GTK_USE_PORTAL=1` y `XDG_DATA_DIRS` con flatpak. Pendiente confirmación visual del usuario abriendo Dolphin desde la barra de tareas. Sin commit ni push.
+
+
+### 458. Consumo de BWM agrupado en el Monitor del sistema de Breeze (2026-12-07)
+
+* **Petición:** ver juntos el consumo del escritorio y sus componentes (Quickshell, etc.),
+  tanto en Overview/Aplicaciones como en Procesos, con identificación conservadora.
+* **Comportamiento:** fila **BWM** en Overview y Aplicaciones; «Mostrar detalles» mantiene
+  las gráficas y la lista nativa de sus componentes. En Procesos, **Mostrar: BWM** filtra
+  los PID propios. Es una lista exacta: el modo árbol de KDE acepta automáticamente los
+  hijos de un padre seleccionado y habría incluido las apps lanzadas por Hyprland.
+  El modo anterior vuelve al salir del filtro. Cerrar la fila agregada está deshabilitado,
+  como en los servicios de KDE; las acciones de procesos individuales son las originales.
+* **Implementación:** `src/bwm-system-monitor`, módulo QML nuevo `org.bwm.monitor` sobre
+  las API públicas de `KSysGuard::ProcessDataModel`, `QAbstractProxyModel` y Formatter.
+  No interposición, datos privados de libksysguard, movimiento de procesos/cgroups ni
+  cambio de servicios. El ejecutable de KDE sigue sin modificar. `prepare.py` conserva
+  sus dos sensorfaces originales 6.7.5 y adapta cuatro QML (modelo, filtro y cierre).
+  El proxy extrae los PID propios de las filas nativas anteriores y agrega sólo atributos
+  aditivos, con las unidades y la memoria PSS/privada/RSS de KDE. Sin promedios inventados
+  para columnas desconocidas ni cómputo doble por padres/hijos.
+* **Identidad:** compositor por peer UID/PID del socket activo + inicio; su XWayland por
+  ejecutable y padre. Quickshell sólo con `-c ii` o las interfaces QML concretas de BWM;
+  binarios propios instalados y modos persistentes explícitos de scripts propios. Shell
+  lanzadora sólo si pertenece directamente al compositor y sirve a un único componente
+  verificado. PID/inicio comprobados al consultar; ninguna herencia genérica a hijos.
+  Excluidos apps del usuario, monitor, otros Quickshell, instancias anidadas y servicios
+  compartidos/dudosos (NetworkManager, PipeWire, portales, kded, KSystemStats, etc.).
+* **Despliegue:** `install-system-monitor.sh --integration-only`, probado completo sin sudo;
+  generaciones con cambio atómico de enlace en `~/.local/share/bwm/system-monitor-integration`,
+  sin sobrescribir bibliotecas cargadas. Fuentes BWM/KDE y licencias conservadas por generación.
+  El instalador de Breeze lo prepara si falta. Catálogo/recomendación y tabla regenerada;
+  scoping de datos/QML al monitor en `system-monitor.py`, con prioridad sobre el prefijo
+  original. Los archivos de configuración del usuario no cambian. Alcance y reproducción
+  en `src/bwm-system-monitor/README.md`; procedencia ampliada en THIRD_PARTY_NOTICES.
+* **Pruebas:** CTest de clasificación positiva/negativa, aplicaciones hijas excluidas,
+  memoria y CPU con un proceso desechable que trabaja, doble cómputo, cierre/reutilización
+  de PID y contrato `QAbstractItemModelTester`; pasa la suite completa (8 casos Qt).
+  12 pruebas Python del monitor y 7 de manifiestos. Ensayo de las **dos tablas KDE reales**
+  con contexto de traducción y render offscreen: fila BWM visible, columnas de CPU/memoria,
+  **21 miembros = 21 filas** del filtro de procesos y ningún PID ajeno; sin errores de
+  QML ni bucles del adaptador. No equivale a entrada física o prueba de toda acción de señal.
+  Los intentos iniciales del arnés sin contexto i18n y un aviso de captura de red del
+  proveedor nativo no se confundieron con fallos de esta agrupación; no se cambiaron permisos.
+* **Sesión:** reabierto sólo el monitor por PID 550358/dirección comprobados; nueva instancia
+  PID 598521, mismo workspace 1, posición `[399,669]` y tamaño `[1483,941]`, sin robar foco.
+  Adaptador confirmado en `/proc/PID/maps` y log de inicio vacío. Regla temporal retirada,
+  `hyprctl configerrors` vacío. Sin reiniciar Quickshell ni compositor, sin tocar plugins
+  de Hyprland, sin commit ni push. La inspección gráfica fue del arnés offscreen; el monitor
+  del usuario quedó detrás de su aplicación activa.
+
+### 457. Franja universal de redimensionado para cualquier ventana (2026-12-07)
+
+* **Reporte:** «sigue mal»; arreglarlo por la raíz para todas las ventanas, también las que aún no
+  existen. La sesión aún tenía el plugin anterior a §456 (Hyprland desde las 03:05, sin `resizeOnly`
+  en el informe), pero el fallo era más amplio que Kate.
+* **Causa raíz:** con `resize_on_border = false` (§449) sólo se podía redimensionar donde algo
+  aportaba asas: las secciones de la decoración KDE (0 px a los lados con Breeze por defecto hasta
+  §456) o las del propio cliente. Muchas ventanas no tienen ninguna o casi ninguna: Electron
+  `frame:false` sin asas (Vesktop, Epic), X11 que dibujan su marco (Steam, ChatGPT: asas internas
+  de pocos px), Claude con 4 px a la derecha en modo sombra visual.
+* **Hecho (`src/breezebars`):** lógica pura `EdgeResize.hpp` (borde/esquina por punto, esquinas
+  de 2×franja como KDecoration, lados desactivados) y adaptador en `barRemote.cpp`/`main.cpp`:
+  - Franja `plugin:breezebars:resize_band` (10 px lógicos por defecto, 0 la apaga) fuera del
+    marco **visible** (decoración KDE, o la ventana para CSD/X11) de toda ventana flotante,
+    mapeada, en workspace visible y redimensionable. Sin franja en pantalla completa, en el eje
+    maximizado (`bwm-max-h/v`, `bwm-maximized`), en ejes de tamaño fijo (min = max), en
+    override-redirect/sin foco, bajo paneles/menús (capas top/overlay), con capturas de foco
+    ajenas o con `resize_on_border` activo (otras skins: Hyprland).
+  - Prioridad: secciones y `resizeOnlyBorders` de la decoración KDE → asas del cliente (región de
+    entrada de su superficie, `windowSurfaceAt`) y popups → franja universal. Sólo rellena lo que
+    falta; nada por nombre de aplicación.
+  - `CBreezeResizeOnly` pasa a dar a cada ventana sus extensiones de entrada (decoración +
+    franja), así `windowAt` asigna la franja a la ventana de encima, como KWin con su región de
+    decoración. Pulsar en ella activa, sube y empieza `MBIND_RESIZE` con el borde/esquina; la
+    liberación también es suya. Cursor de borde/esquina al pasar, con un único dueño del cursor
+    compartido con la decoración (`bwmSetEdgeCursor`); se retira en `PLUGIN_EXIT`.
+* **Comprobado:** `breezebars_wire_test` («ok franja», 19 casos). `tests/check_window_interaction_nested.py
+  --decorator --universal` (Hyprland anidado, `bwm-decorator` real, XWayland, puntero virtual
+  guardado): KDE izquierda +30 y abajo +25; Wayland sin marco ni asas (`FramelessWindowHint`, nuevo
+  modo `frameless` del cliente de prueba) lado +30 y esquina superior derecha +15/+15; X11 sin
+  marco (Motif) abajo +25 y derecha +25; una pulsación a 15 px no cambia nada; un clic más allá
+  de la franja activa la ventana de debajo. Control negativo con el plugin de §456: la ventana sin
+  marco no se redimensiona. Sin decorador (incl. maximizar GTK) pasa. Pruebas del plugin 17/17,
+  `check-exit-unload.py` 2/2, sin UNIQUE. Instalado con `make install` (SHA256 `da968a72…`).
+* **Pendiente:** entra al volver a iniciar sesión. Sin prueba con el ratón físico ni del cursor
+  a la vista (la lógica es la del cursor de la decoración). Coste: una prueba de impacto por
+  movimiento del puntero, como la que ya hace Hyprland.
+
+### 459. La franja de redimensionado también sobre el borde transparente del cliente (2026-12-07)
+
+* **Reporte:** tras volver a entrar, Vesktop se redimensiona «fenomenal», pero Antigravity sigue
+  como antes. La sesión ya tiene el plugin de §457 (`resizeOnly` en el informe, `resize_band` 10).
+* **Diferencia:** Vesktop (modo `none`, sin asas propias) usa la franja de BWM. Antigravity y Claude
+  están en modo `resize-inset` (§434): su superficie lleva 10 px transparentes con región de entrada
+  alrededor de la geometría xdg, y §457 cedía esa zona al cliente (`windowSurfaceAt` ganaba), que
+  redimensiona por su cuenta con `xdg_toplevel.resize`.
+* **Medido:** `check_window_interaction_nested.py --electron` (nuevo) abre Antigravity real con perfil
+  desechable en Hyprland anidado, sin regla de tamaño (una regla haría estática la geometría y la
+  dejaría fuera de los marcos de cliente). En una primera tanda el cliente ignoró una pulsación a 3 px
+  y otro arrastre se quedó a medias. Tras corregir dos trampas del propio ensayo (la ventana crecía
+  hasta salirse del monitor; una ventana de prueba subía al frente sobre la esquina), las tandas con
+  los cuatro lados y dos esquinas respondieron siempre de 1 a 9 px, también con `follow_mouse = 2` y
+  Antigravity sin foco. El cliente pide los cursores correctos (`wp_cursor_shape` 18/22/23).
+  **No se reprodujo el fallo de la sesión real** y no se inyecta entrada en ella.
+* **Hecho:** `bwmEdgeHitAt` ya no cede al cliente los puntos fuera de su marco visible; sólo sus popups
+  (`hasPopupAt`) conservan los clics. Dentro de la franja BWM redimensiona igual que en Vesktop
+  (activar, subir, `MBIND_RESIZE`, cursor de BWM); más allá, el margen sigue siendo del cliente. Vale
+  para todo cliente con margen propio (Electron `resize-inset` o con sombra, GTK). Sin listas de apps.
+* **Comprobado:** con el candidato, Antigravity real a 1–9 px en los cuatro lados y dos esquinas,
+  con ventanas debajo y sin foco; KDE, Wayland sin marco, X11 sin marco, clic más allá de la franja y
+  maximizar desde GTK siguen pasando. Pruebas del plugin 17/17, `check-exit-unload.py` sin caída,
+  sin UNIQUE. Instalado con `make install` (SHA256 `b04fa828…`); **entra al volver a iniciar sesión**.
+* **Pendiente:** comprobar Antigravity y Claude en la sesión real. Si siguen mal, medir allí qué
+  ventana recibe la pulsación: el ensayo aislado no reproduce la causa.

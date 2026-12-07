@@ -22,6 +22,8 @@ int main(int argc, char** argv) {
     Window main;
     main.draggable=args.contains("drag");
     main.setTitle("BWM geometry fixture");
+    // No frame at all and no resize handles of its own, as Electron frame:false (§457)
+    if(args.contains("frameless"))main.setFlag(Qt::FramelessWindowHint);
     main.resize(args[2].toInt(),args[3].toInt());
     if(args.contains("fixed")) {
         main.setMinimumSize(main.size());main.setMaximumSize(main.size());

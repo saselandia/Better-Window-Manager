@@ -98,6 +98,7 @@ static void onNewWindow(PHLWINDOW window) {
     HyprlandAPI::addWindowDecoration(PHANDLE, window, std::move(bar));
     // Sombra de la decoración de KDE (sólo se dibuja con bwm-decorator)
     HyprlandAPI::addWindowDecoration(PHANDLE, window, makeUnique<CBreezeShadow>(window, weak));
+    HyprlandAPI::addWindowDecoration(PHANDLE, window, makeUnique<CBreezeResizeOnly>(window, weak));
     addClientFrame(window);
 }
 
@@ -106,6 +107,7 @@ struct SFrameSnapshot {
     SDecoDetection detection;
     bool visible=false;
     double left=0,top=0,right=0,bottom=0;
+    BwmDeco::SExtents resizeOnly; // KDecoration resizeOnlyBorders added to the input region
     std::string kind="none";
     std::string shadow="none"; // "kde" (decoration), "shadow-only" (CSD window), "none"
     bool active=false;         // KWin activeWindow (keyboard on a layer/lock deactivates)
@@ -120,6 +122,7 @@ static SFrameSnapshot frameSnapshot(PHLWINDOW w) {
             s.left=info.desiredExtents.topLeft.x;s.top=info.desiredExtents.topLeft.y;
             s.right=info.desiredExtents.bottomRight.x;s.bottom=info.desiredExtents.bottomRight.y;
             s.kind=b->remoteActive()?"kde":"flat";
+            s.resizeOnly=b->inputExtents();
         }
         if(b->shadowReady())s.shadow=b->remoteActive()?"kde":"shadow-only";
         if(auto surface=w->resource();surface && hasKdeShadow(surface.get()) && !b->remoteActive())
@@ -239,7 +242,9 @@ static std::string csdReport(eHyprCtlOutputFormat format,std::string) {
             if(!first)out+=",";first=false;
             out+=std::format(R"({{"address":"{}","pid":{},"class":"{}","title":"{}","visible":{},"ready":{},"reason":"{}","kind":"{}","shadow":"{}","active":{},"xdgRequested":{},"kdeRequested":{},"sent":{},"applied":{},"observed":{{"x11":{},"xdg":{},"kde":{},"kdeExplicit":{},"gtkFrameExtents":{},"motifNoBorder":{},"special":{},"noBar":{},"decorate":{},"fullscreen":{}}},"borders":{{"left":{},"top":{},"right":{},"bottom":{}}}}})",
                 address,w->getPID(),escapeJSONStrings(w->m_class),escapeJSONStrings(w->m_title),s.visible,d.ready,escapeJSONStrings(reason),s.kind,s.shadow,s.active,d.xdgRequested,d.kdeRequested,d.sent,d.applied,d.observed.x11,d.observed.xdg,d.observed.kde,d.observed.kdeExplicit,d.observed.gtkFrameExtents,d.observed.motifNoBorder,d.observed.overrideRedirect||d.observed.x11Special,d.observed.noBar,d.observed.decorate,d.observed.fullscreen,s.left,s.top,s.right,s.bottom);
-            out.pop_back();out+=",\"kdeMetadata\":"+kdeMetadata(w)+
+            out.pop_back();out+=std::format(",\"resizeOnly\":{{\"left\":{},\"top\":{},\"right\":{},\"bottom\":{}}}",
+                s.resizeOnly.left,s.resizeOnly.top,s.resizeOnly.right,s.resizeOnly.bottom);
+            out+=",\"kdeMetadata\":"+kdeMetadata(w)+
                 std::format(",\"gtkShadowExtents\":{},\"shadowAllowed\":{}",d.observed.gtkShadowExtents,
                     !w->m_ruleApplicator->noShadow().valueOrDefault() && d.observed.decorate && !d.observed.fullscreen)+"}";
         } else out+=std::format("{} | {} | barra={} ({}) | address={} pid={} | xdg={} kde={} sent={} applied={} | {}\n",w->m_class,w->m_title.substr(0,40),s.visible?"si":"no",s.kind,address,w->getPID(),d.xdgRequested,d.kdeRequested,d.sent,d.applied,reason);
@@ -563,6 +568,9 @@ void handleClientMoveResize(PHLWINDOW window, uint32_t direction, uint32_t butto
     }
 }
 
+// §457: a press in the universal resize band starts a native resize; its release is ours too.
+static bool s_edgeResizing = false, s_edgeSwallowRelease = false;
+
 static void onGlobalMouseMove(const Vector2D& coords) {
     const Vector2D mousePos = g_pInputManager->getMouseCoordsInternal();
 
@@ -591,6 +599,7 @@ static void onGlobalMouseMove(const Vector2D& coords) {
     }
 
     queueKWinAfterInput(draggedWin);
+    bwmEdgeHover(mousePos, s_edgeResizing, !s_edgeResizing && (draggedWin || (g_layoutManager && g_layoutManager->dragController()->target())));
     if (Desktop::View::validMapped(draggedWin)) {
         if (s_bHasLastDraggedBox)
             g_pHyprRenderer->damageBox(s_lastDraggedBox);
@@ -674,6 +683,26 @@ static void onGlobalMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEve
     const auto MODS = g_pInputManager->getModsFromAllKBs();
     const auto ALTMASK = g_pKeybindManager->stringToModMask("ALT");
     const auto SUPERMASK = g_pKeybindManager->stringToModMask("SUPER");
+
+    if (e.button == BTN_LEFT && e.state == WL_POINTER_BUTTON_STATE_PRESSED && (MODS & (ALTMASK | SUPERMASK)) == 0 && g_layoutManager &&
+        !g_layoutManager->dragController()->target()) {
+        if (const auto hit = bwmEdgeHitAt(g_pInputManager->getMouseCoordsInternal()); hit.edges) {
+            // As a press on a KWin decoration edge: activate, raise and resize, nothing reaches the client
+            info.cancelled       = true;
+            s_edgeSwallowRelease = true;
+            s_edgeResizing       = true;
+            if (Desktop::focusState()->window() != hit.window)
+                Desktop::focusState()->fullWindowFocus(hit.window, Desktop::FOCUS_REASON_CLICK);
+            Desktop::windowState()->raise(hit.window);
+            s_pNativeResizedWindow = hit.window;
+            g_layoutManager->beginDragTarget(hit.window->layoutTarget(), MBIND_RESIZE, static_cast<Layout::eRectCorner>(hit.edges));
+            return;
+        }
+    }
+    if (e.button == BTN_LEFT && e.state != WL_POINTER_BUTTON_STATE_PRESSED && s_edgeSwallowRelease) {
+        s_edgeSwallowRelease = false;
+        info.cancelled       = true;
+    }
 
     if (e.button == BTN_LEFT) {
         if (e.state == WL_POINTER_BUTTON_STATE_PRESSED) {
@@ -759,6 +788,13 @@ static void onGlobalMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEve
                 s_pNativeResizedWindow.reset();
                 if (g_layoutManager && g_layoutManager->dragController() && g_layoutManager->dragController()->mode() == MBIND_RESIZE)
                     g_layoutManager->endDragTarget();
+            }
+            if (s_edgeResizing) {
+                s_edgeResizing = false;
+                s_pNativeResizedWindow.reset();
+                if (g_layoutManager && g_layoutManager->dragController()->target())
+                    g_layoutManager->endDragTarget();
+                bwmEdgeHover(g_pInputManager->getMouseCoordsInternal(), false, false);
             }
         }
     } else if (e.button == BTN_RIGHT) {
@@ -884,6 +920,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pGlobalState->config.barPadding          = makeShared<Config::Values::CIntValue>("plugin:breezebars:bar_padding", "Padding of the bar", 7);
     g_pGlobalState->config.barButtonPadding    = makeShared<Config::Values::CIntValue>("plugin:breezebars:bar_button_padding", "Padding of the bar buttons", 5);
     g_pGlobalState->config.enabled             = makeShared<Config::Values::CBoolValue>("plugin:breezebars:enabled", "Whether bars are enabled", true);
+    g_pGlobalState->config.resizeBand          = makeShared<Config::Values::CIntValue>(
+        "plugin:breezebars:resize_band", "Logical pixels around the visible frame of any floating window that resize it (0 disables)", 10);
     g_pGlobalState->config.iconOnHover         = makeShared<Config::Values::CBoolValue>("plugin:breezebars:icon_on_hover", "Whether to use an icon on hover of the buttons", false);
     g_pGlobalState->config.onDoubleClick       = makeShared<Config::Values::CStringValue>("plugin:breezebars:on_double_click", "Action to execute on double click of the bar", "");
     g_pGlobalState->config.onWheel             = makeShared<Config::Values::CStringValue>(
@@ -906,6 +944,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.barPadding);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.barButtonPadding);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.enabled);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.resizeBand);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.iconOnHover);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.onDoubleClick);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.onWheel);
@@ -976,7 +1015,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 // "segfault at X ip X error 14", BWM_CONTEXT §376). Destroy them ourselves while the
 // plugin code is still loaded.
 static void dropOwnDecorations() {
-    const auto own = [](IHyprWindowDecoration* d) { return dynamic_cast<CHyprBar*>(d) || dynamic_cast<CBreezeShadow*>(d) || d->getDisplayName().starts_with("BwmClientFrame"); };
+    const auto own = [](IHyprWindowDecoration* d) { return dynamic_cast<CHyprBar*>(d) || dynamic_cast<CBreezeShadow*>(d) || dynamic_cast<CBreezeResizeOnly*>(d) || d->getDisplayName().starts_with("BwmClientFrame"); };
     auto windows=Desktop::windowState()->windows();
     // A closed window may have left WindowState while a render/snapshot still owns it.
     // Its bars remain observable through their native weak references; retire those
@@ -1000,6 +1039,7 @@ static void dropOwnDecorations() {
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
+    bwmEdgeShutdown();
     dropOwnDecorations();
     finishKWinBlur();
     finishKWinScale();

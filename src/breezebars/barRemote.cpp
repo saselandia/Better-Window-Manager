@@ -6,6 +6,7 @@
 #include "barDeco.hpp"
 #include "barRemote.hpp"
 #include "DecoClient.hpp"
+#include "EdgeResize.hpp"
 #include "KWinSnap.hpp"
 #include "ShadowBuffer.hpp"
 
@@ -57,7 +58,7 @@ static void repositionShadow(PHLWINDOW w) {
     if (!w)
         return;
     for (auto& d : w->m_windowDecorations)
-        if (d && d->getDisplayName() == "BreezeShadow")
+        if (d && (d->getDisplayName() == "BreezeShadow" || d->getDisplayName() == "BreezeResizeOnly"))
             g_pDecorationPositioner->repositionDeco(d.get());
 }
 
@@ -427,6 +428,25 @@ std::optional<CBox> CHyprBar::frameBoxGlobal(bool forRender) {
     return CBox{content->x - b.left, content->y - b.top, content->w + b.left + b.right, content->h + b.top + b.bottom};
 }
 
+BwmDeco::SExtents CHyprBar::inputExtents() {
+    if (!remoteActive())
+        return {};
+    auto PW = m_pWindow.lock();
+    if (!PW || Fullscreen::controller()->isFullscreen(PW))
+        return {};
+    const auto& r = m_remote.geometry->resizeOnly;
+    const auto  clamp = [](double v) { return std::isfinite(v) ? std::clamp(v, 0.0, 64.0) : 0.0; };
+    return {clamp(r.left), clamp(r.top), clamp(r.right), clamp(r.bottom)};
+}
+
+std::optional<CBox> CHyprBar::inputBoxGlobal(bool forRender) {
+    auto frame = frameBoxGlobal(forRender);
+    if (!frame)
+        return frame;
+    const auto r = inputExtents();
+    return CBox{frame->x - r.left, frame->y - r.top, frame->w + r.left + r.right, frame->h + r.top + r.bottom};
+}
+
 // ───────────────────────────────────────────────────────── dibujo
 
 void CHyprBar::uploadRemoteTexture() {
@@ -527,8 +547,9 @@ bool CHyprBar::remoteHit(const Vector2D& mouse, Vector2D* local) {
     if (!remoteActive() || !remoteInputAllowed())
         return false;
     auto frame   = frameBoxGlobal(false);
+    auto input   = inputBoxGlobal(false);
     auto content = contentBoxGlobal(false);
-    if (!frame || !content || !frame->containsPoint(mouse) || content->containsPoint(mouse))
+    if (!frame || !input || !content || !input->containsPoint(mouse) || content->containsPoint(mouse))
         return false;
     auto       PW    = m_pWindow.lock();
     const auto AT    = Desktop::CViewHitTester{*Desktop::viewState()}.windowAt(mouse, Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS |
@@ -583,7 +604,19 @@ void CHyprBar::remoteMouseMove(const Vector2D& mouse) {
 // band around the window. Breeze turns off Hyprland's own border resizing (resize_on_border), which
 // also drew that cursor in a 15 px band over the title bar, shadows and windows below; the
 // decoration's sections take over. One bar owns the edge cursor at a time.
-static CHyprBar* s_edgeCursorOwner = nullptr;
+static const void* s_edgeCursorOwner = nullptr;
+
+// One owner of the WINDOW_EDGE cursor override at a time: a bar (decoration sections) or the
+// universal band (§457). Whoever sets it last owns it; only the owner clears it.
+void bwmSetEdgeCursor(const void* owner, const char* shape) {
+    if (shape) {
+        Pointer::Cursor::overrideController->setOverride(shape, Pointer::Cursor::CURSOR_OVERRIDE_WINDOW_EDGE);
+        s_edgeCursorOwner = owner;
+    } else if (s_edgeCursorOwner == owner) {
+        Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_WINDOW_EDGE);
+        s_edgeCursorOwner = nullptr;
+    }
+}
 
 void CHyprBar::updateEdgeCursor() {
     static auto resizeOnBorder = CConfigValue<Config::INTEGER>("general:resize_on_border");
@@ -593,20 +626,149 @@ void CHyprBar::updateEdgeCursor() {
         if (PW && !Fullscreen::controller()->isFullscreen(PW))
             shape = BwmDeco::cursorForSection(m_remote.section);
     }
-    if (shape) {
-        Pointer::Cursor::overrideController->setOverride(shape, Pointer::Cursor::CURSOR_OVERRIDE_WINDOW_EDGE);
-        s_edgeCursorOwner = this;
-    } else if (s_edgeCursorOwner == this && !m_bResizing) {
-        Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_WINDOW_EDGE);
-        s_edgeCursorOwner = nullptr;
-    }
+    if (shape || !m_bResizing)
+        bwmSetEdgeCursor(this, shape);
 }
 
 void CHyprBar::releaseEdgeCursor() {
-    if (s_edgeCursorOwner != this)
+    bwmSetEdgeCursor(this, nullptr);
+}
+
+// ───────────────────────────────────────────────────────── franja universal (§457)
+
+static CHyprBar* barFor(PHLWINDOW w) {
+    if (!g_pGlobalState || !w)
+        return nullptr;
+    for (auto& b : g_pGlobalState->bars)
+        if (auto* bar = b.get(); bar && bar->getOwner() == w)
+            return bar;
+    return nullptr;
+}
+
+struct SEdgeFrame {
+    CBox          frame; // visible frame: KDE decoration, or the window (client-side frame, X11)
+    BwmEdge::SBand band;
+    double        width = 0;
+    CHyprBar*     bar   = nullptr;
+};
+
+// Which windows get the band, and where: floating, mapped on a visible workspace, resizable on at
+// least one axis. Maximized axes, fullscreen and fixed sizes do not resize, as in KWin.
+static std::optional<SEdgeFrame> edgeFrame(PHLWINDOW w) {
+    static auto resizeOnBorder = CConfigValue<Config::INTEGER>("general:resize_on_border");
+    if (!g_pGlobalState || !g_pGlobalState->config.enabled->value() || *resizeOnBorder)
+        return std::nullopt;
+    const double width = std::clamp<double>(g_pGlobalState->config.resizeBand->value(), 0, 64);
+    if (width <= 0 || !Desktop::View::validMapped(w) || !w->m_isFloating || !w->m_workspace || !w->m_workspace->isVisible())
+        return std::nullopt;
+    if (w->isX11OverrideRedirect() || w->m_X11ShouldntFocus || !w->acceptsInput() || Fullscreen::controller()->isFullscreen(w) ||
+        !w->m_ruleApplicator || w->m_ruleApplicator->noFocus().valueOrDefault())
+        return std::nullopt;
+    SEdgeFrame out;
+    out.width = width;
+    out.band  = {width, width, width, width};
+    const auto& tags = w->m_ruleApplicator->m_tagKeeper;
+    if (tags.isTagged("bwm-maximized") || (tags.isTagged("bwm-max-h") && tags.isTagged("bwm-max-v")))
+        return std::nullopt;
+    if (tags.isTagged("bwm-max-h"))
+        out.band.left = out.band.right = 0;
+    if (tags.isTagged("bwm-max-v"))
+        out.band.top = out.band.bottom = 0;
+    const auto minSize = w->minSize(), maxSize = w->maxSize();
+    if (minSize && maxSize) {
+        if (maxSize->x > 0 && std::abs(maxSize->x - minSize->x) < 1)
+            out.band.left = out.band.right = 0;
+        if (maxSize->y > 0 && std::abs(maxSize->y - minSize->y) < 1)
+            out.band.top = out.band.bottom = 0;
+    }
+    if (out.band.left <= 0 && out.band.right <= 0 && out.band.top <= 0 && out.band.bottom <= 0)
+        return std::nullopt;
+    out.bar = barFor(w);
+    std::optional<CBox> frame;
+    if (out.bar)
+        frame = out.bar->frameBoxGlobal(false);
+    if (!frame) {
+        CBox box = w->getWindowMainSurfaceBox();
+        if (w->m_workspace && !w->m_pinned)
+            box.translate(w->m_workspace->m_renderOffset->value());
+        frame = box;
+    }
+    // A flat (fallback) bar sits on the top edge: it keeps its clicks
+    if (out.bar && !out.bar->m_hidden && !out.bar->remoteActive())
+        out.band.top = 0;
+    out.frame = *frame;
+    return out;
+}
+
+SEdgeHit bwmEdgeHitAt(const Vector2D& mouse) {
+    if (!g_pInputManager->m_exclusiveLSes.empty())
+        return {};
+    const auto w = Desktop::CViewHitTester{*Desktop::viewState()}.windowAt(
+        mouse, Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS | Desktop::View::ALLOW_FLOATING);
+    const auto ef = edgeFrame(w);
+    if (!ef || ef->frame.containsPoint(mouse))
+        return {};
+    if (g_pSeatManager->m_seatGrab && (!w->wlSurface() || !g_pSeatManager->m_seatGrab->accepts(w->wlSurface()->resource())))
+        return {};
+    // The KDE decoration's sections and resize-only borders come first
+    if (ef->bar && ef->bar->remoteActive())
+        if (auto input = ef->bar->inputBoxGlobal(false); input && input->containsPoint(mouse))
+            return {};
+    // Popups (menus, tooltips) come first. The client's own input beyond its visible frame does not:
+    // that margin is transparent (resize border of Electron frame:false, GTK shadow) and clients
+    // handle it unreliably (Chromium misses presses and stops dragging halfway, §459). Inside the
+    // band BWM resizes every window the same way; the client keeps its input beyond the band.
+    if (!w->m_isX11 && w->hasPopupAt(mouse))
+        return {};
+    // A panel or menu above keeps the pointer
+    if (auto MON = w->m_monitor.lock()) {
+        PHLLS    found;
+        Vector2D surfaceCoords;
+        for (auto layer : {ZWLR_LAYER_SHELL_V1_LAYER_TOP, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY}) {
+            Desktop::CViewHitTester{*Desktop::viewState()}.layerSurfaceAt(mouse, &MON->m_layerSurfaceLayers[layer], &surfaceCoords, &found);
+            if (found)
+                return {};
+        }
+    }
+    const auto edges = BwmEdge::section({ef->frame.x, ef->frame.y, ef->frame.w, ef->frame.h}, ef->band, 2 * ef->width, mouse.x, mouse.y);
+    return edges ? SEdgeHit{w, edges} : SEdgeHit{};
+}
+
+static const int s_edgeOwnerTag = 0;
+
+void bwmEdgeShutdown() {
+    if (!s_edgeCursorOwner)
         return;
     Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_WINDOW_EDGE);
     s_edgeCursorOwner = nullptr;
+}
+
+// keep: our resize is in progress (keep its cursor). suppress: another drag owns the pointer.
+void bwmEdgeHover(const Vector2D& mouse, bool keep, bool suppress) {
+    if (keep)
+        return;
+    const auto hit = suppress ? SEdgeHit{} : bwmEdgeHitAt(mouse);
+    bwmSetEdgeCursor(&s_edgeOwnerTag, BwmEdge::cursor(hit.edges));
+}
+
+// Input extents around the window box: the decoration's input region (frame + resize-only
+// borders) and the universal band around the visible frame, whichever reaches further.
+BwmDeco::SExtents bwmEdgeExtents(PHLWINDOW w) {
+    BwmDeco::SExtents out;
+    auto* bar = barFor(w);
+    BwmDeco::SExtents frame;
+    if (bar && bar->remoteActive()) {
+        frame         = bar->shadowFrameBorders();
+        const auto r  = bar->inputExtents();
+        out           = {frame.left + r.left, frame.top + r.top, frame.right + r.right, frame.bottom + r.bottom};
+    }
+    if (const auto ef = edgeFrame(w)) {
+        out.left   = std::max(out.left, ef->band.left > 0 ? frame.left + ef->band.left : 0);
+        out.top    = std::max(out.top, ef->band.top > 0 ? frame.top + ef->band.top : 0);
+        out.right  = std::max(out.right, ef->band.right > 0 ? frame.right + ef->band.right : 0);
+        out.bottom = std::max(out.bottom, ef->band.bottom > 0 ? frame.bottom + ef->band.bottom : 0);
+    }
+    return out;
 }
 
 bool CHyprBar::remoteMouseButton(Event::SCallbackInfo& info, const IPointer::SButtonEvent& e) {
@@ -802,6 +964,45 @@ void CHyprBar::handleRequest(const SRequest& r) {
         case ToggleOnAllDesktops: Config::Actions::pinWindow(Config::Actions::TOGGLE_ACTION_TOGGLE, PW); break;
         default: break; // encima/debajo, enrollar, ayuda, menú de la app: Hyprland no los tiene
     }
+}
+
+// ───────────────────────────────────────────────────────── bordes sólo de redimensionado
+
+CBreezeResizeOnly::CBreezeResizeOnly(PHLWINDOW window, WP<CHyprBar> bar) : IHyprWindowDecoration(window), m_window(window), m_bar(bar) {}
+
+SDecorationPositioningInfo CBreezeResizeOnly::getPositioningInfo() {
+    SDecorationPositioningInfo info;
+    info.policy   = DECORATION_POSITION_ABSOLUTE;
+    info.edges    = DECORATION_EDGE_TOP | DECORATION_EDGE_BOTTOM | DECORATION_EDGE_LEFT | DECORATION_EDGE_RIGHT;
+    info.reserved = false;
+    const auto e  = bwmEdgeExtents(m_window.lock());
+    info.desiredExtents = {{e.left, e.top}, {e.right, e.bottom}};
+    m_positioned        = e;
+    return info;
+}
+
+void CBreezeResizeOnly::onPositioningReply(const SDecorationPositioningReply&) {}
+void CBreezeResizeOnly::draw(PHLMONITOR, float const&) {}
+eDecorationType CBreezeResizeOnly::getDecorationType() {
+    return DECORATION_CUSTOM;
+}
+
+void CBreezeResizeOnly::updateWindow(PHLWINDOW) {
+    if (bwmEdgeExtents(m_window.lock()) != m_positioned)
+        g_pDecorationPositioner->repositionDeco(this);
+}
+
+void CBreezeResizeOnly::damageEntire() {}
+eDecorationLayer CBreezeResizeOnly::getDecorationLayer() {
+    return DECORATION_LAYER_BOTTOM;
+}
+
+uint64_t CBreezeResizeOnly::getDecorationFlags() {
+    return DECORATION_NON_SOLID | DECORATION_ALLOWS_MOUSE_INPUT;
+}
+
+std::string CBreezeResizeOnly::getDisplayName() {
+    return "BreezeResizeOnly";
 }
 
 // ───────────────────────────────────────────────────────── sombra

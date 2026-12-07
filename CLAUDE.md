@@ -723,6 +723,14 @@ siendo el nombre del escritorio original que imita Breeze.
   asas del cliente. Las peticiones de maximizar de las apps (suprimidas por la regla global) las pasa
   breezebars a `kwin-window.py`. La protección del proveedor de escritorios sólo lo apaga si hay
   informe de fallo de Hyprland: sin proveedor, el `Panel.qml` original no ve ventanas (barra flotante).
+  Breeze por defecto no tiene bordes laterales ni inferior: como KWin (`updateDecorationInputShape`),
+  la franja `resizeOnlyBorders` de la decoración (≈10 px) se suma a la entrada con la decoración
+  `BreezeResizeOnly` (sin reserva ni dibujo; §456). Además hay una franja universal
+  (`plugin:breezebars:resize_band`, 10 px, `EdgeResize.hpp`, §457) fuera del marco visible de
+  cualquier ventana flotante redimensionable (KDE, CSD, sin marco, X11): la decoración KDE manda
+  donde existe; dentro de la franja BWM redimensiona también sobre el margen transparente del
+  propio cliente (Electron `frame:false`, sombra GTK), porque el cliente lo atiende de forma poco
+  fiable (§459); los popups del cliente conservan sus clics. Sin listas de apps.
 - **Foco y puntero en Breeze (Hyprland 0.56):** `ClickToFocus` equivale a `input:follow_mouse = 2` (el puntero
   y el scroll siguen al ratón sin cambiar el foco activo hasta el clic); `follow_mouse = 0` bloquea
   `wl_pointer.enter` en ventanas inactivas y rompe el scroll sin clic. Además, los hooks de
