@@ -24,7 +24,35 @@ VIDEO_EXTS = {".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi"}
 ALL_EXTS = IMAGE_EXTS | VIDEO_EXTS
 
 
-def current_wallpaper() -> str:
+STATE_FILE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state")) / "bwm" / "plasma-wallpaper.json"
+
+
+def _screen_description(screen: str) -> str:
+    if not screen:
+        return ""
+    try:
+        out = subprocess.check_output(["hyprctl", "monitors", "-j"], text=True, timeout=2)
+        for m in json.loads(out):
+            if m.get("name") == screen:
+                desc = " ".join(p for p in (m.get("make", ""), m.get("model", "")) if p).strip()
+                return desc or screen
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return screen
+
+
+def current_wallpaper(screen: str = "") -> str:
+    if screen and STATE_FILE.is_file():
+        try:
+            state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+            target_desc = _screen_description(screen)
+            for entry in state.get("screens", []):
+                if entry.get("screen") in (screen, target_desc):
+                    src = entry.get("source") or entry.get("still") or ""
+                    if src:
+                        return str(Path(src).resolve())
+        except (OSError, ValueError):
+            pass
     try:
         raw = CURRENT_FILE.read_text(encoding="utf-8").strip()
         return str(Path(raw).resolve()) if raw else ""
@@ -57,9 +85,9 @@ def collect_wallpapers() -> list[Path]:
     return found
 
 
-def list_json() -> dict:
+def list_json(screen: str = "") -> dict:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    active = current_wallpaper()
+    active = current_wallpaper(screen)
     items = []
     missing = 0
     for p in collect_wallpapers():
@@ -126,7 +154,8 @@ def build_thumbs() -> int:
 def main() -> int:
     cmd = sys.argv[1] if len(sys.argv) > 1 else "list"
     if cmd == "list":
-        print(json.dumps(list_json(), ensure_ascii=False))
+        screen = sys.argv[2] if len(sys.argv) > 2 else ""
+        print(json.dumps(list_json(screen), ensure_ascii=False))
         return 0
     if cmd == "thumbs":
         count = build_thumbs()

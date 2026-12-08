@@ -60,6 +60,9 @@ Scope {
         root.preserveNextSelection = Boolean(preserveSelection);
         root.loading = true;
         listProc.running = false;
+        listProc.command = root.screenName
+            ? ["python3", root.listScript, "list", root.screenName]
+            : ["python3", root.listScript, "list"];
         listProc.running = true;
     }
 
@@ -89,7 +92,11 @@ Scope {
     function applyWallpaper(path, keepOpen) {
         if (!path) return;
         root.activePath = path;
-        Quickshell.execDetached([root.applyScript, path]);
+        if (root.screenName) {
+            Quickshell.execDetached(["env", "BWM_WALLPAPER_SCREEN=" + root.screenName, root.applyScript, path]);
+        } else {
+            Quickshell.execDetached([root.applyScript, path]);
+        }
         if (!keepOpen) {
             root.close();
         }

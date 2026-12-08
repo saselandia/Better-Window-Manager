@@ -456,8 +456,9 @@ int main(int argc, char **argv) {
         QObject::connect(&app, &QGuiApplication::screenRemoved, &app, [syncDesktops](QScreen*){ syncDesktops(); });
         QObject::connect(&runtime, &PanelRuntime::changed, &app, saveState, Qt::QueuedConnection);
 
-        LookAndFeelLayout layoutApi(&corona, legacyStoreDir, storeDir, saveState);
+        LookAndFeelLayout layoutApi(&corona, legacyStoreDir, storeDir, saveState, nullptr, {}, &wallpapers);
         const bool ownsShellApi=layoutApi.start();
+        QObject::connect(&wallpapers, &WallpaperBridge::screenWallpaperChanged, &layoutApi, &LookAndFeelLayout::wallpaperChanged);
         QObject::connect(&layoutApi, &LookAndFeelLayout::restartRequested, &app, &QCoreApplication::quit);
         SessionUi sessionUi(QFileInfo(QStringLiteral(BWM_WALLPAPER_HELPER_SOURCE)).dir().absoluteFilePath("../../../scripts/bwm-power"));
         if(ownsShellApi)sessionUi.start();

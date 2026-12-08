@@ -23,30 +23,52 @@ STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "
 PENDING = CONFIG / "bwm-plasma-host/wallpaper-request.json"
 
 
-def request(source):
+def _resolve_screen_description(screen: str | None) -> str | None:
+    """Traduce un nombre de conector runtime (p. ej. DP-3) a su descripción EDID para persistencia."""
+    if not screen:
+        return None
+    try:
+        out = subprocess.check_output(["hyprctl", "monitors", "-j"], text=True, timeout=3)
+        for m in json.loads(out):
+            if m.get("name") == screen:
+                desc = " ".join(p for p in (m.get("make", ""), m.get("model", "")) if p).strip()
+                return desc or screen
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return screen
+
+
+def request(source, screen=None):
     source = str(Path(source).resolve(strict=True))
     video = Path(source).suffix.lower() in (".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi")
     still = source
     if video:
         still = subprocess.check_output([str(SCRIPTS / "bwm-video-wallpaper"), "poster", source], text=True, timeout=40).strip()
-    return {"source": source, "still": still, "video": video}
+    req = {"source": source, "still": still, "video": video}
+    if screen:
+        req["screen"] = screen
+    return req
 
 
-def route(source):
+def route(source, screen=None):
     if host.current_skin() != "plasma":
         return 1
     # Skin entry restores the native per-screen layout, never flattens it to the
     # representative path saved for lock/fallback. An explicit offline selection does.
     if os.environ.get("BWM_SKIN_SWITCH") == "1":
         return 1
-    req = request(source)
-    atomic_write(PENDING, json.dumps(req))
+    req = request(source, screen=screen)
+    pending_req = dict(req)
+    if screen:
+        pending_req["screen"] = _resolve_screen_description(screen)
+    atomic_write(PENDING, json.dumps(pending_req))
     if not host.native_host_enabled():
         return 1
     if host.host_ctl("wallpaper-set " + json.dumps(req, ensure_ascii=False)) != "ok":
         return 1  # normal set-wallpaper.sh keeps swww/mpvpaper usable without the host
     PENDING.unlink(missing_ok=True)
-    publish(req["source"], req["still"], "plasma")
+    if not screen:
+        publish(req["source"], req["still"], "plasma")
     stop_engines()
     render_boot()
     return 0
@@ -170,7 +192,11 @@ def install():
 
 def main(args):
     try:
-        if args[0] == "route": return route(args[1])
+        if args[0] == "route":
+            screen = None
+            if len(args) >= 4 and args[2] == "--screen":
+                screen = args[3]
+            return route(args[1], screen=screen)
         if args[0] == "export": return export(json.load(sys.stdin))
         if args[0] == "resume": return resume()
         if args[0] == "fallback": return fallback()

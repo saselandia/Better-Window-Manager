@@ -192,18 +192,21 @@ class NativeSettingsTest(unittest.TestCase):
                 ('windowbehavior', 'kcm_bwm_windows'),
                 ('workspaces', 'kcm_bwm_workspaces'),
                 ('keybinds', 'kcm_bwm_shortcuts'),
-                ('cursor', 'kcm_bwm_cursor'),
+                ('cursor', 'kcm_cursortheme'),
+                ('kcm_bwm_cursor', 'kcm_cursortheme'),
                 ('idle', 'kcm_bwm_energy'),
                 ('nightlight', 'kcm_bwm_nightlight'),
                 ('defaultapps', 'kcm_bwm_apps'),
                 ('autostart', 'kcm_bwm_startup'),
                 ('sound', 'kcm_pulseaudio'),
                 ('decorations', 'kcm_kwindecoration'),
+                ('background', 'kcm_wallpaper'),
+                ('wallpaper', 'kcm_wallpaper'),
             ]:
                 aliased = run_open(alias)
                 self.assertTrue(aliased.startswith(f'SYS:{expected}|'), f'{alias} -> {aliased}')
 
-            for legacy_page in ('background', 'bar', 'services', 'general', 'style', 'about', 'windowrules'):
+            for legacy_page in ('bar', 'services', 'general', 'style', 'about', 'windowrules'):
                 leg = run_open(legacy_page)
                 self.assertIn('plasmaSettings.qml', leg)
                 self.assertIn(f'PAGE={legacy_page}', leg)

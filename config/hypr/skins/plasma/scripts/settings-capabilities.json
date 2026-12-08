@@ -85,9 +85,10 @@
         "cursorSize"
       ],
       "owner": "BWM",
-      "direction": "export-only",
+      "direction": "bidirectional",
       "consumer": "cursor-manager.py",
-      "kcm": "kcm_bwm_cursor"
+      "kcm": "kcm_cursortheme",
+      "detail": "Plasma's native kcm_cursortheme writes kcminputrc; kde-config-bridge imports valid session changes into cursor-manager.py (Hyprland, GTK, common across skins) while enter() keeps BWM's shared cursor."
     },
     {
       "file": "kwinrc",

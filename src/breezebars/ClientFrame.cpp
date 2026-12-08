@@ -130,7 +130,10 @@ bool normalize(CXDGToplevelResource* top) {
     std::erase_if(insetOnly,[](const auto& entry){return entry.second.expired();});
     if (clientWindow(w) && floating(w) && !constrained(w)) {
         if (bufferMode(w)==BwmCsd::ClientBufferMode::ResizeInsetOnly) insetOnly[top]=top->m_self;
-        const bool keepTiled=insetOnly.contains(top);
+        const bool knownInset=insetOnly.contains(top);
+        // Do not strip TILED_* before the window is mapped and its first buffer can be
+        // classified; refreshClientFrame() reconciles immediately on map/commit.
+        const bool keepTiled=knownInset || !w->m_isMapped;
         std::erase_if(top->m_pendingApply.states, [top,keepTiled](auto s) {
             const bool tiled=s==XDG_TOPLEVEL_STATE_TILED_LEFT || s==XDG_TOPLEVEL_STATE_TILED_RIGHT ||
                 s==XDG_TOPLEVEL_STATE_TILED_TOP || s==XDG_TOPLEVEL_STATE_TILED_BOTTOM;
@@ -141,6 +144,13 @@ bool normalize(CXDGToplevelResource* top) {
             }
             return remove;
         });
+        if (knownInset) {
+            for (auto s : {XDG_TOPLEVEL_STATE_TILED_LEFT, XDG_TOPLEVEL_STATE_TILED_RIGHT,
+                           XDG_TOPLEVEL_STATE_TILED_TOP, XDG_TOPLEVEL_STATE_TILED_BOTTOM}) {
+                if (std::ranges::find(top->m_pendingApply.states,s)==top->m_pendingApply.states.end())
+                    top->m_pendingApply.states.push_back(s);
+            }
+        }
     } else if (auto it=changed.find(top);it!=changed.end()) {
         for (auto state:it->second.removed)
             if (std::ranges::find(top->m_pendingApply.states,state)==top->m_pendingApply.states.end())top->m_pendingApply.states.push_back(state);
@@ -200,9 +210,9 @@ void commit(Desktop::View::CWindow* raw) {
 }
 
 std::optional<BwmCsd::ClientBufferMetrics> bufferMetrics(PHLWINDOW w) {
-    if (!w || w->m_isX11 || !w->m_xdgSurface || !w->m_isMapped) return {};
+    if (!w || w->m_isX11 || !w->m_xdgSurface) return {};
     auto surface=w->resource();
-    if (!surface) return {};
+    if (!surface || surface->m_current.size.x<=0 || surface->m_current.size.y<=0) return {};
     const auto g=w->m_xdgSurface->m_current.geometry;
     const auto size=surface->m_current.size;
     auto inBox=surface->m_current.effectiveInputRegion().getExtents();
@@ -300,7 +310,10 @@ namespace {
 void restore() {
     requested=false;
     auto records=std::move(changed);changed.clear();
-    insetOnly.clear();
+    // Keep live insetOnly entries across config reloads (preReload -> configure):
+    // a window that is maximized/minimized during `hyprctl reload` cannot be re-detected
+    // as ResizeInsetOnly until it is restored, at which point it would otherwise lose TILED_*.
+    std::erase_if(insetOnly,[](const auto& entry){return entry.second.expired();});
     for (auto& [_,record]:records)if(auto top=record.top.lock(); top && top->m_owner && top->m_window && top->m_window->m_isMapped) {
         for(auto state:record.removed)
             if(std::ranges::find(top->m_pendingApply.states,state)==top->m_pendingApply.states.end())top->m_pendingApply.states.push_back(state);
@@ -558,17 +571,18 @@ void initClientFrames() {
                 const auto mode=bufferMode(w,true,&m);
                 const char* modeStr=mode==BwmCsd::ClientBufferMode::VisualShadow?"visual-shadow":
                     (mode==BwmCsd::ClientBufferMode::ResizeInsetOnly?"resize-inset":"none");
+                const bool isInsetOnly=insetOnly.contains(top.get());
                 if(!windows.empty())windows+=",";
-                windows+=std::format(R"({{"address":"0x{:x}","pid":{},"mode":"{}","window":[{},{}],"surface":[{},{}],"geometry":[{},{},{},{}],"input":[{},{},{},{}],"opaqueCorners":{},"reported":[{},{}]}})",
-                    reinterpret_cast<uintptr_t>(w.get()),w->getPID(),modeStr,size.x,size.y,m.surfW,m.surfH,g.x,g.y,g.w,g.h,m.inX,m.inY,m.inW,m.inH,m.opaqueCoversCorners,reported.x,reported.y);
+                windows+=std::format(R"({{"address":"0x{:x}","pid":{},"mode":"{}","insetOnly":{},"window":[{},{}],"surface":[{},{}],"geometry":[{},{},{},{}],"input":[{},{},{},{}],"opaqueCorners":{},"reported":[{},{}]}})",
+                    reinterpret_cast<uintptr_t>(w.get()),w->getPID(),modeStr,isInsetOnly,size.x,size.y,m.surfW,m.surfH,g.x,g.y,g.w,g.h,m.inX,m.inY,m.inW,m.inH,m.opaqueCoversCorners,reported.x,reported.y);
             }
-            return std::format("{{\"version\":1,\"surfaceRegionsVersion\":1,\"resizeInsetVersion\":3,\"supported\":{},\"enabled\":{},\"adopted\":{},\"rendered\":{},\"windows\":[{}]}}",supported,requested,adopted,rendered,windows);
+            return std::format("{{\"version\":1,\"surfaceRegionsVersion\":1,\"resizeInsetVersion\":4,\"supported\":{},\"enabled\":{},\"adopted\":{},\"rendered\":{},\"windows\":[{}]}}",supported,requested,adopted,rendered,windows);
         }});
 }
 void finishClientFrames() {
     // At compositor teardown some xdg resources have already lost their owner.
     // Reload/explicit disable restore the live protocol; exit only releases state.
-    requested=false;changed.clear();preReload.reset();
+    requested=false;changed.clear();insetOnly.clear();preReload.reset();
     supported=false;
     if (stateHook) HyprlandAPI::removeFunctionHook(PHANDLE,stateHook);
     if (commitHook) HyprlandAPI::removeFunctionHook(PHANDLE,commitHook);

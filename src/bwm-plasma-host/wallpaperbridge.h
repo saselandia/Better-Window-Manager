@@ -18,11 +18,13 @@ public:
     void observe(Plasma::Containment *containment, const QString &description);
     bool setWallpaper(const QJsonObject &request);
     QJsonObject status() const;
-    static bool apply(Plasma::Containment *, const QString &plugin, const QVariantMap &parameters, bool checkOnly = false);
+    void syncKcmMirror();
+    static bool apply(Plasma::Containment *, const QString &plugin, const QVariantMap &parameters, bool checkOnly = false, bool ignoreUnknownKeys = false);
 public Q_SLOTS:
     void schedule();
 Q_SIGNALS:
     void changed();
+    void screenWallpaperChanged(uint screenNum);
 private:
     void observeItem(Plasma::Containment *);
     void refresh();

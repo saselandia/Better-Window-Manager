@@ -116,4 +116,21 @@ class WallpaperTest(unittest.TestCase):
             ctl.assert_not_called()
 
 
+    def test_route_with_screen_targets_only_that_screen(self):
+        sent = []
+        def ctl(cmd):
+            sent.append(cmd)
+            return "ok"
+        with patch.object(self.sync.host, "host_ctl", side_effect=ctl), \
+             patch.object(self.sync, "stop_engines"), \
+             patch.object(self.sync, "render_boot"), \
+             patch.object(self.sync, "publish") as pub:
+            self.assertEqual(self.sync.route(str(self.image), screen="DP-3"), 0)
+        self.assertEqual(len(sent), 1)
+        payload = json.loads(sent[0].removeprefix("wallpaper-set "))
+        self.assertEqual(payload["screen"], "DP-3")
+        self.assertEqual(payload["source"], str(self.image))
+        pub.assert_not_called()
+
+
 if __name__ == "__main__": unittest.main()

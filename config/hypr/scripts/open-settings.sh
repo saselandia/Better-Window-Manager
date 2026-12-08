@@ -23,7 +23,7 @@ if [[ "$THEME" == "plasma" ]]; then
     sys_bin="${BWM_SYSTEMSETTINGS_BIN:-systemsettings}"
     use_legacy=0
     case "${SETTINGS_PAGE:-}" in
-        background|wallpaper|bar|panel|plugins|services|general|style|about|windowrules)
+        bar|panel|plugins|services|general|style|about|windowrules)
             use_legacy=1
             ;;
     esac

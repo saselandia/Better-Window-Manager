@@ -17,15 +17,31 @@ import re
 from pathlib import Path
 from PIL import Image
 
-CACHE_DIR = Path.home() / ".cache" / "cursor_previews"
-CONFIG_DIR = Path.home() / ".config"
+def _cache_dir() -> Path:
+    return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "cursor_previews"
 
-SEARCH_DIRS = [
-    Path.home() / ".local" / "share" / "icons",
-    Path.home() / ".icons",
-    Path("/usr/local/share/icons"),
-    Path("/usr/share/icons"),
-]
+def _config_dir() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+
+def _data_dir() -> Path:
+    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+
+def _search_dirs() -> list[Path]:
+    dirs = [
+        _data_dir() / "icons",
+        Path.home() / ".icons",
+        Path("/usr/local/share/icons"),
+        Path("/usr/share/icons"),
+    ]
+    out = []
+    for d in dirs:
+        if d not in out:
+            out.append(d)
+    return out
+
+CACHE_DIR = _cache_dir()
+CONFIG_DIR = _config_dir()
+SEARCH_DIRS = _search_dirs()
 
 def extract_xcursor_image(cursor_file: Path, out_png: Path) -> bool:
     """Extract a 32px or 24px frame from an XCursor binary file and save as PNG."""
@@ -58,23 +74,27 @@ def extract_xcursor_image(cursor_file: Path, out_png: Path) -> bool:
     except Exception:
         return False
 
-def extract_hyprcursor_svg(hlc_file: Path, out_file: Path) -> bool:
-    """Extract SVG or PNG from a hyprcursor .hlc zip archive."""
+def extract_hyprcursor_preview(hlc_file: Path, out_svg: Path, out_png: Path) -> str:
+    """Extract SVG or PNG from a hyprcursor .hlc zip archive to matching extension."""
     import zipfile
     try:
         with zipfile.ZipFile(hlc_file, 'r') as zf:
             namelist = zf.namelist()
             svgs = [n for n in namelist if n.endswith('.svg')]
             pngs = [n for n in namelist if n.endswith('.png')]
-            target = svgs[0] if svgs else (pngs[0] if pngs else None)
-            if target:
-                out_file.parent.mkdir(parents=True, exist_ok=True)
-                with zf.open(target) as src, open(out_file, 'wb') as dst:
-                    dst.write(src.read())
-                return True
+            if svgs:
+                target, out_file = svgs[0], out_svg
+            elif pngs:
+                target, out_file = pngs[0], out_png
+            else:
+                return ""
+            out_file.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(target) as src, open(out_file, 'wb') as dst:
+                dst.write(src.read())
+            return str(out_file)
     except Exception:
         pass
-    return False
+    return ""
 
 def convert_xcursor_to_hyprcursor(theme_path: Path, dest_dir: Path = None) -> bool:
     """
@@ -82,6 +102,9 @@ def convert_xcursor_to_hyprcursor(theme_path: Path, dest_dir: Path = None) -> bo
     Extracts each cursor's images, dimensions, hotspots, delays, and symlinks,
     generates manifest.hl and meta.hl files, and compiles them via hyprcursor-util.
     """
+    if not shutil.which("hyprcursor-util"):
+        return False
+
     cursors_dir = theme_path / "cursors"
     if not cursors_dir.is_dir():
         return False
@@ -90,10 +113,10 @@ def convert_xcursor_to_hyprcursor(theme_path: Path, dest_dir: Path = None) -> bo
     if dest_dir is None:
         dest_dir = theme_path
 
-    work_dir = Path(f"/tmp/hc_work_{theme_name}")
-    out_dir = Path(f"/tmp/hc_out_{theme_name}")
-    shutil.rmtree(work_dir, ignore_errors=True)
-    shutil.rmtree(out_dir, ignore_errors=True)
+    import tempfile
+    tmp_root = Path(tempfile.mkdtemp(prefix=f"hc_{theme_name}_"))
+    work_dir = tmp_root / "work"
+    out_dir = tmp_root / "out"
     work_dir.mkdir(parents=True, exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -197,9 +220,22 @@ version = 0.1
         shutil.copytree(compiled / "hyprcursors", dest_hc)
         success = True
 
-    shutil.rmtree(work_dir, ignore_errors=True)
-    shutil.rmtree(out_dir, ignore_errors=True)
+    shutil.rmtree(tmp_root, ignore_errors=True)
     return success
+
+def _ensure_symlink(link: Path, target: Path, is_dir: bool = False):
+    """Create a symlink if missing or broken, without touching valid targets."""
+    if link.is_symlink() and not link.exists():
+        try:
+            link.unlink()
+        except OSError:
+            return
+    if not link.exists() and not link.is_symlink():
+        try:
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(target, target_is_directory=is_dir)
+        except OSError:
+            pass
 
 def ensure_theme_ready(theme: str) -> bool:
     """Ensure theme exists, is symlinked between user icon dirs, and has hyprcursor support."""
@@ -213,20 +249,14 @@ def ensure_theme_ready(theme: str) -> bool:
     if not theme_path:
         return False
 
-    user_icons1 = Path.home() / ".local" / "share" / "icons" / theme
+    user_icons1 = _data_dir() / "icons" / theme
     user_icons2 = Path.home() / ".icons" / theme
 
     # Symlink between user icon dirs
-    if theme_path == user_icons1 and not user_icons2.exists():
-        try:
-            user_icons2.symlink_to(user_icons1, target_is_directory=True)
-        except Exception:
-            pass
-    elif theme_path == user_icons2 and not user_icons1.exists():
-        try:
-            user_icons1.symlink_to(user_icons2, target_is_directory=True)
-        except Exception:
-            pass
+    if theme_path == user_icons1:
+        _ensure_symlink(user_icons2, user_icons1, is_dir=True)
+    elif theme_path == user_icons2:
+        _ensure_symlink(user_icons1, user_icons2, is_dir=True)
 
     # Check if Hyprcursor is present
     has_hc = (theme_path / "manifest.hl").is_file() and (theme_path / "hyprcursors").is_dir()
@@ -239,17 +269,14 @@ def ensure_theme_ready(theme: str) -> bool:
         if not os.access(theme_path, os.W_OK):
             dest = user_icons1
             dest.mkdir(parents=True, exist_ok=True)
-            if not (dest / "cursors").exists():
-                try:
-                    (dest / "cursors").symlink_to(theme_path / "cursors", target_is_directory=True)
-                except Exception:
-                    pass
+            _ensure_symlink(dest / "cursors", theme_path / "cursors", is_dir=True)
+            for meta_name in ("index.theme", "cursor.theme"):
+                src_meta = theme_path / meta_name
+                if src_meta.is_file():
+                    _ensure_symlink(dest / meta_name, src_meta, is_dir=False)
         convert_xcursor_to_hyprcursor(theme_path, dest)
-        if dest != user_icons2 and not user_icons2.exists():
-            try:
-                user_icons2.symlink_to(dest, target_is_directory=True)
-            except Exception:
-                pass
+        if dest != user_icons2:
+            _ensure_symlink(user_icons2, dest, is_dir=True)
 
     return True
 
@@ -285,8 +312,9 @@ def generate_previews(theme_name: str, theme_path: Path) -> dict:
             for c in candidates:
                 hlc = hypr_dir / f"{c}.hlc"
                 if hlc.is_file():
-                    if extract_hyprcursor_svg(hlc, cached_svg):
-                        result[key] = str(cached_svg)
+                    extracted = extract_hyprcursor_preview(hlc, cached_svg, cached_png)
+                    if extracted:
+                        result[key] = extracted
                         found = True
                         break
         if found:
@@ -454,20 +482,13 @@ def update_ini_file(filepath: Path, section: str, updates: dict):
 
     bwm_gtk_ini.update(filepath, edit)
 
-def apply_cursor(theme: str, size: int):
-    """Apply cursor theme and size system-wide."""
+def _update_cursor_lua(cursor_lua: Path, theme: str, size: int):
+    """Update cursor hl.env lines in cursor.lua while preserving any trailing hl.config block."""
     size_str = str(size)
-
-    # 1. Ensure theme has Hyprcursor files and reciprocal user symlinks
-    ensure_theme_ready(theme)
-
-    # 2. Write Hyprland persistent lua module
-    cursor_lua = CONFIG_DIR / "hypr" / "modules" / "cursor.lua"
-    cursor_lua.parent.mkdir(parents=True, exist_ok=True)
-    lua_content = f"""-----------------------------------------
+    header = f"""-----------------------------------------
 ---- HYPRCURSOR & XCURSOR ENVIRONMENT ----
 -----------------------------------------
--- Archivo gestionado automáticamente por Quickshell Cursor Settings
+-- Archivo gestionado automáticamente por BWM Cursor Settings
 -- Theme: {theme} | Size: {size}
 
 hl.env("HYPRCURSOR_THEME", "{theme}")
@@ -475,16 +496,55 @@ hl.env("HYPRCURSOR_SIZE", "{size_str}")
 hl.env("XCURSOR_THEME", "{theme}")
 hl.env("XCURSOR_SIZE", "{size_str}")
 """
-    with open(cursor_lua, "w", encoding="utf-8") as f:
-        f.write(lua_content)
+    extra_lines = []
+    if cursor_lua.is_file():
+        try:
+            for line in cursor_lua.read_text(encoding="utf-8").splitlines(keepends=True):
+                s = line.strip()
+                if s.startswith("---") or s.startswith("-- Archivo gestionado") or s.startswith("-- Theme:"):
+                    continue
+                if re.match(r'^hl\.env\("(?:HYPRCURSOR|XCURSOR)_(?:THEME|SIZE)",', s):
+                    continue
+                extra_lines.append(line)
+        except OSError:
+            extra_lines = []
+
+    while extra_lines and not extra_lines[0].strip():
+        extra_lines.pop(0)
+    content = header + ("\n" + "".join(extra_lines) if extra_lines else "")
+
+    cursor_lua.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cursor_lua.with_suffix(".lua.bwm-tmp")
+    tmp.write_text(content, encoding="utf-8")
+    os.replace(tmp, cursor_lua)
+
+
+def apply_cursor(theme: str, size: int):
+    """Apply cursor theme and size system-wide."""
+    size = max(16, min(96, int(size)))
+    size_str = str(size)
+
+    # 1. Ensure theme has Hyprcursor files and reciprocal user symlinks
+    ensure_theme_ready(theme)
+
+    # 2. Write Hyprland persistent lua module (preserving extra hl.config blocks)
+    cursor_lua = CONFIG_DIR / "hypr" / "modules" / "cursor.lua"
+    _update_cursor_lua(cursor_lua, theme, size)
 
     # 3. Export to systemd and D-Bus user environments so newly launched apps get it
+    cursor_env = {
+        **os.environ,
+        "HYPRCURSOR_THEME": theme,
+        "HYPRCURSOR_SIZE": size_str,
+        "XCURSOR_THEME": theme,
+        "XCURSOR_SIZE": size_str,
+    }
     for env_cmd in [
         ["systemctl", "--user", "import-environment", "HYPRCURSOR_THEME", "HYPRCURSOR_SIZE", "XCURSOR_THEME", "XCURSOR_SIZE"],
         ["dbus-update-activation-environment", "--systemd", "HYPRCURSOR_THEME", "HYPRCURSOR_SIZE", "XCURSOR_THEME", "XCURSOR_SIZE"]
     ]:
         try:
-            subprocess.run(env_cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(env_cmd, check=False, env=cursor_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except Exception:
             pass
 
@@ -506,7 +566,7 @@ hl.env("XCURSOR_SIZE", "{size_str}")
     # 6. Write default X11/XDG index.theme fallbacks
     for d_path in [
         Path.home() / ".icons" / "default" / "index.theme",
-        Path.home() / ".local" / "share" / "icons" / "default" / "index.theme"
+        _data_dir() / "icons" / "default" / "index.theme"
     ]:
         try:
             d_path.parent.mkdir(parents=True, exist_ok=True)
@@ -532,14 +592,16 @@ Gtk/CursorThemeSize {size}
             pass
 
     # Sincronizar con el escritorio de la skin activa (antes de la única recarga de este gestor).
-    import bwm_settings_hooks
-    bwm_settings_hooks.changed()
+    if os.environ.get("BWM_SKIP_SETTINGS_HOOK") != "1":
+        import bwm_settings_hooks
+        bwm_settings_hooks.changed()
 
     # 8. Reload Hyprland and apply live cursor
-    try:
-        subprocess.run(["hyprctl", "reload"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except Exception:
-        pass
+    if os.environ.get("BWM_SKIP_HYPR_RELOAD") != "1" and os.environ.get("BWM_SKIN_SWITCH") != "1":
+        try:
+            subprocess.run(["hyprctl", "reload"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
 
     try:
         subprocess.run(["hyprctl", "setcursor", theme, size_str], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

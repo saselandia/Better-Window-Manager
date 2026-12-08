@@ -37,7 +37,7 @@ case "${1:-}" in
     workspaces|kcm_kwin_virtualdesktops) shift; set -- kcm_bwm_workspaces "$@" ;;
     keybinds|shortcuts) shift; set -- kcm_bwm_shortcuts "$@" ;;
     globalshortcuts) shift; set -- kcm_keys "$@" ;;
-    cursor|cursors|kcm_cursortheme) shift; set -- kcm_bwm_cursor "$@" ;;
+    cursor|cursors|kcm_bwm_cursor) shift; set -- kcm_cursortheme "$@" ;;
     mouse|touchpad|input|kcm_mouse|kcm_touchpad) shift; set -- kcm_bwm_input "$@" ;;
     idle|energy|power|kcm_powerdevilprofilesconfig) shift; set -- kcm_bwm_energy "$@" ;;
     nightlight|kcm_nightcolor|kcm_nightlight) shift; set -- kcm_bwm_nightlight "$@" ;;
@@ -52,6 +52,7 @@ case "${1:-}" in
     icons) shift; set -- kcm_icons "$@" ;;
     appstyle) shift; set -- kcm_style "$@" ;;
     fonts) shift; set -- kcm_fonts "$@" ;;
+    wallpaper|background|kcm_wallpaper) shift; set -- kcm_wallpaper "$@" ;;
     behavior|interface) shift; set -- kcm_workspace "$@" ;;
 esac
 exec "${BWM_SYSTEMSETTINGS_BIN:-systemsettings}" "$@"

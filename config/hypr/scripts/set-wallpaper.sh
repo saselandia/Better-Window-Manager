@@ -32,8 +32,14 @@ fi
 
 # Breeze nativo: la misma entrada que los selectores y la IPC, sobre Plasma.
 CURRENT_THEME="${BWM_TARGET_SKIN:-$(python3 "$HOME/.config/hypr/scripts/bwm-theme-manager.py" get 2>/dev/null || echo default)}"
-if [[ "$CURRENT_THEME" == "plasma" ]] && python3 "$HOME/.config/hypr/skins/plasma/scripts/wallpaper-sync.py" route "$WALLPAPER"; then
-    exit 0
+if [[ "$CURRENT_THEME" == "plasma" ]]; then
+    if [[ -n "${BWM_WALLPAPER_SCREEN:-}" ]]; then
+        if python3 "$HOME/.config/hypr/skins/plasma/scripts/wallpaper-sync.py" route "$WALLPAPER" --screen "$BWM_WALLPAPER_SCREEN"; then
+            exit 0
+        fi
+    elif python3 "$HOME/.config/hypr/skins/plasma/scripts/wallpaper-sync.py" route "$WALLPAPER"; then
+        exit 0
+    fi
 fi
 
 # Fondos de vídeo (Omarchy 4.5): swww, las paletas y el bloqueo usan su primer fotograma; el vídeo

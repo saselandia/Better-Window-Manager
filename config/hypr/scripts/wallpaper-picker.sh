@@ -112,5 +112,10 @@ fi
 SELECTED_PATH="${IMAGES[$SELECTED_INDEX]:-}"
 
 if [ -n "$SELECTED_PATH" ] && [ -f "$SELECTED_PATH" ]; then
-    "$SET_WALLPAPER" "$SELECTED_PATH"
+    if [[ "$CURRENT_THEME" == "plasma" ]]; then
+        ACTIVE_SCREEN="$(hyprctl monitors -j 2>/dev/null | python3 -c 'import json,sys; ms=json.load(sys.stdin); print(next((m["name"] for m in ms if m.get("focused")), ""))' 2>/dev/null || true)"
+        BWM_WALLPAPER_SCREEN="$ACTIVE_SCREEN" "$SET_WALLPAPER" "$SELECTED_PATH"
+    else
+        "$SET_WALLPAPER" "$SELECTED_PATH"
+    fi
 fi

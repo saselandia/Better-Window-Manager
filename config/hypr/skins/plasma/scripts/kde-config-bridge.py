@@ -50,9 +50,9 @@ class Conflict(RuntimeError):
     """El archivo cambió mientras se preparaba una escritura: reintentar, nunca pisarlo."""
 
 
-def run(argv, timeout=15):
+def run(argv, timeout=15, env=None):
     try:
-        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, env=env)
     except (OSError, subprocess.SubprocessError):
         return subprocess.CompletedProcess(argv, 1, "", "")
 
@@ -209,6 +209,65 @@ def cursor():
     theme = re.findall(r'hl\.env\("(?:HYPRCURSOR|XCURSOR)_THEME",\s*"([^"]*)"\)', text)
     size = re.findall(r'hl\.env\("(?:HYPRCURSOR|XCURSOR)_SIZE",\s*"(\d+)"\)', text)
     return (theme[-1] if theme else "default", size[-1] if size else "24")
+
+
+def cursor_theme_exists(theme):
+    if not theme or "/" in theme or "\\" in theme or ".." in theme or "\n" in theme or "\0" in theme:
+        return False
+    dirs = [DATA / "icons", Path.home() / ".icons", Path("/usr/local/share/icons"), Path("/usr/share/icons")]
+    for base in dirs:
+        cand = base / theme
+        if cand.is_dir() and ((cand / "cursors").is_dir() or (cand / "hyprcursors").is_dir() or (cand / "cursor.theme").is_file()):
+            return True
+    return False
+
+
+def import_cursor(meta, reload=True):
+    """Sincroniza cambios de Preferencias → Cursores (kcm_cursortheme / kcminputrc) hacia BWM.
+
+    Al entrar en Breeze (sin exportación previa en meta) manda cursor.lua (regla 14).
+    Durante la sesión, si cursor.lua no cambió y ~/.config/kcminputrc sí cambió (incluyendo
+    claves borradas por KConfigXT al volver al valor por defecto), aplica el valor efectivo
+    mediante cursor-manager.py para que sea común a Hyprland, GTK y todas las skins.
+    """
+    prev = meta.get("exports", {}).get("kcminputrc", {})
+    prev_theme = prev.get("Mouse\x1fcursorTheme", {}).get("written")
+    prev_size = prev.get("Mouse\x1fcursorSize", {}).get("written")
+    if prev_theme is None or prev_size is None:
+        return False
+
+    bwm_theme, bwm_size = cursor()
+    if (bwm_theme, bwm_size) != (prev_theme, prev_size):
+        # BWM cambió (otra skin, CursorConfig o CLI): manda BWM y export_shared actualizará kcminputrc.
+        return False
+
+    local_mouse = ini(read(CONFIG / "kcminputrc")).get("Mouse", {})
+    if local_mouse.get("cursorTheme") == prev_theme and local_mouse.get("cursorSize") == prev_size:
+        return False
+
+    eff_mouse = merged("kcminputrc").get("Mouse", {})
+    eff_theme = (eff_mouse.get("cursorTheme") or "breeze_cursors").strip()
+    raw_size = eff_mouse.get("cursorSize", "24")
+    try:
+        eff_size = int(str(raw_size).strip())
+    except (TypeError, ValueError):
+        eff_size = int(bwm_size) if str(bwm_size).isdigit() else 24
+    if eff_size <= 0:
+        eff_size = 24
+    eff_size = max(16, min(96, eff_size))
+
+    if not cursor_theme_exists(eff_theme):
+        return False
+    if (eff_theme, str(eff_size)) == (bwm_theme, bwm_size):
+        return False
+
+    env = dict(os.environ)
+    env["BWM_SKIP_SETTINGS_HOOK"] = "1"
+    if not reload or os.environ.get("BWM_SKIN_SWITCH") == "1":
+        env["BWM_SKIP_HYPR_RELOAD"] = "1"
+    result = run([sys.executable, str(SCRIPTS / "cursor-manager.py"), "apply", eff_theme, str(eff_size)],
+                 timeout=60, env=env)
+    return result.returncode == 0
 
 
 def shared_values():
@@ -531,8 +590,10 @@ def reconcile(do_import=True, reload=True, native_count_runtime=None, skip_palet
         meta = load_json(META)
         if not meta.get("session"):
             meta = new_session()
-        # Import antes de export: sólo importa la lista explícita de opciones propias.
+        # Import antes de export: opciones propias de Breeze y cursor elegido en kcm_cursortheme.
         changed_kwin = import_breeze(meta) if do_import else False
+        if do_import:
+            import_cursor(meta, reload=reload)
         export_shared(meta)
         repair_legacy(meta)
         guards()

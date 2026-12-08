@@ -5,6 +5,7 @@
 #include "viewcorona.h"
 #include "outputidentity.h"
 #include "panelviewsettings.h"
+#include "wallpaperbridge.h"
 #include <Plasma/Containment>
 #include <KConfig>
 #include <KConfigGroup>
@@ -25,17 +26,68 @@ namespace {
 void writeJson(const QString &path,const QJsonObject &object){QSaveFile f(path);if(!f.open(QIODevice::WriteOnly))throw std::runtime_error("Cannot save native layout metadata");f.write(QJsonDocument(object).toJson());if(!f.commit())throw std::runtime_error("Cannot commit layout metadata");}
 QString description(QScreen *s){auto id=BwmOutput::identity(s);return(id.manufacturer+' '+id.model+' '+id.serial).simplified();}
 }
-LookAndFeelLayout::LookAndFeelLayout(ViewCorona *corona,QString legacy,QString current,std::function<void()> save,QObject *parent,Restart restart)
-    :QObject(parent),m_corona(corona),m_legacy(legacy),m_current(current),m_save(std::move(save)),m_restart(std::move(restart)){}
+LookAndFeelLayout::LookAndFeelLayout(ViewCorona *corona,QString legacy,QString current,std::function<void()> save,QObject *parent,Restart restart,WallpaperBridge *wallpapers)
+    :QObject(parent),m_corona(corona),m_wallpapers(wallpapers),m_legacy(legacy),m_current(current),m_save(std::move(save)),m_restart(std::move(restart)){}
 LookAndFeelLayout::~LookAndFeelLayout(){if(m_registered){auto bus=QDBusConnection::sessionBus();bus.unregisterObject("/PlasmaShell");bus.unregisterService("org.kde.plasmashell");}}
 bool LookAndFeelLayout::start(){
     auto bus=QDBusConnection::sessionBus();
     // DontQueueService and DontAllowReplacement: never displace a real plasmashell.
     if(!bus.interface()||bus.interface()->registerService("org.kde.plasmashell",QDBusConnectionInterface::DontQueueService,QDBusConnectionInterface::DontAllowReplacement)!=QDBusConnectionInterface::ServiceRegistered)return false;
-    if(!bus.registerObject("/PlasmaShell",this,QDBusConnection::ExportScriptableSlots)){bus.unregisterService("org.kde.plasmashell");return false;}
-    m_registered=true;m_status={{"registered",true},{"layout",true},{"evaluateScript",false}};return true;
+    if(!bus.registerObject("/PlasmaShell",this,QDBusConnection::ExportScriptableSlots|QDBusConnection::ExportScriptableSignals)){bus.unregisterService("org.kde.plasmashell");return false;}
+    m_registered=true;m_status={{"registered",true},{"layout",true},{"wallpaper",true},{"evaluateScript",false}};return true;
 }
 bool LookAndFeelLayout::immutable()const{return !m_corona||m_corona->immutability()!=Plasma::Types::Mutable;}
+
+namespace {
+Plasma::Containment *desktopForScreen(ViewCorona *corona, uint screenNum)
+{
+    if (!corona) return nullptr;
+    for (auto *c : corona->containments()) {
+        if (!c || c->destroyed()) continue;
+        if (c->containmentType() != Plasma::Containment::Desktop && c->containmentType() != Plasma::Containment::Custom) continue;
+        if (corona->screenForContainment(c) == int(screenNum)) return c;
+    }
+    return nullptr;
+}
+}
+
+QVariantMap LookAndFeelLayout::wallpaper(uint screenNum) const
+{
+    auto *c = desktopForScreen(m_corona, screenNum);
+    if (!c) {
+        if (calledFromDBus()) sendErrorReply(QStringLiteral("org.kde.PlasmaShell.Error.InvalidScreen"), QStringLiteral("Screen not found"));
+        return {};
+    }
+    QVariantMap out;
+    const QString plugin = c->wallpaperPlugin();
+    out.insert(QStringLiteral("wallpaperPlugin"), plugin);
+    const auto general = c->config().group(QStringLiteral("Wallpaper")).group(plugin).group(QStringLiteral("General"));
+    const auto entries = general.entryMap();
+    for (auto it = entries.cbegin(); it != entries.cend(); ++it) {
+        out.insert(it.key(), it.value());
+    }
+    return out;
+}
+
+void LookAndFeelLayout::setWallpaper(const QString &wallpaperPlugin, const QVariantMap &parameters, uint screenNum)
+{
+    auto *c = desktopForScreen(m_corona, screenNum);
+    if (!c) {
+        if (calledFromDBus()) sendErrorReply(QStringLiteral("org.kde.PlasmaShell.Error.InvalidScreen"), QStringLiteral("Screen not found"));
+        return;
+    }
+    if (immutable() && wallpaperPlugin != c->wallpaperPlugin()) {
+        if (calledFromDBus()) sendErrorReply(QStringLiteral("org.kde.PlasmaShell.Error.Immutable"), QStringLiteral("Desktop is locked"));
+        return;
+    }
+    if (!WallpaperBridge::apply(c, wallpaperPlugin, parameters, false, /*ignoreUnknownKeys=*/true)) {
+        if (calledFromDBus()) sendErrorReply(QStringLiteral("org.kde.PlasmaShell.Error.InvalidWallpaper"), QStringLiteral("Could not apply wallpaper"));
+        return;
+    }
+    if (m_wallpapers) m_wallpapers->syncKcmMirror();
+    Q_EMIT m_corona->wallpaperApplied(c);
+    if (!m_wallpapers) Q_EMIT wallpaperChanged(screenNum);
+}
 QString LookAndFeelLayout::prepare(const QString &package,const QString &source,const QString &shell){
     if(!QRegularExpression("^[A-Za-z0-9_.-]+$").match(package).hasMatch())throw std::runtime_error("Invalid look-and-feel ID");
     const auto candidate=ProfileStore::checkpointSession(source);

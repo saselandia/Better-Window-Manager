@@ -9906,6 +9906,96 @@ git status; git log --oneline -5; git push origin main
 * **Publicación:** consultar Git para confirmar el hash y los remotos; el push se ejecuta después
   de crear este commit, sin darlo por realizado en esta entrada.
 
+### 461. Cursor nativo de Plasma (`kcm_cursortheme`) y arreglo a fondo del gestor de cursores (2026-12-07)
+
+* **Problema:** en Preferencias de Breeze (`systemsettings`), `kcm_cursortheme` estaba bloqueado por
+  `settings-profile/kdeglobals` y sustituido por el formulario genérico `kcm_bwm_cursor` (dos campos sin
+  previsualizaciones ni instalación desde archivo / KDE Store). Además, `cursor-manager.py` borraba el
+  bloque `hl.config({ cursor = ... })` de `cursor.lua`, exportaba variables de entorno viejas a
+  `systemctl`/`dbus-update-activation-environment`, no enlazaba `index.theme`/`cursor.theme` al crear
+  copia local Hyprcursor de temas de sistema de sólo lectura, y guardaba PNGs con extensión `.svg`.
+* **Hecho:**
+  - Desbloqueado `kcm_cursortheme` en `config/hypr/skins/plasma/settings-profile/kdeglobals`,
+    redirigidos los alias `cursor|cursors|kcm_bwm_cursor` a `kcm_cursortheme` en `settings-native.sh`,
+    actualizado `Catalog.js` (`kind: "kcm", module: "kcm_cursortheme"`) y `settings-capabilities.json`
+    (`direction: "bidirectional"`).
+  - Retirado `kcm_bwm_cursor` de `src/bwm-systemsettings` (`CMakeLists.txt`, `test-manager.cpp`, borrado
+    de `kcm_bwm_cursor.json`/`plugin_cursor.cpp` y limpieza automática de `kcm_bwm_cursor.so` en
+    `install`).
+  - Añadido `import_cursor()` en `config/hypr/skins/plasma/scripts/kde-config-bridge.py`: al entrar a
+    Breeze (`enter()`) sigue mandando `cursor.lua` (regla 14), pero durante la sesión activa cualquier
+    cambio válido hecho en `kcminputrc` (incluyendo claves borradas por KConfigXT al volver al default
+    de `kdedefaults` o `cursorSize=0 → 24`) se importa mediante `cursor-manager.py apply` con
+    `BWM_SKIP_SETTINGS_HOOK=1` (evitando deadlocks en `bridge.lock`), actualizando Hyprland, GTK,
+    `cursor.lua` y todas las skins.
+  - Corregido `config/hypr/scripts/cursor-manager.py`: respeta `XDG_{CONFIG,DATA,CACHE}_HOME`, preserva
+    el bloque `hl.config(...)` en `cursor.lua` con escritura atómica, pasa las nuevas variables de
+    entorno a `systemctl`/`dbus-update-activation-environment`, enlaza `index.theme`/`cursor.theme` en
+    copias locales de temas del sistema, maneja symlinks rotos y ausencia de `hyprcursor-util`, y
+    extrae previsualizaciones `.hlc` con su extensión real.
+* **Comprobado:** `make -C src/bwm-systemsettings test` (5/5 CTest) e `install` (eliminó
+  `kcm_bwm_cursor.so` del prefijo local); `QT_QPA_PLATFORM=offscreen settings-native.sh --list` lista
+  `kcm_cursortheme` y ya no muestra `kcm_bwm_cursor`; 61 pruebas Python (`test_cursor_manager.py`,
+  `test_kde_config_bridge.py`, `test_r3_native_settings.py`, `test_plasma_settings.py`,
+  `test_plasma_theme.py`) pasando; vigilante `kde-config-bridge.py watch` reiniciado en sesión activa.
+* **Pendiente:** verificación visual interactiva abriendo Preferencias → Colores y temas → Cursores en
+  la sesión real y aplicando un cambio de tema/tamaño.
+
+### 462. Fondos por monitor en Preferencias de Breeze (`kcm_wallpaper` + D-Bus `org.kde.PlasmaShell`) (2026-12-07)
+
+* **Problema:** `kcm_wallpaper` estaba bloqueado en `settings-profile/kdeglobals` (`kcm_wallpaper=false`),
+  `open-settings.sh background` desviaba a `plasmaSettings.qml` y `bwm-plasma-host` no exponía los
+  métodos D-Bus `wallpaper(uint)`, `setWallpaper(QString, QVariantMap, uint)` ni la señal
+  `wallpaperChanged(uint)` en `/PlasmaShell` (`org.kde.PlasmaShell`), ni reflejaba los containments
+  de escritorio en `~/.config/plasma-org.kde.plasma.desktop-appletsrc` para que `kcm_wallpaper`
+  leyera el fondo actual de cada monitor.
+* **Hecho:**
+  - `src/bwm-plasma-host/lookandfeellayout.{h,cpp}` y `main.cpp`: implementados
+    `org.kde.PlasmaShell.wallpaper(uint)`, `setWallpaper(QString, QVariantMap, uint)` y señal
+    `wallpaperChanged(uint)` (exportando `ExportScriptableSignals` junto a `ExportScriptableSlots`),
+    conectados a `WallpaperBridge::screenWallpaperChanged`.
+  - `src/bwm-plasma-host/wallpaperbridge.{h,cpp}`: soporte en `apply()` para desempaquetar listas
+    `QDBusArgument` y omitir claves auxiliares desconocidas (como `*Default`) al venir desde D-Bus;
+    añadido `syncKcmMirror()` que escribe atómicamente (`QSaveFile`) el espejo ligero
+    `~/.config/plasma-org.kde.plasma.desktop-appletsrc` (sólo si no existe o lleva cabecera
+    `# Managed by bwm-plasma-host`, sin tocar configuraciones ajenas ni el `appletsrc` vivo de la
+    Corona).
+  - `config/hypr/skins/plasma/settings-profile/kdeglobals`: retirada la restricción `kcm_wallpaper=false`.
+  - `config/hypr/skins/plasma/scripts/settings-native.sh` y `config/hypr/scripts/open-settings.sh`:
+    alias `wallpaper`/`background`/`kcm_wallpaper` dirigidos a `kcm_wallpaper` nativo.
+  - `tests/test_r3_native_settings.py`: actualizado el enrutado de `background`/`wallpaper`.
+* **Comprobado:** `plasma-host.py build` + `install` + reinicio del host en sesión activa (PID 982483,
+  `ready: true`); `qdbus6 org.kde.plasmashell /PlasmaShell` expone `wallpaper(uint)`,
+  `setWallpaper(QString, QVariantMap, uint)` y señal `wallpaperChanged(uint)`;
+  `org.kde.PlasmaShell.wallpaper 0` y `1` devuelven el fondo real de ambos monitores y
+  `~/.config/plasma-org.kde.plasma.desktop-appletsrc` refleja ambos containments (`lastScreen=0` y `1`);
+  `QT_QPA_PLATFORM=offscreen settings-native.sh --list` lista `kcm_wallpaper`; 20/20 tests Python
+  (`test_r3_native_settings.py`, `test_breeze_t3.py`) pasando.
+* **Pendiente:** prueba visual interactiva en Preferencias → Fondo del escritorio desactivando
+  «Establecer para todas las pantallas» y aplicando un fondo distinto en cada monitor.
+
+### 463. `Alt+W` por pantalla en Breeze (2026-12-07)
+
+* **Petición:** que al usar `Alt+W` en Breeze sólo cambie el fondo de la pantalla donde estaba el foco.
+* **Hecho:**
+  - `src/bwm-plasma-host/wallpaperbridge.cpp`: `WallpaperBridge::setWallpaper` acepta en `screen` tanto
+    la descripción del monitor como el nombre de salida runtime (`view->screen()->name()`, p. ej. `DP-3`).
+  - `config/hypr/skins/plasma/scripts/wallpaper-sync.py`: `route <source> [--screen <screen>]` reenvía
+    `screen` al host, traduce conectores runtime a descripción EDID si guarda `PENDING` offline, y
+    cuando apunta a una sola pantalla deja que `WallpaperBridge` publique el fondo principal sin pisarlo
+    con un monitor secundario.
+  - `config/hypr/scripts/set-wallpaper.sh`: reenvía `BWM_WALLPAPER_SCREEN` a `wallpaper-sync.py route`.
+  - `config/hypr/skins/plasma/scripts/wallpaper-list.py`: `list [screen]` lee el fondo activo de esa
+    pantalla desde `plasma-wallpaper.json` para marcar la miniatura correcta.
+  - `config/quickshell/ii/modules/plasma/wallpaperPicker/WallpaperPicker.qml` y
+    `config/hypr/scripts/wallpaper-picker.sh` (respaldo Rofi): pasan la pantalla enfocada a `list` y a
+    `BWM_WALLPAPER_SCREEN`.
+* **Comprobado:** `bwm-plasma-host` recompilado, instalado y reiniciado (PID 1014032, `ready: true`);
+  `tests/test_breeze_t3.py` 9/9 OK; `wallpaper-list.py list DP-2|DP-3` resuelve el fondo activo por
+  pantalla; Quickshell reiniciado con `bwm-theme-manager.py set plasma --restart-shell`.
+* **Pendiente:** prueba visual en la sesión real pulsando `Alt+W` en cada monitor y aplicando un fondo.
+
+
 ### 462. Firefox nativo en Breeze y aspecto BWM en vivo en las otras skins (2026-12-07)
 
 * **Petición:** elegir temas de la tienda de Firefox en Breeze y recuperar BWM al salir,
@@ -9945,3 +10035,41 @@ git status; git log --oneline -5; git push origin main
   CSS limitado al documento chrome://browser/content/browser.xhtml, sin aplicar
   fuentes/estilos de Retro a páginas web. Commit y push solicitados después de las
   pruebas; consultar Git para confirmar su resultado.
+
+### 464. Persistencia de `insetOnly` tras `hyprctl reload` y restauración en Breeze (2026-12-08)
+
+* **Reporte:** en la sesión activa (`resizeInsetVersion=3`), Antigravity volvió a caer en
+  `mode="visual-shadow"` (`shadow="client-buffer"`, geometría `[16, 10, 2159, 1164]`, superficie
+  `[2191, 1206]`, `opaqueCorners=false`) con bordes cuadrados y la sombra propia de Electron
+  parpadeando/dejando estela al pasar el cursor.
+* **Causa reproducida** en Hyprland anidado con Antigravity real (`WAYLAND_DEBUG`):
+  - Maximizar y restaurar sin recargas conservaba `resize-inset` (§454).
+  - Pero en `ClientFrame.cpp`, `restore()` (llamado por `preReload` en cada `hyprctl reload` y al
+    desactivar `client_frames`) ejecutaba `insetOnly.clear()`. Si una ventana `ResizeInsetOnly`
+    estaba maximizada, encajada, minimizada o en pantalla completa durante un `hyprctl reload`, al
+    volver a activarse `client_frames` no podía reclasificarse como `ResizeInsetOnly` y, al
+    restaurarla después, `normalize()` eliminaba los cuatro `TILED_*` (`array[4]` en vez de
+    `array[20]`), haciendo que Electron cambiara permanentemente a su modo de sombra propia con
+    esquinas cuadradas (`16, 10, 16, 32`).
+  - Además, `normalize()` sólo evitaba borrar `TILED_*` en vez de garantizarlos para ventanas en
+    `insetOnly`, y `bufferMetrics()` rechazaba ventanas aún no marcadas como `m_isMapped`.
+* **Hecho (`src/breezebars/ClientFrame.cpp`):**
+  - `restore()` conserva las entradas vivas de `insetOnly` (sólo purga punteros expirados);
+    `insetOnly.clear()` queda únicamente en `finishClientFrames()` al descargar el plugin.
+  - En `normalize()`: no se retiran `TILED_*` antes de `m_isMapped`, y para toda ventana en
+    `insetOnly` se asegura que los cuatro `XDG_TOPLEVEL_STATE_TILED_{LEFT,RIGHT,TOP,BOTTOM}` sigan
+    presentes en `m_pendingApply.states`.
+  - `bufferMetrics()` permite leer geometría/buffer válidos sin exigir `m_isMapped`.
+  - `breezebars-client-frame` sube a `resizeInsetVersion=4` e incluye `"insetOnly": true|false`.
+* **Comprobado:**
+  - Compilado con `make -C src/breezebars` (0 símbolos `UNIQUE`), instalado atómicamente con
+    `make -C src/breezebars install` (SHA256 `ec2681e7…`).
+  - Ensayo anidado con Antigravity real: maximizar → `hyprctl reload` → restaurar mantiene
+    `array[20]` (con los cuatro `TILED_*`) y `mode="resize-inset"`, `opaqueCorners=true`.
+  - `tests/test_breezebars.py` 4/4 OK; `src/breezebars/check-exit-unload.py --runs 1` OK (`rc=0`);
+    `hyprctl configerrors` vacío.
+* **Pendiente:** el plugin compilado (`resizeInsetVersion=4`) entra en el próximo inicio de sesión
+  de Hyprland (no se descarga/recarga en caliente, regla 1). La instancia actual de Antigravity ya
+  había entrado en `visual-shadow`; reabrirla la devuelve a `resize-inset` incluso en la sesión
+  actual, pero la protección frente a `hyprctl reload` estando maximizada aplica tras reiniciar
+  sesión. Sin prueba visual directa del cursor sobre la sombra en la sesión real ni commit/push.

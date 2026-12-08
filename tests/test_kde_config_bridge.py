@@ -514,6 +514,75 @@ class BridgeTest(unittest.TestCase):
                    "[Plugins]\nslidingpopupsEnabled=false\nfadingpopupsEnabled=false\n")
         self.assertEqual(eval_anim()[17:19], ["nil", "true"])
 
+    def test_cursor_import_from_kcm_cursortheme_calls_manager_and_syncs(self):
+        (self.root / "data/icons/Sweet-cursors/cursors").mkdir(parents=True)
+        self.m.enter()
+        self.assertEqual(self.kde("kcminputrc")["Mouse"]["cursorTheme"], "User-Cursor")
+        self.assertEqual(self.kde("kcminputrc")["Mouse"]["cursorSize"], "32")
+
+        applied = []
+
+        def fake_run(argv, timeout=15, env=None):
+            if any("cursor-manager.py" in str(a) for a in argv):
+                applied.append((argv, env))
+                theme, size = argv[-2], argv[-1]
+                self.write(
+                    self.config / "hypr/modules/cursor.lua",
+                    f'hl.env("HYPRCURSOR_THEME", "{theme}")\nhl.env("HYPRCURSOR_SIZE", "{size}")\n'
+                    f'hl.env("XCURSOR_THEME", "{theme}")\nhl.env("XCURSOR_SIZE", "{size}")\n',
+                )
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        self.calls.side_effect = fake_run
+        self.write(self.config / "kcminputrc", "[Mouse]\ncursorTheme=Sweet-cursors\ncursorSize=48\n")
+        self.m.reconcile()
+
+        self.assertEqual(len(applied), 1)
+        self.assertEqual(applied[0][0][-3:], ["apply", "Sweet-cursors", "48"])
+        self.assertEqual(applied[0][1].get("BWM_SKIP_SETTINGS_HOOK"), "1")
+        self.assertEqual(self.m.cursor(), ("Sweet-cursors", "48"))
+        self.assertEqual(self.kde("kcminputrc")["Mouse"]["cursorTheme"], "Sweet-cursors")
+        self.assertEqual(self.kde("kcminputrc")["Mouse"]["cursorSize"], "48")
+
+        # Subsequent BWM change (e.g. from another skin/CLI) wins over KDE without re-invoking apply.
+        self.write(
+            self.config / "hypr/modules/cursor.lua",
+            'hl.env("XCURSOR_THEME", "User-Cursor")\nhl.env("XCURSOR_SIZE", "24")\n',
+        )
+        self.m.reconcile()
+        self.assertEqual(len(applied), 1)
+        self.assertEqual(self.kde("kcminputrc")["Mouse"]["cursorTheme"], "User-Cursor")
+        self.assertEqual(self.kde("kcminputrc")["Mouse"]["cursorSize"], "24")
+
+    def test_cursor_import_handles_kconfig_default_removal_and_zero_size(self):
+        (self.root / "data/icons/breeze_cursors/cursors").mkdir(parents=True)
+        self.write(self.config / "kdedefaults/kcminputrc", "[Mouse]\ncursorTheme=breeze_cursors\n")
+        self.m.enter()
+        self.assertEqual(self.kde("kcminputrc")["Mouse"]["cursorTheme"], "User-Cursor")
+        self.assertEqual(self.kde("kcminputrc")["Mouse"]["cursorSize"], "32")
+
+        applied = []
+
+        def fake_run(argv, timeout=15, env=None):
+            if any("cursor-manager.py" in str(a) for a in argv):
+                applied.append(argv[-2:])
+                theme, size = argv[-2], argv[-1]
+                self.write(
+                    self.config / "hypr/modules/cursor.lua",
+                    f'hl.env("XCURSOR_THEME", "{theme}")\nhl.env("XCURSOR_SIZE", "{size}")\n',
+                )
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        self.calls.side_effect = fake_run
+        # KConfigXT deletes cursorTheme when matching kdedefaults and writes cursorSize=0 for resolution-dependent.
+        self.write(self.config / "kcminputrc", "[Mouse]\ncursorSize=0\n")
+        self.m.reconcile()
+
+        self.assertEqual(applied, [["breeze_cursors", "24"]])
+        self.assertEqual(self.m.cursor(), ("breeze_cursors", "24"))
+        self.assertEqual(self.kde("kcminputrc")["Mouse"]["cursorTheme"], "breeze_cursors")
+        self.assertEqual(self.kde("kcminputrc")["Mouse"]["cursorSize"], "24")
+
 
 if __name__ == "__main__":
     unittest.main()
