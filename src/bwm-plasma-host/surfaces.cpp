@@ -468,7 +468,7 @@ void PopupAnchor::tryFocusGrab(int attempt,quint64 generation) {
         }
     const bool started=m_grab.start(windows,transient);
     qCDebug(lcBwmAnchor)<<"focus grab"<<m_popup->objectName()<<"started"<<started<<"attempt"<<attempt<<"windows"<<windows.size()<<"transient"<<transient.size();
-    if(!started && attempt<20)QTimer::singleShot(25,this,[this,attempt,generation]{tryFocusGrab(attempt+1,generation);});
+    if(!started && attempt<40)QTimer::singleShot(8,this,[this,attempt,generation]{tryFocusGrab(attempt+1,generation);});
 }
 void PopupAnchor::setVisualParent(QQuickItem *parent) {
     if(m_parent==parent)return;
@@ -510,7 +510,12 @@ bool PopupAnchor::eventFilter(QObject *object,QEvent *event) {
     }
     if(object==m_popup && event->type()==QEvent::PlatformSurface &&
        static_cast<QPlatformSurfaceEvent*>(event)->surfaceEventType()==QPlatformSurfaceEvent::SurfaceCreated) {
+        m_roleConfigured=false;
         update();
+    }
+    if(object==m_popup && event->type()==QEvent::Expose && m_popup->isVisible() && m_popup->isExposed() &&
+       !m_nonInteractive && !m_grab.active()) {
+        tryFocusGrab(0,m_grabGeneration);
     }
     return false;
 }
@@ -519,6 +524,7 @@ void PopupAnchor::update() {
     if(!m_panel->screen())return;
     m_updating=true;
     auto *screen=m_panel->screen();
+    const bool firstRole=!m_roleConfigured;
     const bool remap=m_roleConfigured && m_boundScreen!=screen;
     if(m_boundScreen!=screen) {
         if(m_boundScreen)disconnect(m_boundScreen,nullptr,this,nullptr);
@@ -536,10 +542,22 @@ void PopupAnchor::update() {
     const auto edge=Qt::Edge(m_panel->property("bwmPanelEdge").toInt());
     const bool useUsableZone=m_panel->property("bwmExclusiveZoneRequested").toInt()>0 && !m_requestedPosition;
     auto *role=LayerShellQt::Window::get(m_popup);
-    role->setScope("bwm-r4-popup");role->setLayer(LayerShellQt::Window::LayerOverlay);
-    role->setExclusiveZone(useUsableZone ? 0 : -1);
-    role->setKeyboardInteractivity(m_nonInteractive ? LayerShellQt::Window::KeyboardInteractivityNone : LayerShellQt::Window::KeyboardInteractivityOnDemand);
-    role->setCloseOnDismissed(true);role->setScreen(screen);role->setActivateOnShow(!m_nonInteractive);
+    const int wantedZone=useUsableZone ? 0 : -1;
+    const auto wantedKbd=m_nonInteractive ? LayerShellQt::Window::KeyboardInteractivityNone : LayerShellQt::Window::KeyboardInteractivityOnDemand;
+    bool roleChanged=firstRole || remap
+        || role->scope()!=QStringLiteral("bwm-r4-popup")
+        || role->layer()!=LayerShellQt::Window::LayerOverlay
+        || role->exclusionZone()!=wantedZone
+        || role->keyboardInteractivity()!=wantedKbd
+        || !role->closeOnDismissed()
+        || role->screen()!=screen
+        || role->activateOnShow()!=!m_nonInteractive;
+    if(roleChanged) {
+        role->setScope("bwm-r4-popup");role->setLayer(LayerShellQt::Window::LayerOverlay);
+        role->setExclusiveZone(wantedZone);
+        role->setKeyboardInteractivity(wantedKbd);
+        role->setCloseOnDismissed(true);role->setScreen(screen);role->setActivateOnShow(!m_nonInteractive);
+    }
     QSize wanted=m_popup->size();
     auto *mainItem=m_popup->property("mainItem").value<QQuickItem*>();
     if(mainItem && mainItem!=m_watchedMainItem)bindMainItem();
@@ -651,16 +669,23 @@ void PopupAnchor::update() {
             default:break;
             }
         }
-        role->setAnchors(popupAnchors);
-        role->setDesiredSize(placed.size());
-        role->setMargins(popupMargins);
-        m_popup->setProperty("bwmPopupRect",placed);
-        applyBorders(placed,screen->geometry());
+        const bool geomChanged=roleChanged
+            || role->anchors()!=popupAnchors
+            || role->desiredSize()!=placed.size()
+            || role->margins()!=popupMargins
+            || m_popup->property("bwmPopupRect").toRect()!=placed;
+        if(geomChanged) {
+            role->setAnchors(popupAnchors);
+            role->setDesiredSize(placed.size());
+            role->setMargins(popupMargins);
+            m_popup->setProperty("bwmPopupRect",placed);
+            applyBorders(placed,screen->geometry());
+        }
         // Publish the final position (fixed positions are disabled in main): packages that
         // place companion Dialogs from root.x/y, such as Andromeda's avatar, follow it.
         // The resulting move signal is ignored while m_updating is set.
         if(m_requestedPosition && m_popup->position()!=placed.topLeft())m_popup->setPosition(placed.topLeft());
-        if(m_popup->isVisible()){m_popup->update();m_popup->requestUpdate();}
+        if(geomChanged && m_popup->isVisible()){m_popup->update();m_popup->requestUpdate();}
     }
     m_updating=false;
     if(expanded)QTimer::singleShot(0,this,[this]{if(m_parent && m_popup)m_parent->setProperty("expanded",true);});

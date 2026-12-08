@@ -44,40 +44,40 @@ hl.curve("stall", {
 hl.animation({
     leaf = "windowsIn",
     enabled = true,
-    speed = 3,
+    speed = 1.8,
     bezier = "emphasizedDecel",
     style = "popin 80%"
 })
 hl.animation({
     leaf = "fadeIn",
     enabled = true,
-    speed = 3,
+    speed = 1.8,
     bezier = "emphasizedDecel"
 })
 hl.animation({
     leaf = "windowsOut",
     enabled = true,
-    speed = 2,
+    speed = 1.3,
     bezier = "emphasizedDecel",
     style = "popin 90%"
 })
 hl.animation({
     leaf = "fadeOut",
     enabled = true,
-    speed = 2,
+    speed = 1.3,
     bezier = "emphasizedDecel"
 })
 hl.animation({
     leaf = "windowsMove",
     enabled = true,
-    speed = 3,
+    speed = 1.8,
     bezier = "emphasizedDecel",
     style = "slide"
 })
 hl.animation({
     leaf = "border",
     enabled = true,
-    speed = 10,
+    speed = 6,
     bezier = "emphasizedDecel"
 })
 
@@ -85,14 +85,14 @@ hl.animation({
 hl.animation({
     leaf = "layersIn",
     enabled = true,
-    speed = 2.7,
+    speed = 1.5,
     bezier = "emphasizedDecel",
     style = "popin 93%"
 })
 hl.animation({
     leaf = "layersOut",
     enabled = true,
-    speed = 2.4,
+    speed = 1.2,
     bezier = "menu_accel",
     style = "popin 94%"
 })
@@ -106,14 +106,14 @@ hl.animation({
 hl.animation({
     leaf = "fadeLayersOut",
     enabled = true,
-    speed = 2.7,
+    speed = 1.3,
     bezier = "stall"
 })
 -- workspaces
 hl.animation({
     leaf = "workspaces",
     enabled = true,
-    speed = 7,
+    speed = 3.2,
     bezier = "menu_decel",
     style = "slide"
 })
@@ -121,14 +121,14 @@ hl.animation({
 hl.animation({
     leaf = "specialWorkspaceIn",
     enabled = true,
-    speed = 2.8,
+    speed = 1.6,
     bezier = "emphasizedDecel",
     style = "slidevert"
 })
 hl.animation({
     leaf = "specialWorkspaceOut",
     enabled = true,
-    speed = 1.2,
+    speed = 0.9,
     bezier = "emphasizedAccel",
     style = "slidevert"
 })
@@ -136,7 +136,7 @@ hl.animation({
 hl.animation({
     leaf = "zoomFactor",
     enabled = true,
-    speed = 3,
+    speed = 1.5,
     bezier = "standardDecel"
 })
 

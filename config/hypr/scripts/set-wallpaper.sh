@@ -113,9 +113,10 @@ else
     if [[ "${BWM_SKIN_SWITCH:-0}" == "1" ]]; then
         "$WALL_BIN" img "$STILL" --transition-type none
     else
+        WALL_FPS="$(hyprctl monitors -j 2>/dev/null | python3 -c 'import json,sys; ms=json.load(sys.stdin); hz=max((float(m.get("refreshRate") or 0) for m in ms if not m.get("disabled")), default=60.0); print(max(30, min(240, int(round(hz)))))' 2>/dev/null || echo 60)"
         "$WALL_BIN" img "$STILL" \
             --transition-type grow --transition-pos center --transition-step 90 \
-            --transition-duration 2 --transition-fps 60
+            --transition-duration 0.9 --transition-fps "${WALL_FPS:-60}"
     fi
 fi
 

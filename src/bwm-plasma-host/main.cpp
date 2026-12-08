@@ -38,6 +38,9 @@
 #include <PlasmaQuick/SharedQmlEngine>
 #include <cstdio>
 #include <csignal>
+#include <cmath>
+#include <algorithm>
+#include <QtCore/private/qabstractanimation_p.h>
 #include "layouttemplate.h"
 #include "configurationsession.h"
 #include "catalog.h"
@@ -101,6 +104,38 @@ static void bwmSessionSignalHandler(int) {
         (void)ignored;
     }
 }
+class AnimationRefreshSync final : public QObject {
+public:
+    explicit AnimationRefreshSync(QGuiApplication *app) : QObject(app) {
+        for (QScreen *s : app->screens()) watch(s);
+        connect(app, &QGuiApplication::screenAdded, this, [this](QScreen *s) { watch(s); apply(); });
+        connect(app, &QGuiApplication::screenRemoved, this, [this](QScreen *removed) { apply(removed); });
+        apply();
+    }
+private:
+    void watch(QScreen *s) {
+        if (!s) return;
+        connect(s, &QScreen::refreshRateChanged, this, &AnimationRefreshSync::onRateChanged, Qt::UniqueConnection);
+    }
+    void onRateChanged(qreal) { apply(); }
+    void apply(const QScreen *excluding = nullptr) {
+        double maxHz = 0.0;
+        for (const QScreen *s : QGuiApplication::screens()) {
+            if (!s || s == excluding) continue;
+            const double hz = s->refreshRate();
+            if (std::isfinite(hz) && hz > maxHz) maxHz = hz;
+        }
+        if (maxHz <= 0.0) maxHz = 60.0;
+        const int interval = std::clamp(int(std::floor(1000.0 / std::clamp(maxHz, 30.0, 1000.0))), 1, 33);
+        if (auto *timer = QUnifiedTimer::instance(true)) {
+            timer->setTimingInterval(interval);
+        }
+    }
+};
+static void installAnimationRefreshSync(QGuiApplication *app) {
+    if (!app || qEnvironmentVariableIntValue("BWM_DISABLE_REFRESH_SYNC") == 1) return;
+    new AnimationRefreshSync(app);
+}
 }
 int main(int argc, char **argv) {
     if(argc==3 && QString::fromLocal8Bit(argv[1])=="--stage-preview-appearance") {
@@ -127,6 +162,7 @@ int main(int argc, char **argv) {
     qputenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS",{});
     QQuickWindow::setDefaultAlphaBuffer(true);
     QApplication app(argc,argv);
+    installAnimationRefreshSync(&app);
     ThemeEffectPolicy themeEffects(&app);
     qunsetenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS");
     if(app.arguments().value(1)=="--check-native-desktops-session"){
@@ -451,6 +487,28 @@ int main(int argc, char **argv) {
         if(!runtime.setSkin(QStringLiteral("plasma"))) {
             fprintf(stderr,"bwm-plasma-host: setSkin(plasma): %s\n", qPrintable(runtime.error()));
         }
+        // Pre-warm launcher full representations (Kickoff/Kicker) shortly after startup so
+        // the very first Super press or taskbar button click opens immediately.
+        QTimer::singleShot(350, &app, [&corona] {
+            for (auto *c : corona.containments()) {
+                if (!c || c->destroyed() || c->containmentType() != Plasma::Containment::Panel) continue;
+                for (auto *a : c->applets()) {
+                    if (!a || a->destroyed()) continue;
+                    const auto meta = a->pluginMetaData();
+                    const QString id = meta.pluginId();
+                    const bool launcher = id == QStringLiteral("org.kde.plasma.kickoff")
+                        || id == QStringLiteral("org.kde.plasma.kicker")
+                        || id == QStringLiteral("org.kde.plasma.kickerdash")
+                        || id == QStringLiteral("AndromedaLauncher")
+                        || meta.value(QStringLiteral("X-Plasma-Provides"), QStringList())
+                               .contains(QStringLiteral("org.kde.plasma.launchermenu"));
+                    if (!launcher) continue;
+                    if (auto *item = PlasmaQuick::AppletQuickItem::itemForApplet(a)) {
+                        item->setPreloadFullRepresentation(true);
+                    }
+                }
+            }
+        });
         syncDesktops();
         QObject::connect(&app, &QGuiApplication::screenAdded, &app, [syncDesktops](QScreen*){ syncDesktops(); });
         QObject::connect(&app, &QGuiApplication::screenRemoved, &app, [syncDesktops](QScreen*){ syncDesktops(); });

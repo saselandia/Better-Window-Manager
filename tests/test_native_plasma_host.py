@@ -185,12 +185,16 @@ class SessionEnvironmentTests(unittest.TestCase):
             return False  # Stop after recording the exact command requested from Hyprland.
 
         import sys
-        scripts_dir = str(SCRIPT.parents[2] / 'scripts')
+        scripts_dir = str(SCRIPT.parents[3] / 'scripts')
         if scripts_dir not in sys.path:
             sys.path.insert(0, scripts_dir)
         import bwm_session
 
-        with patch.dict(os.environ, poisoned_caller, clear=False), \
+        with tempfile.TemporaryDirectory() as tmpdir, \
+             patch.dict(os.environ, poisoned_caller, clear=False), \
+             patch.object(host, 'STATE_DIR', Path(tmpdir) / 'state'), \
+             patch.object(host, 'READY_FILE', Path(tmpdir) / 'bwm-plasma-host.ready'), \
+             patch.object(host, 'PID_FILE', Path(tmpdir) / 'bwm-plasma-host.pid'), \
              patch.object(host, 'native_host_enabled', return_value=True), \
              patch.object(host, 'current_skin', return_value='plasma'), \
              patch.object(host, 'BINARY', Path('/bin/true')), \

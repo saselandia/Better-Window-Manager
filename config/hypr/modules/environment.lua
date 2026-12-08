@@ -38,8 +38,27 @@ do
         original[name] = value
     end
     local module = "skins." .. skin .. ".hypr.environment"
-    local values = original
-    if package.searchpath(module, package.path) then values = require(module)(original) end
+    local values = {
+        QT_PLUGIN_PATH = original.QT_PLUGIN_PATH,
+        QT_QPA_GENERIC_PLUGINS = original.QT_QPA_GENERIC_PLUGINS,
+    }
+    if package.searchpath(module, package.path) then
+        local skin_values = require(module)(original)
+        for name, value in pairs(skin_values) do values[name] = value end
+    end
+    -- Sincronización de frecuencia de animaciones Qt (240 Hz, etc.): común a todas las skins.
+    local data_home = os.getenv("XDG_DATA_HOME") or (os.getenv("HOME") .. "/.local/share")
+    local plugin_root = data_home .. "/bwm/plugins"
+    if exists(plugin_root .. "/generic/libbwmrefreshsync.so") then
+        local function append_unique(value, addition, sep)
+            for part in (value or ""):gmatch("[^" .. sep .. "]+") do
+                if part == addition then return value end
+            end
+            return (value == nil or value == "") and addition or (value .. sep .. addition)
+        end
+        values.QT_PLUGIN_PATH = append_unique(values.QT_PLUGIN_PATH, plugin_root, ":")
+        values.QT_QPA_GENERIC_PLUGINS = append_unique(values.QT_QPA_GENERIC_PLUGINS, "bwmrefreshsync", ",")
+    end
     for name, value in pairs(values) do hl.env(name, value) end
 end
 

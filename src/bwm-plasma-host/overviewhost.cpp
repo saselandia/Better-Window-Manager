@@ -13,6 +13,7 @@
 #include <QIcon>
 #include <QJsonDocument>
 #include <QKeyEvent>
+#include <QLocalSocket>
 #include <QProcess>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -21,10 +22,29 @@
 #include <QTimer>
 #include <QUrl>
 #include <algorithm>
+#include <unistd.h>
 #include <utility>
 
 namespace {
 QByteArray runHyprctlJson(const QString &subcommand) {
+    const QString sig = qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE");
+    if (!sig.isEmpty()) {
+        const QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR", QStringLiteral("/run/user/%1").arg(::getuid()));
+        const QString sockPath = runtimeDir + QStringLiteral("/hypr/") + sig + QStringLiteral("/.socket.sock");
+        QLocalSocket sock;
+        sock.connectToServer(sockPath);
+        if (sock.waitForConnected(200)) {
+            const QByteArray req = QByteArrayLiteral("j/") + subcommand.toUtf8();
+            sock.write(req);
+            sock.flush();
+            QByteArray data;
+            while (sock.waitForReadyRead(400)) {
+                data.append(sock.readAll());
+                if (data.size() > 4 * 1024 * 1024) break;
+            }
+            if (!data.isEmpty()) return data;
+        }
+    }
     QProcess proc;
     proc.start(QStringLiteral("hyprctl"), {QStringLiteral("-j"), subcommand});
     if (!proc.waitForFinished(600) || proc.exitCode() != 0) return {};

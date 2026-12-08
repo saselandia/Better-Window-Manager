@@ -31,6 +31,11 @@ hl.layer_rule({ name = "breeze-wallpaper-engines-below",
 hl.layer_rule({ name = "breeze-static-layers",
     match = { namespace = "^(quickshell:(plasmaDesktop|plasmaOutline)|bwm-screenshot-picker|spectacle)$" },
     no_anim = true })
+-- Panel popups (Kickoff launcher, applets, tooltips) open and dismiss immediately instead
+-- of inheriting Hyprland's 150 ms linear fade-in and 600 ms fadeLayersOut linger.
+hl.layer_rule({ name = "breeze-instant-popups",
+    match = { namespace = "^bwm-r4-popup$" },
+    no_anim = true })
 -- Spectacle's rectangular-region CaptureWindow (xdg_tag "region-editor") sends set_fullscreen
 -- before the initial configure, then QtWayland reacts to Hyprland's non-fullscreen initial
 -- configure(0,0) by calling unset_fullscreen() once mapped. That drops the overlay out of
