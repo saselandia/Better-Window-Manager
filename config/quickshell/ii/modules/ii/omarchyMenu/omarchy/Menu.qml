@@ -1309,6 +1309,8 @@ Item {
     path: root.languagePath
     watchChanges: true
     printErrors: false
+    preload: false
+    blockAllReads: true
     onLoaded: root.setLanguage(text())
     onLoadFailed: root.setLanguage("")
     onFileChanged: reload()
@@ -1319,6 +1321,8 @@ Item {
     path: root.omarchyPath + "/default/i18n/" + root.language + "/menu.json"
     watchChanges: true
     printErrors: false
+    preload: false
+    blockAllReads: true
     onLoaded: { root.menuCatalog = root.parseCatalog(text()); root.rebuildItemsFromSources(true) }
     onLoadFailed: { root.menuCatalog = ({}); root.rebuildItemsFromSources(true) }
     onFileChanged: reload()

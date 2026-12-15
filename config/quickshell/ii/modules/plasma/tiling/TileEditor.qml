@@ -52,7 +52,7 @@ Scope {
     FloatingWindow {
         id: win
         visible: root.opened
-        title: qsTr("Editor de mosaico — Breeze")
+        title: qsTr("Editor de mosaico — Plasm")
         implicitWidth: 960
         implicitHeight: 650
         color: Kirigami.Theme.backgroundColor

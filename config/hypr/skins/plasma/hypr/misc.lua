@@ -1,5 +1,5 @@
 -- -----------------------------------------------------
--- Opciones de Hyprland propias de Breeze (Kde plasma). Las carga modules/appearance.lua sólo en esta
+-- Opciones de Hyprland propias de Plasm. Las carga modules/appearance.lua sólo en esta
 -- skin; al cambiar de skin, modules/binds.lua vuelve a poner las comunes.
 -- -----------------------------------------------------
 

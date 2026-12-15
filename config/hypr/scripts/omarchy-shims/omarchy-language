@@ -25,7 +25,8 @@ available_languages() {
 }
 
 known_language() {
-  available_languages | grep -qxF -- "$1"
+  [[ -n "${1:-}" && "$1" != */* && "$1" != .* && -d "$i18n_dir/$1" ]] \
+    && jq -e --arg code "$1" 'has($code)' "$locales_json" >/dev/null 2>&1
 }
 
 current_language() {
@@ -64,7 +65,13 @@ list) list_languages ;;
     echo "omarchy-language: no translation of Omarchy's panels for '$1' (see: omarchy-language list)" >&2
     exit 1
   }
-  mkdir -p "$(dirname "$language_file")"
-  printf '%s\n' "$1" >"$language_file"
+  common="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../bwm-language.py"
+  if python3 "$common" resolve "$1" >/dev/null 2>&1; then
+    python3 "$common" set "$1" >/dev/null
+  else
+    # Los paquetes locales de Omarchy también pueden añadir idiomas exclusivos para Retro.
+    mkdir -p "$(dirname "$language_file")"
+    printf '%s\n' "$1" >"$language_file"
+  fi
   ;;
 esac

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Acciones de escritorio de Breeze: Emoji Selector y zoom de Hyprland."""
+"""Acciones de escritorio de Plasm: Emoji Selector y zoom de Hyprland."""
 import fcntl
 import json
 import math
@@ -79,7 +79,7 @@ def main(args):
             return 1
         executable = shutil.which("plasma-emojier")
         if not executable:
-            subprocess.run(["notify-send", "Breeze", "Falta plasma-emojier (plasma-desktop)"], check=False)
+            subprocess.run(["notify-send", "Plasm", "Falta plasma-emojier (plasma-desktop)"], check=False)
             return 1
         return 0 if bwm_session.spawn([executable], allow_fallback=False) else 1
     if len(args) == 2 and args[0] == "zoom" and args[1] in ("in", "out", "reset", "leave"):
@@ -94,5 +94,5 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main(sys.argv[1:]))
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
-        print(f"Breeze: {error}", file=sys.stderr)
+        print(f"Plasm: {error}", file=sys.stderr)
         raise SystemExit(1)

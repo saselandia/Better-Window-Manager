@@ -17,7 +17,7 @@ archivos de contexto están versionados; no incluyas contraseñas, tokens ni vol
 **BWM es un gestor de ventanas que trata de encapsular todos los gestores de ventanas y escritorios
 como skins.** Cada skin reproduce otro escritorio (barra, menús, paneles, atajos, decoraciones y
 temas) sobre Hyprland + Quickshell, y el sistema entero la sigue. **Finalidad: compatibilidad con
-las mejoras de aspecto de cada original**: en la skin Breeze (Kde plasma) un tema de Plasma bajado de
+las mejoras de aspecto de cada original**: en la skin Plasm un tema de Plasma bajado de
 internet debe aplicarse y funcionar; en Retro, un tema o plugin de Omarchy. BWM tiene pocas
 interfaces propias (la bienvenida, Ajustes); casi todo es la interfaz del escritorio original.
 **Pocas skins, fáciles y con lo mismo**: las tres actuales hacen lo esencial, se aprenden enseguida y
@@ -28,13 +28,13 @@ corren sobre él (KDE Plasma en curso). Compatibilidad estimada y qué se conser
 
 ## 0. Vocabulario
 
-- **Estilo** (*skin*): default (end-4), Retro (Omarchy), Breeze (Kde plasma).
+- **Estilo** (*skin*): default (end-4), Retro (Omarchy), Plasm.
 - **Tema**: lo de *dentro* de un estilo (temas de Omarchy incluidos/instalados en Retro o su paleta dinámica).
 - Los nombres internos no cambian (`bwm-theme-manager.py get|set <estilo>`, `theme.lua`, `Appearance.isRetro`,
   `THEME_SPECIFIC_SECTIONS`…). En textos visibles, comentarios y documentación: «estilo/skin».
 
-Los nombres visibles de las skins son **default (end-4)**, **Retro** y **Breeze (Kde plasma)**.
-Los identificadores internos siguen siendo `default`, `retro` y `plasma`; KDE Plasma sigue
+Los nombres visibles de las skins son **default (end-4)**, **Retro** y **Plasm**.
+Los identificadores internos siguen siendo `default`, `retro` y `plasma`; Breeze es el tema original. KDE Plasma sigue
 siendo el nombre del escritorio original que imita Breeze.
 
 ## 1. Qué es y dónde está
@@ -91,7 +91,7 @@ siendo el nombre del escritorio original que imita Breeze.
     completó una actualización, reinicio, prueba visual o push sin haberlo verificado. Si el usuario pide
     «commitear todo», incluye también los cambios ajenos y generados tras revisarlos; no los descartes.
 11. **Compatibilidad con los temas del original**: al tocar una skin, hazlo de forma que siga aceptando los
-    temas/plugins de su escritorio original (formato de Omarchy en Retro, de Plasma en Breeze (Kde plasma), de
+    temas/plugins de su escritorio original (formato de Omarchy en Retro, de Plasma en Plasm, de
     matugen/end-4 en default (end-4)). Ante la duda, se adapta BWM al formato del original, no al revés. No
     introduzcas formatos de tema propios donde el original ya tiene uno.
 12. **Requisitos declarados**: si una skin o el núcleo empieza a usar un programa, módulo QML/Qt, fuente o
@@ -104,7 +104,7 @@ siendo el nombre del escritorio original que imita Breeze.
     condiciones de una skin dentro de un módulo de otra si puede ser un módulo aparte.
 14. **Se conserva entre skins** (no lo hagas propio de una skin): red/Bluetooth, cursor, Kelvin de la luz
     nocturna, apps predeterminadas (el gestor de archivos admite modo «Según la skin» —Dolphin en
-    default/Breeze, Nautilus con extensiones de Omarchy en Retro— o fijar uno único; sus favoritos
+    default/Plasm, Nautilus con extensiones de Omarchy en Retro— o fijar uno único; sus favoritos
     `gtk-3.0/bookmarks` ↔ `user-places.xbel` se sincronizan en común con `bwm-bookmarks-sync.py`), workspaces (los mismos
     1–N y `bar.workspaces.shown`), pantallas y escala, inicio automático, servicios (`bar.weather`…),
     interfaz (logo, vista general, OSD, bloqueo) y General. **Propio de cada skin**: aspecto y fuentes (de la
@@ -158,7 +158,7 @@ siendo el nombre del escritorio original que imita Breeze.
 | Requisitos (instalador, `bwm check`, bienvenida) | `config/hypr/skins/requirements.json` + `requires` de cada `skin.json`, `scripts/bwm-requirements.py`; tabla en `docs/REQUIREMENTS.md` |
 | Instalador | `install.sh` (sale con los comandos de la distro si falta un requisito) |
 | Bienvenida / comando `bwm` | `quickshell/ii/bwmWelcome.qml` (qs -p aparte), `scripts/bwm`, `~/.config/bwm/welcome.json`, `autostart.sh` |
-| BWMenu (rescate con + y - a la vez) | Galería autónoma `quickshell/bwmenu/` (mascota `BwmMascot.qml` y `mascot/{retro,default,plasma}/Character.qml`), paletas nativas en `scripts/bwm_menu_appearance.py`; `bwm-menu.py`/`bwm_versions.py`, `bwmenu`, `bwm menu`. Consola independiente de Qt/Quickshell con `--tui`, también en TTY. Atajos en helpers de `keybinds-manager.py`; guía `docs/BWMENU.md` |
+| BWMenu (rescate con Ctrl+Super+Alt) | Galería autónoma `quickshell/bwmenu/` (mascota `BwmMascot.qml` y `mascot/{retro,default,plasma}/Character.qml`), paletas nativas en `scripts/bwm_menu_appearance.py`; `bwm-menu.py`/`bwm_versions.py`, `bwmenu`, `bwm menu`. Consola independiente de Qt/Quickshell con `--tui`, también en TTY. Atajos en helpers de `keybinds-manager.py`; guía `docs/BWMENU.md` |
 | Catálogo «Añadir skins» de BWMenu | Repo independiente `saselandia/bwm-skins` (GitHub + GitLab), checkout `/mnt/HDD1TB/Projects/bwm-skins`; `catalog/skins.json` v2, generado con `scripts/bwm-skin-catalog.py build --catalog-root /ruta/bwm-skins` desde `skins/<id>/catalog.json` externos. Sólo default, Retro y Breeze van incluidos en BWM. Guía `docs/SKIN_CATALOG.md`; interfaz `quickshell/bwmenu/CatalogCard.qml` |
 | Cambiar de estilo / ver qué hace al cambiar | `config/hypr/scripts/bwm-theme-manager.py` (`apply_theme`) |
 | Algo que sólo cargue en un estilo | `quickshell/ii/panelFamilies/IllogicalImpulseFamily.qml` (`extraCondition`) |
@@ -211,7 +211,7 @@ siendo el nombre del escritorio original que imita Breeze.
   `illogical-impulse/config-<estilo>.json` (secciones propias: appearance, background, bar, dock, panelFamily,
   waffles; dentro de `bar` se comparten `workspaces.shown`, `weather` y `topLeftIcon`); el resto se comparte.
 - **default (end-4)**: Material You con matugen desde el fondo (`scripts/set-wallpaper.sh`).
-- **Breeze (Kde plasma):** port KDE en `quickshell/ii/modules/plasma/` (panel, Kickoff,
+- **Plasm:** port KDE en `quickshell/ii/modules/plasma/` (panel, Kickoff,
   bandeja/applets, menús, temas, Preferencias, cambiador, OSD y bloqueo); no queda modules/ii/plasma*.
   Lee formatos reales KDE y kdedefaults; `bwm-decorator` renderiza KDecoration/Aurorae fuera de
   Hyprland y `breezebars` los compone. Cursor y servicios comunes siguen a BWM. Alt+T abre el selector anterior en `modules/plasma/skinPicker`;
@@ -233,7 +233,7 @@ siendo el nombre del escritorio original que imita Breeze.
     buscar en los catálogos de Omarchy, instalar por Git, aplicar temas y activar/colocar plugins.
     Multimedia (`crmne.mpris`) va por defecto a la derecha de la hora (`centerEnd`).
   - Apps: todas las plantillas de Omarchy (`bwm_omarchy_apps.py`, también para apps sin instalar; LazyVim propio
-    en `config/nvim`), Vesktop/Firefox con capa TUI propia, Spotify `BWM-Omarchy`, Steam con Adwaita-for-Steam.
+    en `config/nvim`), Vesktop/Vencord/Equicord y Firefox con capa TUI propia, Spotify tema propio `BWM` (`styles/retro.css`), Steam con Adwaita-for-Steam.
 - **Skins = carpetas**: `config/hypr/skins/<id>/skin.json` es la única fuente de datos de una skin (identidad,
   `windows`, `palette`, `look`, `bar`, `fonts`, mapa `parts`, requisitos); `bwm_skins.py` lo carga y
   `bwm-theme-manager.py` construye `THEMES` desde ahí. Variable de ventanas **`"windows"`**: `"tiling"`
@@ -246,15 +246,15 @@ siendo el nombre del escritorio original que imita Breeze.
   (`bwm startup off`): gracias, skins instaladas en verde si tienen sus requisitos (desplegables, con comandos y
   «Activar»), «Añadir skins» → `docs/SKINS.md`. Ventana `qs -p` aparte: `pkill -x quickshell` no la cierra.
 - **Todos los estilos**: GTK 3 en vivo (tema `BWM-1|BWM-2`), qt6ct + `kdeglobals`, flatpaks con overrides, kitty en
-  vivo, Vesktop (`themes/bwm.theme.css`), iconos por estilo. Al cambiar de skin no se reinician apps: se conserva
-  reproducción y workspaces; los colores que requieren reinicio quedan pendientes (Spotify puede requerir Spicetify).
+  vivo, Discord/Vesktop (`themes/bwm.theme.css`, `bwm_discord.py`), Spotify (tema propio `BWM` con `theme.js` en vivo y `spicetify -q -n refresh`, `bwm_spotify.py`), iconos por estilo. Al cambiar de skin o tema no se reinician apps (ni Spotify ni Discord): se conserva
+  reproducción y workspaces.
   SDDM/Plymouth que siguen los colores, `window-guard.py` para juegos, aplicaciones predeterminadas
   (`default-apps.py`, `bwm-terminal`), hooks del usuario en `~/.config/bwm/hooks/theme-set[.d]`.
 
 ## 5. Trampas aprendidas
 
-- **Vigilancia de archivos**: Vesktop vigila por inodo (fs.watch) → escribe en el sitio (`_write_in_place`); un
-  rename atómico lo deja sordo. qt6ct vigila la carpeta y aun así no repinta apps abiertas. GTK 3 lee
+- **Vigilancia de archivos**: Vesktop/Vencord vigila por inodo (`fs.watch`) → escribe siempre en el sitio (`bwm_discord.write_in_place`); un
+  rename atómico lo deja sordo. En CSS de Discord, **nunca** ocultar `[class*="nameplate"]` (coincide con `nameplated_*` en el contenedor del miembro y borra usuarios conectados de la lista) ni sobrescribir `.custom-user-profile-theme`. En Spotify, usar siempre `spicetify -q -n refresh` / `-n apply` (y `-n restore backup apply` si el backup quedó antiguo) — nunca cerrar/matar Spotify. qt6ct vigila la carpeta y aun así no repinta apps abiertas. GTK 3 lee
   `~/.config/gtk-3.0/gtk.css` sólo al arrancar → los colores van en un tema que se alterna.
 - **Un solo dueño**: polkit (un agente por sesión) y `org.freedesktop.Notifications`: en Retro los tiene
   Quickshell (Omarchy); Breeze usa polkit-kde-agent y default, `hyprpolkitagent`/BWM. Avisos según
@@ -267,6 +267,12 @@ siendo el nombre del escritorio original que imita Breeze.
   Bandeja (§368): un registro SNI funcional de kded sirve a varios hosts y no es conflicto.
   Si sólo reservó el nombre sin objeto, el host activa sólo statusnotifierwatcher; no matar
   kded ni descargar sus otros módulos activos.
+- **Llavero y apps Electron:** Hyprland no trae Secret Service y Chromium/Electron eligen `basic_text` en un
+  escritorio que no reconocen (Hyprland): Claude Desktop no conserva la sesión. `bwm-secrets.py setup`
+  (autostart e instalador, todas las skins) registra `ksecretd` de KWallet como `org.freedesktop.secrets`
+  (monedero sin contraseña, elegido por el usuario: SDDM entra solo) salvo que ya haya otro proveedor, y
+  añade `--password-store=gnome-libsecret` al lanzador de Claude Desktop y a su actualizador. No matar
+  `ksecretd` justo tras escribir: guarda el monedero con unos segundos de retraso.
 - **Flatpak**: `--filesystem=xdg-config/x` se monta también en `~/.var/app/<id>/config/x`; los enlaces de
   `~/.config` apuntan al repo, que también hay que exponer.
 - **Electron** reescribe su argv como una sola cadena: no lo relances con `/proc/<pid>/cmdline` tal cual

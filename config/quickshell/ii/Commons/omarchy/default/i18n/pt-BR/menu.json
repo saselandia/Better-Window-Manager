@@ -1,0 +1,513 @@
+{
+  "root": {
+    "label": "Ir"
+  },
+  "apps": {
+    "label": "Apps"
+  },
+  "learn": {
+    "label": "Aprender"
+  },
+  "trigger": {
+    "label": "Ações"
+  },
+  "appearance": {
+    "label": "Estilo"
+  },
+  "setup": {
+    "label": "Configurações"
+  },
+  "update": {
+    "label": "Atualizar"
+  },
+  "about": {
+    "label": "Sobre"
+  },
+  "system": {
+    "label": "Sistema"
+  },
+  "learn.keybindings": {
+    "label": "Atalhos de teclado"
+  },
+  "learn.bwm": {
+    "label": "BWM"
+  },
+  "learn.omarchy": {
+    "label": "Omarchy"
+  },
+  "learn.hyprland": {
+    "label": "Hyprland"
+  },
+  "learn.quickshell": {
+    "label": "Quickshell"
+  },
+  "learn.gentoo": {
+    "label": "Gentoo"
+  },
+  "learn.arch": {
+    "label": "Arch"
+  },
+  "learn.neovim": {
+    "label": "Neovim"
+  },
+  "learn.bash": {
+    "label": "Bash"
+  },
+  "trigger.calculator": {
+    "label": "Calculadora"
+  },
+  "trigger.reminder": {
+    "label": "Lembrete"
+  },
+  "trigger.reminder.set": {
+    "label": "Definir um"
+  },
+  "trigger.reminder.show": {
+    "label": "Mostrar todos"
+  },
+  "trigger.reminder.clear": {
+    "label": "Limpar todos"
+  },
+  "trigger.capture": {
+    "label": "Capturar"
+  },
+  "trigger.capture.screenshot": {
+    "label": "Captura de tela"
+  },
+  "trigger.capture.screenrecord.stop": {
+    "label": "Parar gravação"
+  },
+  "trigger.capture.screenrecord": {
+    "label": "Gravar tela"
+  },
+  "trigger.capture.text": {
+    "label": "Texto (OCR)"
+  },
+  "trigger.capture.qr": {
+    "label": "Código QR"
+  },
+  "trigger.capture.color": {
+    "label": "Cor"
+  },
+  "trigger.capture.screenrecord.no-audio": {
+    "label": "Sem áudio"
+  },
+  "trigger.capture.screenrecord.desktop-audio": {
+    "label": "Com áudio da área de trabalho"
+  },
+  "trigger.capture.screenrecord.microphone": {
+    "label": "Com área de trabalho + microfone"
+  },
+  "trigger.capture.screenrecord.webcam": {
+    "label": "Com área de trabalho + microfone + webcam"
+  },
+  "trigger.clipboard-history": {
+    "label": "Histórico da área de transferência"
+  },
+  "trigger.emoji-picker": {
+    "label": "Seletor de emojis"
+  },
+  "trigger.toggle": {
+    "label": "Alternadores"
+  },
+  "trigger.toggle.dnd": {
+    "label": "Não perturbe"
+  },
+  "trigger.toggle.stay-awake": {
+    "label": "Manter ativo"
+  },
+  "trigger.toggle.nightlight": {
+    "label": "Luz noturna"
+  },
+  "trigger.tests": {
+    "label": "Testes"
+  },
+  "trigger.tests.network": {
+    "label": "Velocidade da rede"
+  },
+  "trigger.tests.disk": {
+    "label": "Velocidade do disco"
+  },
+  "trigger.share-wifi": {
+    "label": "Compartilhar Wi-Fi (QR)"
+  },
+  "trigger.console": {
+    "label": "Console suspenso"
+  },
+  "trigger.transcode": {
+    "label": "Transcodificar"
+  },
+  "trigger.share": {
+    "label": "Compartilhar"
+  },
+  "trigger.share.clipboard": {
+    "label": "Área de transferência"
+  },
+  "trigger.share.file": {
+    "label": "Arquivo"
+  },
+  "trigger.share.folder": {
+    "label": "Pasta"
+  },
+  "trigger.share.receive": {
+    "label": "Receber"
+  },
+  "appearance.theme": {
+    "label": "Estilo"
+  },
+  "appearance.theme.retro": {
+    "label": "Retro"
+  },
+  "appearance.theme.default": {
+    "label": "default (end-4)"
+  },
+  "appearance.theme.plasma": {
+    "label": "Plasm"
+  },
+  "appearance.retro-palette": {
+    "label": "Temas"
+  },
+  "appearance.retro-palette.gallery": {
+    "label": "Escolher tema"
+  },
+  "appearance.background": {
+    "label": "Plano de fundo"
+  },
+  "appearance.background-intros": {
+    "label": "Intros de fundo"
+  },
+  "appearance.font": {
+    "label": "Fonte"
+  },
+  "appearance.top-bar": {
+    "label": "Barra"
+  },
+  "appearance.top-bar.hide": {
+    "label": "Ocultar barra"
+  },
+  "appearance.top-bar.show": {
+    "label": "Mostrar barra"
+  },
+  "appearance.top-bar.position": {
+    "label": "Posição"
+  },
+  "appearance.top-bar.position.top": {
+    "label": "Barra superior"
+  },
+  "appearance.top-bar.position.bottom": {
+    "label": "Barra inferior"
+  },
+  "appearance.top-bar.position.left": {
+    "label": "Barra à esquerda"
+  },
+  "appearance.top-bar.position.right": {
+    "label": "Barra à direita"
+  },
+  "appearance.top-bar.background": {
+    "label": "Fundo"
+  },
+  "appearance.top-bar.background.opaque": {
+    "label": "Barra opaca"
+  },
+  "appearance.top-bar.background.glassy": {
+    "label": "Barra translúcida"
+  },
+  "appearance.top-bar.background.clear": {
+    "label": "Barra transparente"
+  },
+  "appearance.top-bar.indicators": {
+    "label": "Indicadores"
+  },
+  "appearance.top-bar.indicators.battery-percentage-on": {
+    "label": "Mostrar % da bateria"
+  },
+  "appearance.top-bar.indicators.battery-percentage-off": {
+    "label": "Ocultar % da bateria"
+  },
+  "appearance.top-bar.indicators.clock": {
+    "label": "Relógio"
+  },
+  "appearance.top-bar.indicators.clock.sunday-24h": {
+    "label": "Domingo 14:30"
+  },
+  "appearance.top-bar.indicators.clock.sunday-12h": {
+    "label": "Domingo 2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-24h": {
+    "label": "Domingo 14:30:05"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-12h": {
+    "label": "Domingo 2:30:05 PM"
+  },
+  "appearance.top-bar.indicators.clock.time-24h": {
+    "label": "14:30"
+  },
+  "appearance.top-bar.indicators.clock.time-12h": {
+    "label": "2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.date-24h": {
+    "label": "Dom 3 mai 14:30"
+  },
+  "appearance.top-bar.indicators.clock.date-12h": {
+    "label": "Dom 3 mai 2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.week": {
+    "label": "3 mai S18 2026"
+  },
+  "appearance.top-bar.indicators.clock.iso": {
+    "label": "2026-05-03 14:30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-24h": {
+    "label": "14 — 30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-12h": {
+    "label": "2 — 30 PM"
+  },
+  "appearance.top-bar.indicators.clock.stacked-date": {
+    "label": "03 mai S18 '26"
+  },
+  "appearance.top-bar.indicators.clock.stacked-time": {
+    "label": "14 30"
+  },
+  "appearance.windows": {
+    "label": "Janelas"
+  },
+  "appearance.windows.glass": {
+    "label": "Glass"
+  },
+  "appearance.windows.aspect": {
+    "label": "Janela única quadrada"
+  },
+  "appearance.windows.corners": {
+    "label": "Cantos"
+  },
+  "appearance.windows.corners.theme": {
+    "label": "Cantos do tema"
+  },
+  "appearance.windows.corners.sharp": {
+    "label": "Cantos retos"
+  },
+  "appearance.windows.corners.rounded": {
+    "label": "Cantos arredondados"
+  },
+  "appearance.windows.gaps": {
+    "label": "Espaços e bordas"
+  },
+  "appearance.branding": {
+    "label": "Identidade visual"
+  },
+  "appearance.branding.about": {
+    "label": "Sobre"
+  },
+  "appearance.branding.screensaver": {
+    "label": "Protetor de tela"
+  },
+  "appearance.branding.about.text": {
+    "label": "Editar texto"
+  },
+  "appearance.branding.about.image": {
+    "label": "De uma imagem"
+  },
+  "appearance.branding.about.default": {
+    "label": "Restaurar padrão"
+  },
+  "appearance.branding.screensaver.text": {
+    "label": "Editar texto"
+  },
+  "appearance.branding.screensaver.image": {
+    "label": "De uma imagem"
+  },
+  "appearance.branding.screensaver.default": {
+    "label": "Restaurar padrão"
+  },
+  "appearance.dock": {
+    "label": "Dock"
+  },
+  "appearance.dock.autohide": {
+    "label": "Ocultar automaticamente"
+  },
+  "appearance.dock.always-on": {
+    "label": "Mostrar sempre"
+  },
+  "appearance.dock.position": {
+    "label": "Posição do dock"
+  },
+  "appearance.dock.position.top": {
+    "label": "Superior"
+  },
+  "appearance.dock.position.bottom": {
+    "label": "Inferior"
+  },
+  "appearance.dock.position.left": {
+    "label": "Esquerda"
+  },
+  "appearance.dock.position.right": {
+    "label": "Direita"
+  },
+  "appearance.workspace-layout": {
+    "label": "Layout de espaço de trabalho"
+  },
+  "appearance.workspace-layout.this": {
+    "label": "Este espaço de trabalho"
+  },
+  "appearance.workspace-layout.this.dwindle": {
+    "label": "Ladrilho"
+  },
+  "appearance.workspace-layout.this.scrolling": {
+    "label": "Rolagem"
+  },
+  "appearance.workspace-layout.this.floating": {
+    "label": "Flutuante"
+  },
+  "appearance.workspace-layout.default": {
+    "label": "Padrão",
+    "title": "Layout padrão dos espaços de trabalho"
+  },
+  "appearance.workspace-layout.default.dwindle": {
+    "label": "Ladrilho"
+  },
+  "appearance.workspace-layout.default.scrolling": {
+    "label": "Rolagem"
+  },
+  "appearance.workspace-layout.default.floating": {
+    "label": "Flutuante"
+  },
+  "appearance.animations": {
+    "label": "Animações"
+  },
+  "appearance.top-bar.widgets": {
+    "label": "Widgets"
+  },
+  "appearance.retro-palette.catalog": {
+    "label": "Catálogo"
+  },
+  "appearance.dock.enabled": {
+    "label": "Ativar"
+  },
+  "setup.audio": {
+    "label": "Áudio"
+  },
+  "setup.network": {
+    "label": "Rede"
+  },
+  "setup.bluetooth": {
+    "label": "Bluetooth"
+  },
+  "setup.monitors": {
+    "label": "Monitores"
+  },
+  "setup.power": {
+    "label": "Energia"
+  },
+  "setup.default": {
+    "label": "Aplicativos padrão"
+  },
+  "setup.keybindings": {
+    "label": "Atalhos de teclado"
+  },
+  "setup.autostart": {
+    "label": "Início automático"
+  },
+  "setup.language": {
+    "label": "Idioma"
+  },
+  "setup.plugin": {
+    "label": "Plugins"
+  },
+  "setup.plugin.catalog": {
+    "label": "Catálogo"
+  },
+  "setup.plugin.clone": {
+    "label": "Clonar plugin"
+  },
+  "setup.plugin.remove": {
+    "label": "Remover plugin"
+  },
+  "setup.interface": {
+    "label": "Interface"
+  },
+  "setup.cursor": {
+    "label": "Cursor"
+  },
+  "setup.idle": {
+    "label": "Inatividade"
+  },
+  "setup.general": {
+    "label": "Bateria"
+  },
+  "setup.services": {
+    "label": "Serviços"
+  },
+  "setup.plugin.manage": {
+    "label": "Instalados"
+  },
+  "setup.config": {
+    "label": "Editar configuração"
+  },
+  "setup.config.hyprland": {
+    "label": "Hyprland"
+  },
+  "setup.config.shell": {
+    "label": "Shell"
+  },
+  "setup.config.omarchy": {
+    "label": "Painéis"
+  },
+  "setup.config.menu": {
+    "label": "Menu"
+  },
+  "update.system": {
+    "label": "Sistema (Portage)"
+  },
+  "update.pacman": {
+    "label": "Sistema (pacman)"
+  },
+  "update.flatpak": {
+    "label": "Flatpak"
+  },
+  "update.bwm": {
+    "label": "BWM"
+  },
+  "update.themes": {
+    "label": "Temas extras"
+  },
+  "update.time": {
+    "label": "Hora"
+  },
+  "update.timezone": {
+    "label": "Fuso horário"
+  },
+  "update.plugins": {
+    "label": "Plugins da barra"
+  },
+  "update.process": {
+    "label": "Reiniciar"
+  },
+  "update.process.hyprland": {
+    "label": "Recarregar Hyprland"
+  },
+  "update.process.shell": {
+    "label": "Reiniciar barra"
+  },
+  "system.screensaver": {
+    "label": "Protetor de tela"
+  },
+  "system.lock": {
+    "label": "Bloquear"
+  },
+  "system.suspend": {
+    "label": "Suspender"
+  },
+  "system.hibernate": {
+    "label": "Hibernar"
+  },
+  "system.logout": {
+    "label": "Encerrar sessão"
+  },
+  "system.reboot": {
+    "label": "Reiniciar"
+  },
+  "system.shutdown": {
+    "label": "Desligar"
+  }
+}

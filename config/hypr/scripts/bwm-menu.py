@@ -190,12 +190,14 @@ class Menu:
              "detail": "Requisitos del núcleo y de cada skin, mínimos y comandos para resolver lo que falta."},
             {"label": "Skins instaladas / aplicar una skin", "action": self.skins,
              "detail": "Consulta sus requisitos y activa una skin con el gestor habitual de BWM."},
+            {"label": "Ajustes compartidos de BWM", "action": self.shared_settings,
+             "detail": "Idioma, bienvenida al inicio, gestor de archivos y opciones comunes a todas las skins."},
             {"label": "Recuperar barra y paneles", "action": self.recovery,
              "detail": "Reiniciar Quickshell, recargar Hyprland o consultar errores sin usar la barra."},
             {"label": "Ayuda y recuperación desde consola", "action": self.help},
             {"label": "Actualizar diagnóstico", "action": self.refresh},
             {"label": "Salir", "action": lambda: self.pages.clear()},
-        ], "Mantén + y pulsa - (o al revés). También las teclas + y - del teclado numérico.")
+        ], "Atajo: Ctrl + Super (Win) + Alt a la vez (en cualquier orden).")
 
     def overview(self):
         self.view("Estado y versiones", "\n".join(diagnostic_lines(self.data)))
@@ -303,12 +305,77 @@ class Menu:
             {"label": "Elegir otra skin", "action": self.skins},
         ], "Recuperación manual; no cierra la sesión ni las aplicaciones.")
 
+    def run_setting(self, argv, title):
+        self.message = title + "…"
+        self.draw()
+        try:
+            result = subprocess.run(argv, capture_output=True, text=True, timeout=15)
+            log = ((result.stdout or "") + (result.stderr or "")).strip()
+            ok = result.returncode == 0
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            log, ok = str(exc), False
+        self.message = ""
+        self.pages = self.pages[:1]
+        self.view(title, ("Ajuste aplicado." if ok else "No se pudo aplicar el ajuste.") + ("\n\n" + log if log else ""))
+
+    def shared_settings(self):
+        self.push("Ajustes compartidos", [
+            {"label": "Idioma de BWM", "action": self.choose_language,
+             "detail": "Elige el idioma común de BWMenu, bienvenida y las interfaces de BWM."},
+            {"label": "Bienvenida al iniciar sesión", "action": self.choose_startup,
+             "detail": "Activa o desactiva la ventana de bienvenida al abrir sesión."},
+            {"label": "Gestor de archivos", "action": self.choose_file_manager,
+             "detail": "Usa Dolphin/Nautilus según la skin o fija un gestor único para todas."},
+            {"label": "Sincronizar favoritos Dolphin ↔ Nautilus",
+             "action": lambda: self.run_setting([sys.executable, str(SCRIPTS / "bwm-bookmarks-sync.py"), "sync"],
+                                                "Sincronizar favoritos"),
+             "detail": "Concilia los favoritos de Dolphin y Nautilus en ambos sentidos."},
+        ], "Opciones comunes a todas las skins (también disponibles desde consola/TTY).")
+
+    def choose_language(self):
+        from bwm_language import get_language, languages
+        current = get_language()
+        rows = [
+            {"label": f"{item['name']} ({item['id']}){' · activo' if item['id'] == current else ''}",
+             "detail": f"Orden: bwm language set {item['id']}",
+             "action": lambda code=item["id"], name=item["name"]: self.run_setting(
+                 [sys.executable, str(SCRIPTS / "bwm-language.py"), "set", code], f"Idioma: {name}")}
+            for item in languages()
+        ]
+        self.push("Idioma de BWM", rows, f"Idioma activo: {current}")
+
+    def choose_startup(self):
+        current = output([str(SCRIPTS / "bwm"), "startup", "status"]) or "on"
+        rows = [
+            {"label": f"Activada (on){' · activa' if current == 'on' else ''}",
+             "action": lambda: self.run_setting([str(SCRIPTS / "bwm"), "startup", "on"], "Bienvenida: activada")},
+            {"label": f"Desactivada (off){' · activa' if current == 'off' else ''}",
+             "action": lambda: self.run_setting([str(SCRIPTS / "bwm"), "startup", "off"], "Bienvenida: desactivada")},
+        ]
+        self.push("Bienvenida al iniciar sesión", rows, f"Estado actual: {current}")
+
+    def choose_file_manager(self):
+        try:
+            data = json.loads(output([sys.executable, str(SCRIPTS / "default-apps.py"), "list", "files"])).get("files", {})
+        except ValueError:
+            data = {}
+        current = data.get("current", "")
+        rows = [
+            {"label": f"{opt['name']}{' · activo' if opt['id'] == current else ''}",
+             "detail": f"ID: {opt['id']}",
+             "action": lambda oid=opt["id"], name=opt["name"]: self.run_setting(
+                 [sys.executable, str(SCRIPTS / "default-apps.py"), "set", "files", oid], f"Gestor: {name}")}
+            for opt in data.get("options", [])
+        ]
+        self.push("Gestor de archivos", rows or [{"label": "No se pudieron listar opciones"}],
+                  f"Selección actual: {current or 'sin dato'}")
+
     def shell_log(self):
         self.view("Registro de Quickshell", shell_log_text())
 
     def help(self):
         self.view("Ayuda", "BWMenu funciona sin la barra ni Quickshell.\n"
-                  "Abrir: mantén + y pulsa -, o al revés; también sirve el teclado numérico.\n"
+                  "Abrir: pulsa Ctrl + Super (Win) + Alt a la vez (en cualquier orden).\n"
                   "Desde una terminal: bwm menu (o bwmenu).\n"
                   "Si cae Hyprland, el atajo no puede funcionar: entra con Ctrl+Alt+F3 e inicia sesión.\n"
                   "En esa consola: bwm menu --tui\n"

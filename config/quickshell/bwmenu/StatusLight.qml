@@ -4,7 +4,7 @@ import QtQuick.Controls
 Item {
     id: root
     property string state: "unknown"
-    property string description: "Comprobando"
+    property string description: MenuLanguage.tr("Comprobando")
     readonly property color tint: state === "ok" ? "#169447" : state === "newer" ? "#ed8b13" : state === "error" ? "#d83232" : "#9299a2"
     implicitWidth: 20
     implicitHeight: 20

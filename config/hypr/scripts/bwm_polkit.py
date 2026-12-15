@@ -11,6 +11,7 @@ import sys
 import subprocess
 import time
 import bwm_session
+import bwm_skins
 
 AGENTS = {'hyprpolkitagent','polkit-kde-authentication-agent-1'}
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,11 +22,13 @@ def session_token():
 
 
 def executable(skin):
-    manifest=json.loads((ROOT/'skins'/skin/'skin.json').read_text())
-    candidates=manifest.get('polkitAgent',[])
-    if manifest.get('polkitEmbedded',False):return None
-    if not candidates:candidates=['hyprpolkitagent','/usr/libexec/hyprpolkitagent','/usr/lib/hyprpolkitagent/hyprpolkitagent']
-    return next((shutil.which(p) for p in candidates if shutil.which(p)),None)
+    manifest = bwm_skins.skin(skin)
+    if not manifest:
+        manifest = json.loads((ROOT / 'skins' / skin / 'skin.json').read_text())
+    candidates = manifest.get('polkitAgent', [])
+    if manifest.get('polkitEmbedded', False): return None
+    if not candidates: candidates = ['hyprpolkitagent', '/usr/libexec/hyprpolkitagent', '/usr/lib/hyprpolkitagent/hyprpolkitagent']
+    return next((shutil.which(p) for p in candidates if shutil.which(p)), None)
 
 def active_skin():
     cfg = Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config')) / 'illogical-impulse' / 'config.json'
@@ -105,6 +108,7 @@ if __name__=='__main__':
     args=sys.argv[1:]
     run=len(args)==2 and args[0]=='run'
     skin=args[-1] if args else ''
-    if skin not in ('default','plasma','retro') or len(args)!=(2 if run else 1):
-        raise SystemExit('usage: bwm_polkit.py [run] default|plasma|retro')
+    valid_skins = set(bwm_skins.ids()) | {'default', 'plasma', 'retro'}
+    if (skin not in valid_skins and not bwm_skins.valid_id(skin)) or len(args) != (2 if run else 1):
+        raise SystemExit('usage: bwm_polkit.py [run] <skin>')
     raise SystemExit(0 if (run_agent(skin) if run else configure(skin)) else 1)

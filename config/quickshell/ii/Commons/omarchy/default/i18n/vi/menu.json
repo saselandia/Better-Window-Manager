@@ -1,0 +1,513 @@
+{
+  "root": {
+    "label": "Đi"
+  },
+  "apps": {
+    "label": "Ứng dụng"
+  },
+  "learn": {
+    "label": "Tìm hiểu"
+  },
+  "trigger": {
+    "label": "Thao tác"
+  },
+  "appearance": {
+    "label": "Kiểu dáng"
+  },
+  "setup": {
+    "label": "Cài đặt"
+  },
+  "update": {
+    "label": "Cập nhật"
+  },
+  "about": {
+    "label": "Giới thiệu"
+  },
+  "system": {
+    "label": "Hệ thống"
+  },
+  "learn.keybindings": {
+    "label": "Phím tắt"
+  },
+  "learn.bwm": {
+    "label": "BWM"
+  },
+  "learn.omarchy": {
+    "label": "Omarchy"
+  },
+  "learn.hyprland": {
+    "label": "Hyprland"
+  },
+  "learn.quickshell": {
+    "label": "Quickshell"
+  },
+  "learn.gentoo": {
+    "label": "Gentoo"
+  },
+  "learn.arch": {
+    "label": "Arch"
+  },
+  "learn.neovim": {
+    "label": "Neovim"
+  },
+  "learn.bash": {
+    "label": "Bash"
+  },
+  "trigger.calculator": {
+    "label": "Máy tính"
+  },
+  "trigger.reminder": {
+    "label": "Nhắc nhở"
+  },
+  "trigger.reminder.set": {
+    "label": "Đặt nhắc nhở"
+  },
+  "trigger.reminder.show": {
+    "label": "Hiện tất cả"
+  },
+  "trigger.reminder.clear": {
+    "label": "Xóa tất cả"
+  },
+  "trigger.capture": {
+    "label": "Chụp & Ghi"
+  },
+  "trigger.capture.screenshot": {
+    "label": "Chụp màn hình"
+  },
+  "trigger.capture.screenrecord.stop": {
+    "label": "Dừng ghi hình"
+  },
+  "trigger.capture.screenrecord": {
+    "label": "Ghi màn hình"
+  },
+  "trigger.capture.text": {
+    "label": "Văn bản (OCR)"
+  },
+  "trigger.capture.qr": {
+    "label": "Mã QR"
+  },
+  "trigger.capture.color": {
+    "label": "Chọn màu"
+  },
+  "trigger.capture.screenrecord.no-audio": {
+    "label": "Không âm thanh"
+  },
+  "trigger.capture.screenrecord.desktop-audio": {
+    "label": "Có âm thanh hệ thống"
+  },
+  "trigger.capture.screenrecord.microphone": {
+    "label": "Hệ thống + micrô"
+  },
+  "trigger.capture.screenrecord.webcam": {
+    "label": "Hệ thống + micrô + webcam"
+  },
+  "trigger.clipboard-history": {
+    "label": "Lịch sử bảng nhớ tạm"
+  },
+  "trigger.emoji-picker": {
+    "label": "Bộ chọn biểu tượng cảm xúc"
+  },
+  "trigger.toggle": {
+    "label": "Bật/Tắt nhanh"
+  },
+  "trigger.toggle.dnd": {
+    "label": "Không làm phiền"
+  },
+  "trigger.toggle.stay-awake": {
+    "label": "Luôn bật màn hình"
+  },
+  "trigger.toggle.nightlight": {
+    "label": "Ánh sáng ban đêm"
+  },
+  "trigger.tests": {
+    "label": "Kiểm tra"
+  },
+  "trigger.tests.network": {
+    "label": "Tốc độ mạng"
+  },
+  "trigger.tests.disk": {
+    "label": "Tốc độ ổ đĩa"
+  },
+  "trigger.share-wifi": {
+    "label": "Chia sẻ Wi-Fi (QR)"
+  },
+  "trigger.console": {
+    "label": "Bảng điều khiển thả xuống"
+  },
+  "trigger.transcode": {
+    "label": "Chuyển mã"
+  },
+  "trigger.share": {
+    "label": "Chia sẻ"
+  },
+  "trigger.share.clipboard": {
+    "label": "Bảng nhớ tạm"
+  },
+  "trigger.share.file": {
+    "label": "Tệp"
+  },
+  "trigger.share.folder": {
+    "label": "Thư mục"
+  },
+  "trigger.share.receive": {
+    "label": "Nhận"
+  },
+  "appearance.theme": {
+    "label": "Kiểu dáng"
+  },
+  "appearance.theme.retro": {
+    "label": "Retro"
+  },
+  "appearance.theme.default": {
+    "label": "default (end-4)"
+  },
+  "appearance.theme.plasma": {
+    "label": "Plasm"
+  },
+  "appearance.retro-palette": {
+    "label": "Chủ đề"
+  },
+  "appearance.retro-palette.gallery": {
+    "label": "Chọn chủ đề"
+  },
+  "appearance.background": {
+    "label": "Hình nền"
+  },
+  "appearance.background-intros": {
+    "label": "Hiệu ứng mở đầu hình nền"
+  },
+  "appearance.font": {
+    "label": "Phông chữ"
+  },
+  "appearance.top-bar": {
+    "label": "Thanh"
+  },
+  "appearance.top-bar.hide": {
+    "label": "Ẩn thanh"
+  },
+  "appearance.top-bar.show": {
+    "label": "Hiện thanh"
+  },
+  "appearance.top-bar.position": {
+    "label": "Vị trí"
+  },
+  "appearance.top-bar.position.top": {
+    "label": "Thanh trên"
+  },
+  "appearance.top-bar.position.bottom": {
+    "label": "Thanh dưới"
+  },
+  "appearance.top-bar.position.left": {
+    "label": "Thanh trái"
+  },
+  "appearance.top-bar.position.right": {
+    "label": "Thanh phải"
+  },
+  "appearance.top-bar.background": {
+    "label": "Nền"
+  },
+  "appearance.top-bar.background.opaque": {
+    "label": "Thanh đục"
+  },
+  "appearance.top-bar.background.glassy": {
+    "label": "Thanh kính mờ"
+  },
+  "appearance.top-bar.background.clear": {
+    "label": "Thanh trong suốt"
+  },
+  "appearance.top-bar.indicators": {
+    "label": "Chỉ báo"
+  },
+  "appearance.top-bar.indicators.battery-percentage-on": {
+    "label": "Hiện % pin"
+  },
+  "appearance.top-bar.indicators.battery-percentage-off": {
+    "label": "Ẩn % pin"
+  },
+  "appearance.top-bar.indicators.clock": {
+    "label": "Đồng hồ"
+  },
+  "appearance.top-bar.indicators.clock.sunday-24h": {
+    "label": "Chủ nhật 14:30"
+  },
+  "appearance.top-bar.indicators.clock.sunday-12h": {
+    "label": "Chủ nhật 2:30 CH"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-24h": {
+    "label": "Chủ nhật 14:30:05"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-12h": {
+    "label": "Chủ nhật 2:30:05 CH"
+  },
+  "appearance.top-bar.indicators.clock.time-24h": {
+    "label": "14:30"
+  },
+  "appearance.top-bar.indicators.clock.time-12h": {
+    "label": "2:30 CH"
+  },
+  "appearance.top-bar.indicators.clock.date-24h": {
+    "label": "CN, 3 thg 5 14:30"
+  },
+  "appearance.top-bar.indicators.clock.date-12h": {
+    "label": "CN, 3 thg 5 2:30 CH"
+  },
+  "appearance.top-bar.indicators.clock.week": {
+    "label": "3 thg 5 T18 2026"
+  },
+  "appearance.top-bar.indicators.clock.iso": {
+    "label": "2026-05-03 14:30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-24h": {
+    "label": "14 — 30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-12h": {
+    "label": "2 — 30 CH"
+  },
+  "appearance.top-bar.indicators.clock.stacked-date": {
+    "label": "03 thg 5 T18 '26"
+  },
+  "appearance.top-bar.indicators.clock.stacked-time": {
+    "label": "14 30"
+  },
+  "appearance.windows": {
+    "label": "Cửa sổ"
+  },
+  "appearance.windows.glass": {
+    "label": "Kính mờ"
+  },
+  "appearance.windows.aspect": {
+    "label": "Cửa sổ đơn vuông"
+  },
+  "appearance.windows.corners": {
+    "label": "Góc"
+  },
+  "appearance.windows.corners.theme": {
+    "label": "Góc theo chủ đề"
+  },
+  "appearance.windows.corners.sharp": {
+    "label": "Góc vuông"
+  },
+  "appearance.windows.corners.rounded": {
+    "label": "Góc bo tròn"
+  },
+  "appearance.windows.gaps": {
+    "label": "Khoảng cách và viền"
+  },
+  "appearance.branding": {
+    "label": "Nhận diện"
+  },
+  "appearance.branding.about": {
+    "label": "Giới thiệu"
+  },
+  "appearance.branding.screensaver": {
+    "label": "Trình bảo vệ màn hình"
+  },
+  "appearance.branding.about.text": {
+    "label": "Sửa văn bản"
+  },
+  "appearance.branding.about.image": {
+    "label": "Từ hình ảnh"
+  },
+  "appearance.branding.about.default": {
+    "label": "Đặt lại về mặc định"
+  },
+  "appearance.branding.screensaver.text": {
+    "label": "Sửa văn bản"
+  },
+  "appearance.branding.screensaver.image": {
+    "label": "Từ hình ảnh"
+  },
+  "appearance.branding.screensaver.default": {
+    "label": "Đặt lại về mặc định"
+  },
+  "appearance.dock": {
+    "label": "Thanh Dock"
+  },
+  "appearance.dock.autohide": {
+    "label": "Tự động ẩn"
+  },
+  "appearance.dock.always-on": {
+    "label": "Luôn hiển thị"
+  },
+  "appearance.dock.position": {
+    "label": "Vị trí thanh Dock"
+  },
+  "appearance.dock.position.top": {
+    "label": "Trên"
+  },
+  "appearance.dock.position.bottom": {
+    "label": "Dưới"
+  },
+  "appearance.dock.position.left": {
+    "label": "Trái"
+  },
+  "appearance.dock.position.right": {
+    "label": "Phải"
+  },
+  "appearance.workspace-layout": {
+    "label": "Bố cục không gian làm việc"
+  },
+  "appearance.workspace-layout.this": {
+    "label": "Không gian làm việc này"
+  },
+  "appearance.workspace-layout.this.dwindle": {
+    "label": "Lát gạch"
+  },
+  "appearance.workspace-layout.this.scrolling": {
+    "label": "Cuộn"
+  },
+  "appearance.workspace-layout.this.floating": {
+    "label": "Nổi"
+  },
+  "appearance.workspace-layout.default": {
+    "label": "Mặc định",
+    "title": "Bố cục không gian làm việc mặc định"
+  },
+  "appearance.workspace-layout.default.dwindle": {
+    "label": "Lát gạch"
+  },
+  "appearance.workspace-layout.default.scrolling": {
+    "label": "Cuộn"
+  },
+  "appearance.workspace-layout.default.floating": {
+    "label": "Nổi"
+  },
+  "appearance.animations": {
+    "label": "Hoạt ảnh"
+  },
+  "appearance.top-bar.widgets": {
+    "label": "Tiện ích"
+  },
+  "appearance.retro-palette.catalog": {
+    "label": "Danh mục"
+  },
+  "appearance.dock.enabled": {
+    "label": "Bật"
+  },
+  "setup.audio": {
+    "label": "Âm thanh"
+  },
+  "setup.network": {
+    "label": "Mạng"
+  },
+  "setup.bluetooth": {
+    "label": "Bluetooth"
+  },
+  "setup.monitors": {
+    "label": "Màn hình"
+  },
+  "setup.power": {
+    "label": "Nguồn điện"
+  },
+  "setup.default": {
+    "label": "Ứng dụng mặc định"
+  },
+  "setup.keybindings": {
+    "label": "Phím tắt"
+  },
+  "setup.autostart": {
+    "label": "Tự động khởi chạy"
+  },
+  "setup.language": {
+    "label": "Ngôn ngữ"
+  },
+  "setup.plugin": {
+    "label": "Tiện ích mở rộng"
+  },
+  "setup.plugin.catalog": {
+    "label": "Danh mục"
+  },
+  "setup.plugin.clone": {
+    "label": "Nhân bản tiện ích"
+  },
+  "setup.plugin.remove": {
+    "label": "Gỡ tiện ích"
+  },
+  "setup.interface": {
+    "label": "Giao diện"
+  },
+  "setup.cursor": {
+    "label": "Con trỏ"
+  },
+  "setup.idle": {
+    "label": "Chế độ chờ"
+  },
+  "setup.general": {
+    "label": "Pin"
+  },
+  "setup.services": {
+    "label": "Dịch vụ"
+  },
+  "setup.plugin.manage": {
+    "label": "Đã cài đặt"
+  },
+  "setup.config": {
+    "label": "Sửa cấu hình"
+  },
+  "setup.config.hyprland": {
+    "label": "Hyprland"
+  },
+  "setup.config.shell": {
+    "label": "Shell"
+  },
+  "setup.config.omarchy": {
+    "label": "Bảng điều khiển"
+  },
+  "setup.config.menu": {
+    "label": "Trình đơn"
+  },
+  "update.system": {
+    "label": "Hệ thống (Portage)"
+  },
+  "update.pacman": {
+    "label": "Hệ thống (pacman)"
+  },
+  "update.flatpak": {
+    "label": "Flatpak"
+  },
+  "update.bwm": {
+    "label": "BWM"
+  },
+  "update.themes": {
+    "label": "Chủ đề bổ sung"
+  },
+  "update.time": {
+    "label": "Thời gian"
+  },
+  "update.timezone": {
+    "label": "Múi giờ"
+  },
+  "update.plugins": {
+    "label": "Tiện ích thanh"
+  },
+  "update.process": {
+    "label": "Khởi động lại"
+  },
+  "update.process.hyprland": {
+    "label": "Tải lại Hyprland"
+  },
+  "update.process.shell": {
+    "label": "Khởi động lại thanh"
+  },
+  "system.screensaver": {
+    "label": "Trình bảo vệ màn hình"
+  },
+  "system.lock": {
+    "label": "Khóa màn hình"
+  },
+  "system.suspend": {
+    "label": "Ngủ"
+  },
+  "system.hibernate": {
+    "label": "Ngủ đông"
+  },
+  "system.logout": {
+    "label": "Đăng xuất"
+  },
+  "system.reboot": {
+    "label": "Khởi động lại"
+  },
+  "system.shutdown": {
+    "label": "Tắt máy"
+  }
+}

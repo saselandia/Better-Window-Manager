@@ -11,8 +11,49 @@ import sys
 HOME = Path.home()
 CONFIG = HOME / '.config'
 STATE = HOME / '.local/state/bwm/firefox/theme.json'
+WAL_COLORS = HOME / '.cache/wal/colors.json'
 ASSETS = Path(__file__).resolve().parents[2] / 'firefox'
 PYWALFOX = HOME / '.local/share/pywalfox-venv/bin/pywalfox'
+
+
+def _mix_hex(base: str, accent: str, ratio: float) -> str:
+    b = base.strip().lstrip('#')
+    a = accent.strip().lstrip('#')
+    if len(b) != 6 or len(a) != 6:
+        return base
+    try:
+        br, bg, bb = (int(b[i:i + 2], 16) for i in (0, 2, 4))
+        ar, ag, ab = (int(a[i:i + 2], 16) for i in (0, 2, 4))
+    except ValueError:
+        return base
+    r = round(br * (1.0 - ratio) + ar * ratio)
+    g = round(bg * (1.0 - ratio) + ag * ratio)
+    bl = round(bb * (1.0 - ratio) + ab * ratio)
+    return f'#{r:02x}{g:02x}{bl:02x}'
+
+
+def _tint_wal_for_default(wal_path: Path = WAL_COLORS) -> None:
+    """Apply subtle MD3 surface tint to Pywalfox's background (color0) in default skin so
+    popups, sidebars and NTP match Kitty, Spotify, Discord and Dolphin."""
+    try:
+        data = json.loads(wal_path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return
+    if data.get('_bwm_tinted'):
+        return
+    colors = data.get('colors')
+    special = data.get('special')
+    if not isinstance(colors, dict) or not isinstance(special, dict):
+        return
+    bg = colors.get('color0') or special.get('background') or ''
+    accent = colors.get('color4') or colors.get('color10') or special.get('cursor') or ''
+    if not bg or not accent:
+        return
+    tinted = _mix_hex(bg, accent, 0.08)
+    colors['color0'] = tinted
+    special['background'] = tinted
+    data['_bwm_tinted'] = True
+    wal_path.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
 
 
 def current_skin():
@@ -79,10 +120,13 @@ def main(args):
         print('Uso: bwm_firefox.py prepare-profiles|sync|update|dark|light|auto', file=sys.stderr)
         return 2
     data = publish()
-    if not data['native'] and args[0] != 'sync' and PYWALFOX.is_file():
-        # Never pass delayed palette hooks into Firefox while the native skin is active.
-        subprocess.run([str(PYWALFOX), args[0]], check=False, timeout=5,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if not data['native'] and args[0] != 'sync':
+        if data['skin'] == 'default' and args[0] == 'update':
+            _tint_wal_for_default()
+        if PYWALFOX.is_file():
+            # Never pass delayed palette hooks into Firefox while the native skin is active.
+            subprocess.run([str(PYWALFOX), args[0]], check=False, timeout=5,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return 0
 
 

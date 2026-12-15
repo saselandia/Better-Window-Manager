@@ -8,7 +8,7 @@ KEYS = ('XDG_CONFIG_HOME', 'XDG_CONFIG_DIRS', 'XDG_DATA_HOME', 'XDG_DATA_DIRS',
         'XDG_CACHE_HOME', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS',
         'QT_QPA_PLATFORM', 'QT_QPA_PLATFORMTHEME', 'QT_QUICK_BACKEND', 'QT_PLUGIN_PATH', 'QT_QPA_GENERIC_PLUGINS',
         'QML_IMPORT_PATH', 'QML2_IMPORT_PATH', 'WAYLAND_DISPLAY', 'KDESYCOCA',
-        'QT_WAYLAND_DISABLE_FIXED_POSITIONS')
+        'QT_WAYLAND_DISABLE_FIXED_POSITIONS', 'LANGUAGE')
 VARIABLE = 'BWM_R4_LAUNCH_CONTEXT'
 
 
@@ -24,7 +24,7 @@ def restore(environment):
     context = json.loads(raw)
     if (not isinstance(context, dict) or type(context.get('version')) is not int
             or context['version'] != 1 or not isinstance(context.get('values'), dict)
-            or set(context['values']) not in (set(KEYS), set(KEYS) - {'QT_QPA_GENERIC_PLUGINS'})):
+            or not set(KEYS) - {'LANGUAGE', 'QT_QPA_GENERIC_PLUGINS'} <= set(context['values']) <= set(KEYS)):
         raise ValueError('Missing or invalid caller launch context')
     result = dict(environment)
     for key in KEYS:

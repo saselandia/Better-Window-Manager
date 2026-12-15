@@ -78,7 +78,7 @@ class NativeLaunchActionTest(unittest.TestCase):
                     run.return_value=subprocess.CompletedProcess([],0,stdout=reply)
                     with self.subTest(reply=reply),self.assertRaises(ValueError):tasks.action(request,binary)
                 (config/'config.json').write_text('{"appearance":{"bwmTheme":"retro"}}');run.reset_mock();query.reset_mock()
-                with self.assertRaisesRegex(ValueError,'Breeze'):tasks.action(request,binary)
+                with self.assertRaisesRegex(ValueError,'Plasm'):tasks.action(request,binary)
                 run.assert_not_called();query.assert_not_called()
 
     def test_pinned_launcher_and_service_action_hand_off_without_window_query(self):
@@ -108,7 +108,7 @@ class NativeLaunchActionTest(unittest.TestCase):
                     with self.subTest(bad=str(bad)[:80]),self.assertRaises(ValueError):tasks.action(bad,binary)
                 run.assert_not_called()
                 (config/'config.json').write_text('{"appearance":{"bwmTheme":"default"}}')
-                with self.assertRaisesRegex(ValueError,'Breeze'):tasks.action(launcher,binary)
+                with self.assertRaisesRegex(ValueError,'Plasm'):tasks.action(launcher,binary)
                 run.assert_not_called()
 
 

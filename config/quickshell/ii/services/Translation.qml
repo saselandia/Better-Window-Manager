@@ -75,6 +75,11 @@ Singleton {
         }
     }
 
+    function setLanguage(code) {
+        const configHome = Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config");
+        Quickshell.execDetached(["python3", configHome + "/hypr/scripts/bwm-language.py", "set", code]);
+    }
+
     function tr(text) {
         // Special cases
         if (!text) return "";

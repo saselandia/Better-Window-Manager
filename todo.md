@@ -3,7 +3,7 @@ xxxxxxANTES DE LA 1.0:
 --hacer un selector de wallpaper, tema y skin en breeze
 
 
-agregar el las kde plasma settings y hacer que coincidan con las settings que tenemos y las respeten, para la skin breeze
+--agregar el las kde plasma settings y hacer que coincidan con las settings que tenemos y las respeten, para la skin breeze
 
 --task manager de breeze
 
@@ -13,11 +13,13 @@ HECHO (Breeze III T3, 2026-11-26): añadir en kde plasma el selector de wallpape
 
 --arreglar la parte de cursor en settings de breeze
 
-MEJORAR ALT TAB EN TODOS
+--MEJORAR ALT TAB EN TODOS
 
-mejorar rapidez de animaciones, por ejemplo el lanzador de breeze abre muy lento al darle a super, tambien hacer que vayan a mas hz si se puede las animaciones, hacer que en general todo se sienta mas rapido e inmediato, sin hacer que consuma mucho mas
+--mejorar rapidez de animaciones, por ejemplo el lanzador de breeze abre muy lento al darle a super, tambien hacer que vayan a mas hz si se puede las animaciones, hacer que en general todo se sienta mas rapido e inmediato, sin hacer que consuma mucho mas
 
-cambiar de nautilus a dolphin, dejar nautilus en omarchy y añadirle los plugins que ellos le añaden, hacer que funcione uno en cada skin y que compartan bookmarks y demas, que alt + e abra el que sea de cada skin, añadir la opcion de solo usar uno de los dos o usar los dos para depende de cada skin. Lo integraría como una pieza común a todas las skins, con este comportamiento:
+--arreglar tema spoti y discord
+
+--cambiar de nautilus a dolphin, dejar nautilus en omarchy y añadirle los plugins que ellos le añaden, hacer que funcione uno en cada skin y que compartan bookmarks y demas, que alt + e abra el que sea de cada skin, añadir la opcion de solo usar uno de los dos o usar los dos para depende de cada skin. Lo integraría como una pieza común a todas las skins, con este comportamiento:
 - Al iniciar sesión, reúne los favoritos existentes de ambos gestores sin borrar ninguno.
 - Después, sincroniza altas, cambios de nombre y eliminaciones en ambos sentidos.
 - Guarda un pequeño estado anterior para distinguir una eliminación de un marcador nuevo y evitar que reaparezcan los borrados.
@@ -25,16 +27,16 @@ cambiar de nautilus a dolphin, dejar nautilus en omarchy y añadirle los plugins
 - Conserva las entradas especiales de KDE y los datos que no tengan equivalente en GTK. Si detecta cambios simultáneos que no pueda conciliar con seguridad, conserva la información y vuelve a intentar la sincronización.
 
 --- hacer que bwmenu salga como app para buscarla en el lanzador
-cambiar el nombre a breeze a otra cosa
+--cambiar el nombre a breeze a otra cosa (Plasm)
 
-pruebas de rendimiento y optimizacion, limpiar codigo y mds inutiles
+--pruebas de rendimiento y optimizacion, limpiar codigo y mds inutiles
 
 
-hacer mas comodo el cambiar de skin, que no cierre firefox, que las ventanas esten donde deberian estar
+--hacer mas comodo el cambiar de skin, que no cierre firefox, que las ventanas esten donde deberian estar
 
-adaptar bien todo de BWM para facilitar a la gente crear sus propias skins, con una buena wiki y todo bien explicado, hacer que sea muy sencillo
+--adaptar bien todo de BWM para facilitar a la gente crear sus propias skins, con una buena wiki y todo bien explicado, hacer que sea muy sencillo
 
-traducciones a todos los idiomas
+--traducciones a todos los idiomas (y selector de idioma + opciones compartidas de BWM en install.sh y BWMenu GUI/TUI)
 
 CHECK  DETAILS BEFORE 1.0:
 

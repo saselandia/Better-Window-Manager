@@ -59,11 +59,12 @@ compilarlos o usar sus repositorios de terceros.
 | socat | Salvapantallas de terminal (eventos de Hyprland) | `net-misc/socat` | `socat` | `socat` | `socat` | `socat` |
 | procps-ng (pidwait) | bwm-power espera a que las apps terminen de guardar antes de apagar (sin él, sondea) | `sys-process/procps` | `procps-ng` | `procps-ng` | `procps` | `procps` |
 | git | Instalar temas y plugins de la comunidad y actualizar BWM | `dev-vcs/git` | `git` | `git` | `git` | `git` |
-| Dolphin | Gestor de archivos predeterminado en default (end-4) y Breeze (Kde plasma) (Alt+E), con favoritos sincronizados con Nautilus | `kde-apps/dolphin` | `dolphin` | `dolphin` | `dolphin` | `dolphin` |
+| Dolphin | Gestor de archivos predeterminado en default (end-4) y Plasm (Alt+E), con favoritos sincronizados con Nautilus | `kde-apps/dolphin` | `dolphin` | `dolphin` | `dolphin` | `dolphin` |
 | Firefox | Navegador tematizado (userChrome + Pywalfox) | `www-client/firefox-bin` | `firefox` | `firefox` | `MozillaFirefox` | `firefox-esr` |
 | Flatpak | Vesktop, Spotify, Stremio… tematizados con overrides | `sys-apps/flatpak` | `flatpak` | `flatpak` | `flatpak` | `flatpak` |
 | FFmpeg | Primer fotograma y miniaturas de los fondos de vídeo; miniaturas del selector de fondos rofi | `media-video/ffmpeg` | `ffmpeg` | `ffmpeg-free` | `ffmpeg` | `ffmpeg` |
 | xdg-user-dirs | Identidad e iconos de las carpetas estándar en Dolphin/Nautilus y directorio de plantillas; conserva las rutas configuradas por el usuario | `x11-misc/xdg-user-dirs` | `xdg-user-dirs` | `xdg-user-dirs` | `xdg-user-dirs` | `xdg-user-dirs` |
+| Llavero (KWallet ksecretd + secret-tool) | Secret Service para todas las skins: Claude Desktop y otras apps Electron conservan su sesión; los colectores de agentes leen los tokens guardados | `kde-frameworks/kwallet-runtime` `app-crypt/libsecret` | `kwallet` `libsecret` | `kf6-kwallet` `libsecret` | `kf6-kwallet-tools` `libsecret-tools` | `kwalletmanager` `libsecret-tools` |
 
 ## Referencias de versiones de BWMenu
 
@@ -157,7 +158,7 @@ Son las versiones registradas en el entorno local de BWM, no las últimas public
 | Agente polkit de KDE | 6.7.5 | — |
 | KRunner | 6.7.5 | — |
 | Resultados de KRunner | 6.7.5 | — |
-| Componentes de sesión de Breeze | 6.7.5 | — |
+| Componentes de sesión de Plasm | 6.7.5 | — |
 | Traducciones de KDE (KI18n) | 6.29.0 | — |
 | Widgets y paquete de escritorio originales de Plasma | 6.7.5 | — |
 
@@ -181,7 +182,7 @@ Imita **end-4 / illogical-impulse (Material You)**. Material Design 3: barra, pa
 
 | Requisito | Para qué | Gentoo | Arch / CachyOS | Fedora | openSUSE | Debian / Ubuntu |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Dolphin | Gestor de archivos predeterminado en default (end-4) y Breeze (Kde plasma) (Alt+E), con favoritos sincronizados con Nautilus | `kde-apps/dolphin` | `dolphin` | `dolphin` | `dolphin` | `dolphin` |
+| Dolphin | Gestor de archivos predeterminado en default (end-4) y Plasm (Alt+E), con favoritos sincronizados con Nautilus | `kde-apps/dolphin` | `dolphin` | `dolphin` | `dolphin` | `dolphin` |
 | FFmpegThumbs (miniaturas de vídeo en Dolphin) | Genera miniaturas de vídeo en Dolphin (sin él sólo se ven las que ya estaban en caché) | `kde-apps/ffmpegthumbs` | `ffmpegthumbs` | `ffmpegthumbs` | `ffmpegthumbs` | `ffmpegthumbs` |
 | Omacalc (calculadora de Omarchy) | Calculadora con los colores de cada skin, recarga en vivo y fuente iA Writer Mono incluida | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* |
 | Compilar Omacalc (Qt 6) | Sólo durante la instalación: BWM compila la calculadora original con soporte para sus paletas | `dev-qt/qtbase` `dev-qt/qtdeclarative` `dev-vcs/git` `sys-devel/patch` | `base-devel` `qt6-base` `qt6-declarative` `git` | `gcc-c++` `make` `qt6-qtbase-devel` `qt6-qtdeclarative-devel` `git` `patch` | `gcc-c++` `make` `qt6-base-devel` `qt6-declarative-devel` `git` `patch` | `build-essential` `qt6-base-dev` `qt6-declarative-dev` `qmake6` `git` `patch` |
@@ -189,9 +190,9 @@ Imita **end-4 / illogical-impulse (Material You)**. Material Design 3: barra, pa
 | SongRec | Reconocer la música que suena (botón de los ajustes rápidos) | `guru:media-sound/songrec` | `songrec` | — | — | — |
 | hyprsunset | Luz nocturna que no tiñe las capturas (sin él se usa un shader) | `hyproverlay:gui-apps/hyprsunset` | `hyprsunset` | `copr:solopasha/hyprland:hyprsunset` | `hyprsunset` | — |
 | Colores Qt de end-4 (kde-material-you-colors) | Apps Qt de default (end-4) con la paleta del fondo, como en illogical-impulse | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* |
-| Plugin de plataforma de KDE para Qt | Proveedor Qt del shell para conservar iconos/paleta KDE al cambiar de skin; integración Qt de Breeze y default (end-4) | `kde-plasma/plasma-integration` | `plasma-integration` | `plasma-integration` | `plasma6-integration-plugin` | `plasma-integration` |
+| Plugin de plataforma de KDE para Qt | Proveedor Qt del shell para conservar iconos/paleta KDE al cambiar de skin; integración Qt de Plasm y default (end-4) | `kde-plasma/plasma-integration` | `plasma-integration` | `plasma-integration` | `plasma6-integration-plugin` | `plasma-integration` |
 | Darkly (estilo de widgets Qt) | Estilo de las apps Qt de end-4 en default (end-4) | — | `aur:darkly-bin` | `copr:deltacopy/darkly:darkly` | — | — |
-| mpvpaper | Fondos de vídeo en default (end-4) y Breeze (Kde plasma), como switchwall.sh de end-4; sin él se queda el primer fotograma | `guru:gui-apps/mpvpaper` | `aur:mpvpaper` | — | — | — |
+| mpvpaper | Fondos de vídeo en default (end-4) y Plasm, como switchwall.sh de end-4; sin él se queda el primer fotograma | `guru:gui-apps/mpvpaper` | `aur:mpvpaper` | — | — | — |
 
 ## Skin Retro
 
@@ -236,9 +237,9 @@ Imita **Omarchy 4 (basecamp/omarchy, rama quattro)**. El shell de Omarchy: su ba
 | OWE (fondos de vídeo de Omarchy) | Fondos de vídeo en Retro, como Omarchy 4.5 (omacom/owe; sin él se queda el primer fotograma); se compila con meson y necesita libmpv | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* |
 | LocalSend | Enviar archivos desde Nautilus con la extensión de Omarchy (nativo o Flatpak); el menú Compartir de Retro usa el comando nativo | — | `localsend` | — | — | — |
 
-## Skin Breeze (Kde plasma)
+## Skin Plasm
 
-Imita **KDE Plasma 6 (Breeze)**. Panel flotante, Kickoff, applets de red/Bluetooth/audio/calendario/notificaciones, Alt+Tab de KWin, OSD Breeze y barras de título Breeze con snapping. Sigue el tema de Plasma activo.
+Imita **KDE Plasma 6**. Panel flotante, Kickoff, applets de red/Bluetooth/audio/calendario/notificaciones, Alt+Tab de KWin, OSD Breeze y barras de título Breeze con snapping. Sigue el tema de Plasma activo.
 
 * **Ventanas:** WM tradicional (ventanas flotantes)
 * **Tema por defecto:** Breeze Dark (estático). Tema global Breeze Oscuro de Plasma; se cambia con los temas de Plasma (no con el fondo).
@@ -247,26 +248,26 @@ Imita **KDE Plasma 6 (Breeze)**. Panel flotante, Kickoff, applets de red/Bluetoo
 
 | Requisito | Para qué | Gentoo | Arch / CachyOS | Fedora | openSUSE | Debian / Ubuntu |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Iconos Breeze | Iconos breeze-dark de las apps y applets de la skin Plasma | `kde-frameworks/breeze-icons` | `breeze-icons` | `breeze-icon-theme` | `breeze6-icons` | `breeze-icon-theme` |
-| Plugin de plataforma de KDE para Qt | Proveedor Qt del shell para conservar iconos/paleta KDE al cambiar de skin; integración Qt de Breeze y default (end-4) | `kde-plasma/plasma-integration` | `plasma-integration` | `plasma-integration` | `plasma6-integration-plugin` | `plasma-integration` |
+| Iconos Breeze | Iconos breeze-dark de las apps y applets de la skin Plasm | `kde-frameworks/breeze-icons` | `breeze-icons` | `breeze-icon-theme` | `breeze6-icons` | `breeze-icon-theme` |
+| Plugin de plataforma de KDE para Qt | Proveedor Qt del shell para conservar iconos/paleta KDE al cambiar de skin; integración Qt de Plasm y default (end-4) | `kde-plasma/plasma-integration` | `plasma-integration` | `plasma-integration` | `plasma6-integration-plugin` | `plasma-integration` |
 | Plugin breezebars de BWM (barras de título Breeze) | Barras de título Breeze y snapping con previsualización; debe estar compilado para el Hyprland que usas | *se compila* | *se compila* | *se compila* | *se compila* | *se compila* |
-| KSvg (SVG de temas de Plasma) | Pinta el panel, los popups y los controles de Breeze con el estilo de Plasma activo (desktoptheme) | `kde-frameworks/ksvg` | `ksvg` | `kf6-ksvg` | — | — |
-| libplasma (PlasmaComponents 3) | Controles de Plasma (botones, menús, deslizadores) con el tema de Plasma en el shell de Breeze | `kde-plasma/libplasma` | `libplasma` | `libplasma` | — | — |
+| KSvg (SVG de temas de Plasma) | Pinta el panel, los popups y los controles de Plasm con el estilo de Plasma activo (desktoptheme) | `kde-frameworks/ksvg` | `ksvg` | `kf6-ksvg` | — | — |
+| libplasma (PlasmaComponents 3) | Controles de Plasma (botones, menús, deslizadores) con el tema de Plasma en el shell de Plasm | `kde-plasma/libplasma` | `libplasma` | `libplasma` | — | — |
 | Kirigami (componentes KDE) | Iconos, fuentes y métricas de los componentes portados del panel Plasma | `kde-frameworks/kirigami` | `kirigami` | `kf6-kirigami` | — | `qml6-module-org-kde-kirigami` |
 | plasma-workspace (herramientas de temas y KCMs) | plasma-apply-*, lookandfeeltool, módulos de Preferencias (colores, estilo de Plasma, iconos, cursores, fuentes, tema global) y modelos de Kickoff (Kicker, SessionManagement)/bandeja. Instala KWin, pero BWM no lo ejecuta | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | — | `plasma-workspace` |
 | Reloj de Plasma | Fuente de hora del reloj digital portado de Plasma | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | — | `plasma-workspace` |
 | Interfaz del reloj digital de Plasma | Formato y traducciones de zonas horarias del reloj nativo de Plasma | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | — | `plasma-workspace` |
-| Códigos QR de KDE (Prison) | Página «Mostrar código QR» del portapapeles de Breeze (BarcodePage de Klipper) | `kde-frameworks/prison[qml]` | `prison` | `kf6-prison` | `kf6-prison-imports` | `qml6-module-org-kde-prison` |
-| Complementos QML de KDE | Copiar la imagen del código QR del portapapeles de Breeze | `kde-frameworks/kdeclarative` | `kdeclarative` | `kf6-kdeclarative` | `kf6-kdeclarative-imports` | `qml6-module-org-kde-kquickcontrolsaddons` |
+| Códigos QR de KDE (Prison) | Página «Mostrar código QR» del portapapeles de Plasm (BarcodePage de Klipper) | `kde-frameworks/prison[qml]` | `prison` | `kf6-prison` | `kf6-prison-imports` | `qml6-module-org-kde-prison` |
+| Complementos QML de KDE | Copiar la imagen del código QR del portapapeles de Plasm | `kde-frameworks/kdeclarative` | `kdeclarative` | `kf6-kdeclarative` | `kf6-kdeclarative-imports` | `qml6-module-org-kde-kquickcontrolsaddons` |
 | plasma-nm (applet de red) | Modelos de red del applet de Plasma (org.kde.plasma.networkmanagement) | `kde-plasma/plasma-nm` | `plasma-nm` | `plasma-nm` | — | `plasma-nm` |
 | plasma-pa (applet de sonido) | Modelos de sonido del applet de Plasma (org.kde.plasma.private.volume) | `kde-plasma/plasma-pa` | `plasma-pa` | `plasma-pa` | — | `plasma-pa` |
-| Modelo MPRIS de Plasma | Interfaz de los applets portados de Breeze, sin arrancar plasmashell ni sus servidores | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | — | `plasma-workspace` |
-| Calendario de Plasma | Interfaz de los applets portados de Breeze, sin arrancar plasmashell ni sus servidores | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | — | `plasma-workspace` |
-| Componentes de notificaciones KDE (sin servidor) | Interfaz de los applets portados de Breeze, sin arrancar plasmashell ni sus servidores | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | — | `plasma-workspace` |
-| Agente polkit de KDE | Un único diálogo de autenticación nativo de KDE en Breeze | `kde-plasma/polkit-kde-agent` | `polkit-kde-agent` | `polkit-kde` | `polkit-kde-agent-6` | `polkit-kde-agent-1` |
+| Modelo MPRIS de Plasma | Interfaz de los applets portados de Plasm, sin arrancar plasmashell ni sus servidores | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | — | `plasma-workspace` |
+| Calendario de Plasma | Interfaz de los applets portados de Plasm, sin arrancar plasmashell ni sus servidores | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | — | `plasma-workspace` |
+| Componentes de notificaciones KDE (sin servidor) | Interfaz de los applets portados de Plasm, sin arrancar plasmashell ni sus servidores | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | — | `plasma-workspace` |
+| Agente polkit de KDE | Un único diálogo de autenticación nativo de KDE en Plasm | `kde-plasma/polkit-kde-agent` | `polkit-kde-agent` | `polkit-kde` | `polkit-kde-agent-6` | `polkit-kde-agent-1` |
 | KRunner | Alt+Espacio nativo de Plasma, aplicaciones, cálculo y comandos, sin plasmashell | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | `plasma6-workspace` | `plasma-workspace` |
-| Resultados de KRunner | Interfaz nativa de Plasma en Breeze (F12) | `kde-plasma/milou` | `milou` | `milou` | `milou6` | `milou` |
-| Componentes de sesión de Breeze | Interfaz nativa de Plasma en Breeze (F12) | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | `plasma6-workspace` | `plasma-workspace` |
+| Resultados de KRunner | Interfaz nativa de Plasma en Plasm (F12) | `kde-plasma/milou` | `milou` | `milou` | `milou6` | `milou` |
+| Componentes de sesión de Plasm | Interfaz nativa de Plasma en Plasm (F12) | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | `plasma6-workspace` | `plasma-workspace` |
 | Noto Sans | Fuente general original de KDE Plasma (10 pt) | `media-fonts/noto` | `noto-fonts` | `google-noto-sans-fonts` | `google-noto-sans-fonts` | `fonts-noto-core` |
 | Hack | Fuente monoespaciada predeterminada de KDE Plasma | `media-fonts/hack` | `ttf-hack` | `source-foundry-hack-fonts` | `hack-fonts` | `fonts-hack` |
 | Breeze GTK original | Sombras exteriores, radios y widgets GTK originales de Plasma; no sustituirlos por Adwaita | `kde-plasma/breeze-gtk` | `breeze-gtk` | `breeze-gtk` | `gtk3-metatheme-breeze` | `breeze-gtk-theme` |
@@ -276,10 +277,10 @@ Imita **KDE Plasma 6 (Breeze)**. Panel flotante, Kickoff, applets de red/Bluetoo
 
 | Requisito | Para qué | Gentoo | Arch / CachyOS | Fedora | openSUSE | Debian / Ubuntu |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Dolphin | Gestor de archivos predeterminado en default (end-4) y Breeze (Kde plasma) (Alt+E), con favoritos sincronizados con Nautilus | `kde-apps/dolphin` | `dolphin` | `dolphin` | `dolphin` | `dolphin` |
+| Dolphin | Gestor de archivos predeterminado en default (end-4) y Plasm (Alt+E), con favoritos sincronizados con Nautilus | `kde-apps/dolphin` | `dolphin` | `dolphin` | `dolphin` | `dolphin` |
 | FFmpegThumbs (miniaturas de vídeo en Dolphin) | Genera miniaturas de vídeo en Dolphin (sin él sólo se ven las que ya estaban en caché) | `kde-apps/ffmpegthumbs` | `ffmpegthumbs` | `ffmpegthumbs` | `ffmpegthumbs` | `ffmpegthumbs` |
-| gio (GLib) | Abrir un archivo reciente con su aplicación desde el menú del gestor de tareas de Breeze | `dev-libs/glib` | `glib2` | `glib2` | `glib2-tools` | `libglib2.0-bin` |
-| xdg-open (xdg-utils) | Abrir la imagen de fondo desde el menú del escritorio de Breeze | `x11-misc/xdg-utils` | `xdg-utils` | `xdg-utils` | `xdg-utils` | `xdg-utils` |
+| gio (GLib) | Abrir un archivo reciente con su aplicación desde el menú del gestor de tareas de Plasm | `dev-libs/glib` | `glib2` | `glib2` | `glib2-tools` | `libglib2.0-bin` |
+| xdg-open (xdg-utils) | Abrir la imagen de fondo desde el menú del escritorio de Plasm | `x11-misc/xdg-utils` | `xdg-utils` | `xdg-utils` | `xdg-utils` | `xdg-utils` |
 | Omacalc (calculadora de Omarchy) | Calculadora con los colores de cada skin, recarga en vivo y fuente iA Writer Mono incluida | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* |
 | Compilar Omacalc (Qt 6) | Sólo durante la instalación: BWM compila la calculadora original con soporte para sus paletas | `dev-qt/qtbase` `dev-qt/qtdeclarative` `dev-vcs/git` `sys-devel/patch` | `base-devel` `qt6-base` `qt6-declarative` `git` | `gcc-c++` `make` `qt6-qtbase-devel` `qt6-qtdeclarative-devel` `git` `patch` | `gcc-c++` `make` `qt6-base-devel` `qt6-declarative-devel` `git` `patch` | `build-essential` `qt6-base-dev` `qt6-declarative-dev` `qmake6` `git` `patch` |
 | qt6ct | Paleta de la skin en las apps Qt | `gui-apps/qt6ct` | `qt6ct` | `qt6ct` | `qt6ct` | `qt6ct` |
@@ -287,25 +288,25 @@ Imita **KDE Plasma 6 (Breeze)**. Panel flotante, Kickoff, applets de red/Bluetoo
 | nm-connection-editor | Botón «Configurar» del applet de red | `gnome-extra/nm-applet` | `nm-connection-editor` | `nm-connection-editor` | `NetworkManager-connection-editor` | `network-manager-gnome` |
 | BlueZ | Applets y paneles de Bluetooth | `net-wireless/bluez` | `bluez-utils` | `bluez` | `bluez` | `bluez` |
 | blueman | Botón «Configurar» del applet Bluetooth | `net-wireless/blueman` | `blueman` | `blueman` | `blueman` | `blueman` |
-| mpvpaper | Fondos de vídeo en default (end-4) y Breeze (Kde plasma), como switchwall.sh de end-4; sin él se queda el primer fotograma | `guru:gui-apps/mpvpaper` | `aur:mpvpaper` | — | — | — |
-| Qt Multimedia (QML) | Fondos de vídeo dentro del escritorio nativo de Breeze, sin otro reproductor debajo | `dev-qt/qtmultimedia[qml,ffmpeg]` | `qt6-multimedia` `qt6-multimedia-ffmpeg` | `qt6-qtmultimedia` | `qt6-multimedia-imports` | `qml6-module-qtmultimedia` `qt6-multimedia-plugins` |
-| KSplash QML | Pantalla de bienvenida del tema global de Plasma al iniciar Breeze | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | `plasma6-workspace` | `plasma-workspace` |
+| mpvpaper | Fondos de vídeo en default (end-4) y Plasm, como switchwall.sh de end-4; sin él se queda el primer fotograma | `guru:gui-apps/mpvpaper` | `aur:mpvpaper` | — | — | — |
+| Qt Multimedia (QML) | Fondos de vídeo dentro del escritorio nativo de Plasm, sin otro reproductor debajo | `dev-qt/qtmultimedia[qml,ffmpeg]` | `qt6-multimedia` `qt6-multimedia-ffmpeg` | `qt6-qtmultimedia` | `qt6-multimedia-imports` | `qml6-module-qtmultimedia` `qt6-multimedia-plugins` |
+| KSplash QML | Pantalla de bienvenida del tema global de Plasma al iniciar Plasm | `kde-plasma/plasma-workspace` | `plasma-workspace` | `plasma-workspace` | `plasma6-workspace` | `plasma-workspace` |
 | Plasma5Support | Fuentes de datos que usan los plasmoides portados (reloj, energía) | `kde-plasma/plasma5support` | `plasma5support` | — | — | — |
 | KDecoration3 | Biblioteca de decoraciones de KWin: BWM la usa para dibujar las barras de título del tema de Plasma activo | `kde-plasma/kdecoration` | `kdecoration` | `kdecoration` | — | — |
 | Decoración y estilo Breeze | Barras de título Breeze reales y estilo de widgets Breeze | `kde-plasma/breeze` | `breeze` | `plasma-breeze` | — | `breeze` |
 | Aurorae (decoraciones SVG) | Decoraciones de ventana de la KDE Store en formato Aurorae | `kde-plasma/aurorae` | `aurorae` | `aurorae` | — | — |
-| Preferencias del sistema de KDE | Base de las Preferencias del sistema de Breeze (KCMs con kcmshell6) | `kde-plasma/systemsettings` | `systemsettings` | `plasma-systemsettings` | — | `systemsettings` |
+| Preferencias del sistema de KDE | Base de las Preferencias del sistema de Plasm (KCMs con kcmshell6) | `kde-plasma/systemsettings` | `systemsettings` | `plasma-systemsettings` | — | `systemsettings` |
 | BluezQt | Modelos de Bluetooth del applet de Plasma (org.kde.bluezqt) | `kde-frameworks/bluez-qt` | `bluez-qt` | `kf6-bluez-qt` | — | — |
 | Bluedevil (applet Bluetooth nativo de Plasma) | Aporta el plasmoide org.kde.plasma.bluetooth en la bandeja nativa de bwm-plasma-host; kde-config-bridge desactiva su módulo kded para no duplicar servicios | `kde-plasma/bluedevil` | `bluedevil` | `bluedevil` | `bluedevil6` | `bluedevil` |
 | Kvantum (estilo de widgets Qt) | Muchos temas globales de la KDE Store (Sweet, Layan…) piden el estilo de aplicaciones Kvantum; sin él las apps Qt vuelven a Breeze/Fusion. Para ventanas translúcidas con desenfoque en Wayland hace falta Kvantum con KWindowSystem (USE=kde en Gentoo); sin él son transparentes sin desenfoque | `x11-themes/kvantum` | `kvantum` | `kvantum` | — | — |
-| Gestor de actividades de KDE | Favoritos y recientes del Kickoff de Breeze (KActivities, el formato de Plasma) | `kde-plasma/kactivitymanagerd` | `kactivitymanagerd` | `kactivitymanagerd` | — | `kactivitymanagerd` |
-| Auxiliar de decoraciones de BWM (bwm-decorator) | Dibuja las decoraciones reales de KDE (Breeze, Aurorae, de terceros) para las barras de título de Breeze | — | — | — | — | — |
-| Módulo QML org.bwm.kcm (bwm-kcmhost) | Incrusta los KCM reales de Plasma (colores, estilo, decoraciones, tema global, iconos, fuentes…) en las Preferencias del sistema de Breeze | — | — | — | — | — |
+| Gestor de actividades de KDE | Favoritos y recientes del Kickoff de Plasm (KActivities, el formato de Plasma) | `kde-plasma/kactivitymanagerd` | `kactivitymanagerd` | `kactivitymanagerd` | — | `kactivitymanagerd` |
+| Auxiliar de decoraciones de BWM (bwm-decorator) | Dibuja las decoraciones reales de KDE (Breeze, Aurorae, de terceros) para las barras de título de Plasm | — | — | — | — | — |
+| Módulo QML org.bwm.kcm (bwm-kcmhost) | Incrusta los KCM reales de Plasma (colores, estilo, decoraciones, tema global, iconos, fuentes…) en las Preferencias del sistema de Plasm | — | — | — | — | — |
 | Recarga de temas Kvantum en las aplicaciones Qt | Actualiza Dolphin y otras aplicaciones Qt abiertas cuando cambia el tema Kvantum, sin reiniciarlas | — | — | — | — | — |
-| Compilar la recarga de estilos Qt de Breeze | Plugin genérico de Qt con Widgets, D-Bus y KConfig; no modifica KDE ni Kvantum | `dev-qt/qtbase` `kde-frameworks/kconfig` `dev-build/cmake` | `qt6-base` `kconfig` `cmake` | `qt6-qtbase-devel` `kf6-kconfig-devel` `cmake` `gcc-c++` `make` | `qt6-widgets-devel` `qt6-dbus-devel` `kf6-kconfig-devel` `cmake` `gcc-c++` `make` | `qt6-base-dev` `libkf6config-dev` `cmake` `build-essential` |
+| Compilar la recarga de estilos Qt de Plasm | Plugin genérico de Qt con Widgets, D-Bus y KConfig; no modifica KDE ni Kvantum | `dev-qt/qtbase` `kde-frameworks/kconfig` `dev-build/cmake` | `qt6-base` `kconfig` `cmake` | `qt6-qtbase-devel` `kf6-kconfig-devel` `cmake` `gcc-c++` `make` | `qt6-widgets-devel` `qt6-dbus-devel` `kf6-kconfig-devel` `cmake` `gcc-c++` `make` | `qt6-base-dev` `libkf6config-dev` `cmake` `build-essential` |
 | KCM nativos de BWM para System Settings | 10 módulos nativos BWM (kcm_bwm_*) y descubrimiento de configuradores en Preferencias del sistema real de KDE | — | — | — | — | — |
 | Compilación de KCM nativos BWM (Qt Widgets y KF6) | Construye los módulos nativos experimentales para System Settings real | `dev-qt/qtbase` `kde-frameworks/kcmutils` `kde-frameworks/ki18n` `kde-frameworks/kcoreaddons` `dev-build/cmake` | `qt6-base` `kcmutils` `ki18n` `kcoreaddons` `cmake` | `qt6-qtbase-devel` `kf6-kcmutils-devel` `kf6-ki18n-devel` `kf6-kcoreaddons-devel` `cmake` | `qt6-base-devel` `kf6-kcmutils-devel` `kf6-ki18n-devel` `kf6-kcoreaddons-devel` `cmake` | `qt6-base-dev` `libkf6kcmutils-dev` `libkf6i18n-dev` `libkf6coreaddons-dev` `cmake` |
-| Anfitrión de módulos de configuración KDE 6 | Abrir el editor original de reglas de KWin desde los menús de Breeze | `kde-frameworks/kcmutils` | `kcmutils` | `kf6-kcmutils` | `kf6-kcmutils` | `libkf6kcmutils-bin` |
+| Anfitrión de módulos de configuración KDE 6 | Abrir el editor original de reglas de KWin desde los menús de Plasm | `kde-frameworks/kcmutils` | `kcmutils` | `kf6-kcmutils` | `kf6-kcmutils` | `libkf6kcmutils-bin` |
 | Editor original de reglas de KWin | Editar kwinrulesrc con kcm_kwinrules; el compositor KWin no se ejecuta | `kde-plasma/kwin` | `kwin` | `kwin` | — | `kwin-common` |
 | Traducciones de KDE (KI18n) | Contexto de traducción de los temas Plasma cargados con ThemeHost | `kde-frameworks/ki18n` | `ki18n` | `kf6-ki18n-devel` | `kf6-ki18n-devel` | `libkf6i18n-dev` |
 | Anfitrión experimental libplasma R4 (compilación y pruebas) | Prueba aislada de Corona, PlasmoidItem, páginas y KPackage; no sustituye todavía el panel | `kde-plasma/libplasma` `kde-frameworks/kpackage` `kde-frameworks/kconfig` `dev-qt/qtbase` `dev-qt/qtdeclarative` `dev-build/cmake` `kde-frameworks/knewstuff` `kde-plasma/layer-shell-qt` `kde-frameworks/kcoreaddons` `dev-qt/qtwayland` `dev-libs/hyprland-protocols` `kde-frameworks/ksvg` `kde-frameworks/kwindowsystem` `kde-plasma/plasma-workspace` `kde-frameworks/kservice` `dev-libs/wayland` `dev-libs/plasma-wayland-protocols` `dev-libs/wayland-protocols` `kde-frameworks/kio` `x11-libs/libxkbcommon` | `libplasma` `kpackage` `kconfig` `qt6-base` `qt6-declarative` `cmake` `knewstuff` `layer-shell-qt` `kcoreaddons` `qt6-wayland` `hyprland-protocols` `ksvg` `kwindowsystem` `plasma-workspace` `kservice` `wayland` `plasma-wayland-protocols` `wayland-protocols` `kio` `libxkbcommon` | — | — | — |
@@ -315,23 +316,23 @@ Imita **KDE Plasma 6 (Breeze)**. Panel flotante, Kickoff, applets de red/Bluetoo
 | Compilación local del filtro de bandeja R4 por nombre único | Prueba iconos SNI sin alias D-Bus mediante una variante local del proxy | `dev-libs/glib` `dev-build/meson` `dev-build/ninja` `sys-devel/patch` | `glib2` `meson` `ninja` `patch` | — | — | — |
 | Proveedor experimental de escritorios Plasma (sólo compilación R4) | Protocolo nativo de escritorios sobre el display existente; opt-in desactivado y sin carga automática | `dev-libs/wayland` `dev-libs/plasma-wayland-protocols` `dev-libs/wayland-protocols` `dev-cpp/nlohmann_json` `dev-build/cmake` | `wayland` `plasma-wayland-protocols` `wayland-protocols` `nlohmann-json` `cmake` | — | — | — |
 | Widgets y paquete de escritorio originales de Plasma | Kickoff, tareas y paquete de shell/containment que necesita el anfitrión R4; no ejecuta plasmashell | `kde-plasma/plasma-desktop` | `plasma-desktop` | `plasma-desktop` | — | `plasma-desktop` |
-| Atajos globales de KDE (bwm-kglobalaccel) | Servicio org.kde.kglobalaccel de Breeze: atajos de widgets y apps KDE como binds de Hyprland, sin pisar los de BWM | — | — | — | — | — |
-| Compilación de bwm-kglobalaccel | Construye el servicio de atajos globales de KDE de Breeze | `kde-plasma/kglobalacceld` `kde-frameworks/kglobalaccel` `dev-qt/qtbase` `x11-libs/libxkbcommon` `dev-build/cmake` | `kglobalacceld` `kglobalaccel` `qt6-base` `libxkbcommon` `cmake` | — | — | — |
-| Spectacle (capturas de pantalla de KDE Plasma) | Herramienta nativa de capturas de pantalla de Breeze (PrtSc, región multi-monitor, ventana, retardo, anotaciones y atajos en kcm_keys) | `kde-plasma/spectacle` | `spectacle` | `spectacle` | `spectacle` | `kde-spectacle` |
-| Servicio ScreenShot2 de Breeze (bwm-screenshot) | Servicio D-Bus org.kde.KWin.ScreenShot2 v5 sobre protocolos Wayland de Hyprland para que Spectacle funcione en Breeze | — | — | — | — | — |
-| Compilación de bwm-screenshot | Construye el servicio ScreenShot2 de Breeze para Spectacle | `dev-qt/qtbase` `dev-qt/qtwayland` `kde-plasma/layer-shell-qt` `dev-libs/wayland` `dev-libs/wayland-protocols` `gui-libs/hyprland-protocols` `dev-build/cmake` | `qt6-base` `qt6-wayland` `layer-shell-qt` `wayland` `wayland-protocols` `hyprland-protocols` `cmake` | `qt6-qtbase-devel` `qt6-qtwayland-devel` `layer-shell-qt-devel` `wayland-devel` `wayland-protocols-devel` `cmake` | `qt6-base-devel` `qt6-wayland-devel` `layer-shell-qt6-devel` `wayland-devel` `wayland-protocols-devel` `cmake` | `qt6-base-dev` `qt6-wayland-dev` `liblayershellqtinterface-dev` `libwayland-dev` `wayland-protocols` `cmake` |
+| Atajos globales de KDE (bwm-kglobalaccel) | Servicio org.kde.kglobalaccel de Plasm: atajos de widgets y apps KDE como binds de Hyprland, sin pisar los de BWM | — | — | — | — | — |
+| Compilación de bwm-kglobalaccel | Construye el servicio de atajos globales de KDE de Plasm | `kde-plasma/kglobalacceld` `kde-frameworks/kglobalaccel` `dev-qt/qtbase` `x11-libs/libxkbcommon` `dev-build/cmake` | `kglobalacceld` `kglobalaccel` `qt6-base` `libxkbcommon` `cmake` | — | — | — |
+| Spectacle (capturas de pantalla de KDE Plasma) | Herramienta nativa de capturas de pantalla de Plasm (PrtSc, región multi-monitor, ventana, retardo, anotaciones y atajos en kcm_keys) | `kde-plasma/spectacle` | `spectacle` | `spectacle` | `spectacle` | `kde-spectacle` |
+| Servicio ScreenShot2 de Plasm (bwm-screenshot) | Servicio D-Bus org.kde.KWin.ScreenShot2 v5 sobre protocolos Wayland de Hyprland para que Spectacle funcione en Plasm | — | — | — | — | — |
+| Compilación de bwm-screenshot | Construye el servicio ScreenShot2 de Plasm para Spectacle | `dev-qt/qtbase` `dev-qt/qtwayland` `kde-plasma/layer-shell-qt` `dev-libs/wayland` `dev-libs/wayland-protocols` `gui-libs/hyprland-protocols` `dev-build/cmake` | `qt6-base` `qt6-wayland` `layer-shell-qt` `wayland` `wayland-protocols` `hyprland-protocols` `cmake` | `qt6-qtbase-devel` `qt6-qtwayland-devel` `layer-shell-qt-devel` `wayland-devel` `wayland-protocols-devel` `cmake` | `qt6-base-devel` `qt6-wayland-devel` `layer-shell-qt6-devel` `wayland-devel` `wayland-protocols-devel` `cmake` | `qt6-base-dev` `qt6-wayland-dev` `liblayershellqtinterface-dev` `libwayland-dev` `wayland-protocols` `cmake` |
 | KSystemStats | Datos de CPU, memoria, red y discos para los widgets nativos de Monitor del sistema | `kde-plasma/ksystemstats` | `ksystemstats` | `ksystemstats` | `ksystemstats6` | `ksystemstats` |
-| Monitor del sistema de Plasma | Monitor original de KDE: aplicaciones, procesos, CPU, memoria e historial; sólo en Breeze | `kde-plasma/plasma-systemmonitor` | `plasma-systemmonitor` | `plasma-systemmonitor` | `plasma6-systemmonitor` | `plasma-systemmonitor` |
+| Monitor del sistema de Plasma | Monitor original de KDE: aplicaciones, procesos, CPU, memoria e historial; sólo en Plasm | `kde-plasma/plasma-systemmonitor` | `plasma-systemmonitor` | `plasma-systemmonitor` | `plasma6-systemmonitor` | `plasma-systemmonitor` |
 | Agrupación BWM en el Monitor del sistema | Fila BWM y filtro de procesos propios sobre los modelos originales de KDE | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* | *lo trae BWM* |
-| busctl (D-Bus de systemd) | Preparar los sensores nativos de KSystemStats antes de abrir el Monitor del sistema de Breeze | `sys-apps/systemd` | `systemd` | `systemd` | `systemd` | `systemd` |
+| busctl (D-Bus de systemd) | Preparar los sensores nativos de KSystemStats antes de abrir el Monitor del sistema de Plasm | `sys-apps/systemd` | `systemd` | `systemd` | `systemd` | `systemd` |
 | Widgets adicionales de Plasma | Widgets estándar de KDE: tiempo, calculadora, selector de color y otros | `kde-plasma/kdeplasma-addons` | `kdeplasma-addons` | `kdeplasma-addons` | `plasma6-addons` | `kdeplasma-addons` |
-| Emoji Selector de Plasma | Super+. abre el selector nativo en Breeze | `kde-plasma/plasma-desktop` | `plasma-desktop` | `plasma-desktop` | `plasma6-desktop` | `plasma-desktop` |
-| Portal de archivos KDE | Diálogo de abrir/guardar de KDE en Breeze; las demás skins usan GTK | `kde-plasma/xdg-desktop-portal-kde` | `xdg-desktop-portal-kde` | `xdg-desktop-portal-kde` | `xdg-desktop-portal-kde` | `xdg-desktop-portal-kde` |
+| Emoji Selector de Plasma | Super+. abre el selector nativo en Plasm | `kde-plasma/plasma-desktop` | `plasma-desktop` | `plasma-desktop` | `plasma6-desktop` | `plasma-desktop` |
+| Portal de archivos KDE | Diálogo de abrir/guardar de KDE en Plasm; las demás skins usan GTK | `kde-plasma/xdg-desktop-portal-kde` | `xdg-desktop-portal-kde` | `xdg-desktop-portal-kde` | `xdg-desktop-portal-kde` | `xdg-desktop-portal-kde` |
 | Compilar los colores GTK nativos | Qt Gui, KConfig, KColorScheme y KColorUtils de KDE | `dev-qt/qtbase` `kde-frameworks/kconfig` `kde-frameworks/kcolorscheme` `kde-frameworks/kguiaddons` `dev-build/cmake` | `qt6-base` `kconfig` `kcolorscheme` `kguiaddons` `cmake` | `qt6-qtbase-devel` `kf6-kconfig-devel` `kf6-kcolorscheme-devel` `kf6-kguiaddons-devel` `cmake` `gcc-c++` `make` | `qt6-gui-devel` `kf6-kconfig-devel` `kf6-kcolorscheme-devel` `kf6-kguiaddons-devel` `cmake` `gcc-c++` `make` | `qt6-base-dev` `libkf6config-dev` `libkf6colorscheme-dev` `libkf6guiaddons-dev` `cmake` `build-essential` |
 
-## Plugins de barras de título (Breeze (Kde plasma) y Retro)
+## Plugins de barras de título (Plasm y Retro)
 
-Breeze usa `breezebars` (`src/breezebars`, fork de hyprbars con decoraciones Breeze, detección de las
+Plasm usa `breezebars` (`src/breezebars`, fork de hyprbars con decoraciones Breeze, detección de las
 apps que traen su propia barra y snapping). Retro usa en sus workspaces flotantes el plugin de
 Omarchy sin cambios, omarchy-hyprland-titlebars (`src/omarchy-titlebars`), que se registra como
 `hyprbars` igual que en Omarchy. Tienen nombres distintos, así que pueden estar cargados a la vez.

@@ -124,7 +124,7 @@ class NativeSettingsTest(unittest.TestCase):
         defaults = self.config / 'kdedefaults/kwinrc'; defaults.parent.mkdir()
         defaults.write_text('[Windows]\nBorderSnapZone=13\n')
         source = self.config / 'kwinrc'; source.write_text('# mine\n[Unknown]\nOption=untouched\n')
-        def run(args):
+        def run(args, timeout=15, env=None):
             return subprocess.CompletedProcess(args, 0, 'breezebars' if 'plugins' in args else '{}', '')
         with mock.patch.object(b, 'run', side_effect=run) as calls, mock.patch.object(self.m, 'bridge', return_value=b):
             b.enter()
@@ -139,7 +139,7 @@ class NativeSettingsTest(unittest.TestCase):
             self.assertEqual(defaults.read_text(), '[Windows]\nBorderSnapZone=13\n')
             b.leave()
             options.write_text('{"appearance":{"bwmTheme":"retro"}}')
-            with self.assertRaisesRegex(ValueError, 'Breeze activo'): self.m.page('windows')
+            with self.assertRaisesRegex(ValueError, 'Plasm activo'): self.m.page('windows')
             options.write_text('{"appearance":{"bwmTheme":"plasma"}}')
             b.enter()
             self.assertEqual(result['revision'], self.m.page('windows')['revision'])

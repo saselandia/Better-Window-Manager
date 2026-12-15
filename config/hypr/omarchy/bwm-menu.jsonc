@@ -62,7 +62,7 @@
   "appearance.theme": {"icon":"󰸌","label":"Estilo","aliases":["skin","estilo","theme","tema"]},
   "appearance.theme.retro": {"icon":"󰊠","label":"Retro","checked":"[[ $(python3 ~/.config/hypr/scripts/bwm-theme-manager.py get) == retro ]]","action":"python3 ~/.config/hypr/scripts/bwm-theme-manager.py set retro"},
   "appearance.theme.default": {"icon":"󰏘","label":"default (end-4)","checked":"[[ $(python3 ~/.config/hypr/scripts/bwm-theme-manager.py get) == default ]]","action":"python3 ~/.config/hypr/scripts/bwm-theme-manager.py set default"},
-  "appearance.theme.plasma": {"icon":"","label":"Breeze (Kde plasma)","checked":"[[ $(python3 ~/.config/hypr/scripts/bwm-theme-manager.py get) == plasma ]]","action":"python3 ~/.config/hypr/scripts/bwm-theme-manager.py set plasma"},
+  "appearance.theme.plasma": {"icon":"","label":"Plasm","checked":"[[ $(python3 ~/.config/hypr/scripts/bwm-theme-manager.py get) == plasma ]]","action":"python3 ~/.config/hypr/scripts/bwm-theme-manager.py set plasma"},
   "appearance.retro-palette": {"icon":"󰸌","label":"Temas"},
   "appearance.retro-palette.gallery": {"icon":"󰋩","label":"Elegir tema","action":"omarchy-theme-switcher"},
   "appearance.background": {"icon":"","label":"Fondo de pantalla","aliases":["background","wallpaper","fondo"],"action":"~/.config/hypr/scripts/wallpaper-picker.sh"},

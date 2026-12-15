@@ -152,9 +152,16 @@ def appearance(config=CONFIG, state=STATE):
     rounding = skin.get("look", {}).get("rounding", 8)
     cards = []
     for entry in skins:
-        preview = Path(entry.get("preview", ""))
-        if not preview.is_absolute():
-            preview = REPO / preview
+        raw_preview = entry.get("preview", "")
+        if raw_preview:
+            preview = Path(raw_preview)
+            if not preview.is_absolute():
+                skin_dir = Path(entry["dir"]) if entry.get("dir") else REPO
+                candidate = skin_dir / preview
+                preview = candidate if candidate.is_file() else (REPO / preview)
+            preview_str = str(preview)
+        else:
+            preview_str = ""
         saved = profile if entry["id"] == sid else read_json(config / f"illogical-impulse/config-{entry['id']}.json")
         background = saved.get("background", {})
         wallpaper = background.get("wallpaperPath", "") if isinstance(background, dict) else ""
@@ -162,7 +169,7 @@ def appearance(config=CONFIG, state=STATE):
             wallpaper = ""
         if not wallpaper or not Path(wallpaper).is_file():
             wallpaper = read_text(Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / f"current_wallpaper_{entry['id']}")
-        cards.append({"id": entry["id"], "name": entry["name"], "preview": str(preview),
+        cards.append({"id": entry["id"], "name": entry["name"], "preview": preview_str,
                       "wallpaper": wallpaper if Path(wallpaper).is_file() and Path(wallpaper).suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".avif", ".bmp", ".svg", ".gif") else "",
                       "barBottom": entry.get("bar", {}).get("bottom", False),
                       "description": entry.get("description", ""), "imitates": entry.get("imitates", ""),

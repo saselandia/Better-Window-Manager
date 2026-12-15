@@ -14,7 +14,7 @@ Kinds and where each choice goes:
   browser      xdg-settings default-web-browser (+ http/https/html MIME types)
   files        ~/.config/bwm/default-apps.json (files_mode: "per-skin" or "fixed") + xdg-mime
                inode/directory. In "per-skin" mode each skin uses its manifest's fileManager
-               (Dolphin in default/Breeze, Nautilus in Retro) and shares bookmarks automatically.
+               (Dolphin in default/Plasm, Nautilus in Retro) and shares bookmarks automatically.
   editor       xdg-mime text/plain
   taskmanager  ~/.config/bwm/default-apps.json + Quickshell's apps.taskManager; terminal
                programs (btop, htop) open in the default terminal

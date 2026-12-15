@@ -1,11 +1,81 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
 ContentPage {
+    id: root
     forceWidth: true
+
+    function applyWindowOpacity() {
+        const opts = Config.options?.appearance?.windowOpacity;
+        const enabled = Boolean(opts?.enable);
+        const active = enabled ? Math.max(0.5, Math.min(1.0, Number(opts?.active ?? 0.94))) : 1.0;
+        const inactive = enabled ? Math.max(0.4, Math.min(1.0, Number(opts?.inactive ?? 0.85))) : 1.0;
+        Quickshell.execDetached([
+            "hyprctl", "eval",
+            `hl.config({ decoration = { active_opacity = ${active.toFixed(2)}, inactive_opacity = ${inactive.toFixed(2)} } })`
+        ]);
+    }
+
+    ContentSection {
+        visible: !Appearance.isRetro && !Appearance.isPlasma
+        icon: "opacity"
+        title: Translation.tr("Window transparency")
+
+        ConfigSwitch {
+            buttonIcon: "layers"
+            text: Translation.tr("Enable window transparency")
+            checked: Config.options.appearance.windowOpacity.enable
+            onCheckedChanged: {
+                if (Config.options.appearance.windowOpacity.enable === checked)
+                    return;
+                Config.options.appearance.windowOpacity.enable = checked;
+                root.applyWindowOpacity();
+            }
+            StyledToolTip {
+                text: Translation.tr("Apply higher opacity to the active window and lower opacity to inactive windows")
+            }
+        }
+
+        ConfigRow {
+            uniform: true
+            ConfigSpinBox {
+                enabled: Config.options.appearance.windowOpacity.enable
+                icon: "visibility"
+                text: Translation.tr("Active window opacity (%)")
+                value: Math.round(Config.options.appearance.windowOpacity.active * 100)
+                from: 50
+                to: 100
+                stepSize: 1
+                onValueChanged: {
+                    const current = Math.round(Config.options.appearance.windowOpacity.active * 100);
+                    if (value === current)
+                        return;
+                    Config.options.appearance.windowOpacity.active = value / 100;
+                    root.applyWindowOpacity();
+                }
+            }
+            ConfigSpinBox {
+                enabled: Config.options.appearance.windowOpacity.enable
+                icon: "visibility_off"
+                text: Translation.tr("Inactive window opacity (%)")
+                value: Math.round(Config.options.appearance.windowOpacity.inactive * 100)
+                from: 40
+                to: 100
+                stepSize: 1
+                onValueChanged: {
+                    const current = Math.round(Config.options.appearance.windowOpacity.inactive * 100);
+                    if (value === current)
+                        return;
+                    Config.options.appearance.windowOpacity.inactive = value / 100;
+                    root.applyWindowOpacity();
+                }
+            }
+        }
+    }
 
     ContentSection {
         icon: "keyboard"

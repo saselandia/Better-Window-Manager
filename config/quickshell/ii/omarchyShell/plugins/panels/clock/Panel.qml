@@ -73,10 +73,14 @@ Panel {
   // Qt's MMMM is the genitive form ("октября"), right beside a day but not
   // in a month heading, so the title takes the standalone name ("октябрь")
   // and lets each language order it against the year.
+  function capFirst(text) {
+    var s = String(text || "")
+    return s.length > 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s
+  }
   readonly property string monthYearLabel: Commons.I18n.t("clock.monthYear")
-    .arg(labelLocale.standaloneMonthName(viewMonth, Locale.LongFormat))
+    .arg(capFirst(labelLocale.standaloneMonthName(viewMonth, Locale.LongFormat)))
     .arg(viewDate.toLocaleDateString(labelLocale, "yyyy"))
-  readonly property string nextWeekStartLabel: labelLocale.dayName(Model.toggledWeekStart(weekStart), Locale.LongFormat)
+  readonly property string nextWeekStartLabel: capFirst(labelLocale.dayName(Model.toggledWeekStart(weekStart), Locale.LongFormat))
   readonly property var weekdays: Model.weekdayOrder(weekStart)
   readonly property var weeks: Model.monthGrid(viewYear, viewMonth, weekStart, todayKey)
 

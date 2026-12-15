@@ -1,0 +1,513 @@
+{
+  "root": {
+    "label": "前往"
+  },
+  "apps": {
+    "label": "应用"
+  },
+  "learn": {
+    "label": "学习"
+  },
+  "trigger": {
+    "label": "操作"
+  },
+  "appearance": {
+    "label": "风格"
+  },
+  "setup": {
+    "label": "设置"
+  },
+  "update": {
+    "label": "更新"
+  },
+  "about": {
+    "label": "关于"
+  },
+  "system": {
+    "label": "系统"
+  },
+  "learn.keybindings": {
+    "label": "快捷键"
+  },
+  "learn.bwm": {
+    "label": "BWM"
+  },
+  "learn.omarchy": {
+    "label": "Omarchy"
+  },
+  "learn.hyprland": {
+    "label": "Hyprland"
+  },
+  "learn.quickshell": {
+    "label": "Quickshell"
+  },
+  "learn.gentoo": {
+    "label": "Gentoo"
+  },
+  "learn.arch": {
+    "label": "Arch"
+  },
+  "learn.neovim": {
+    "label": "Neovim"
+  },
+  "learn.bash": {
+    "label": "Bash"
+  },
+  "trigger.calculator": {
+    "label": "计算器"
+  },
+  "trigger.reminder": {
+    "label": "提醒"
+  },
+  "trigger.reminder.set": {
+    "label": "新建提醒"
+  },
+  "trigger.reminder.show": {
+    "label": "显示全部"
+  },
+  "trigger.reminder.clear": {
+    "label": "清除全部"
+  },
+  "trigger.capture": {
+    "label": "捕获"
+  },
+  "trigger.capture.screenshot": {
+    "label": "截图"
+  },
+  "trigger.capture.screenrecord.stop": {
+    "label": "停止录屏"
+  },
+  "trigger.capture.screenrecord": {
+    "label": "录屏"
+  },
+  "trigger.capture.text": {
+    "label": "文本识别 (OCR)"
+  },
+  "trigger.capture.qr": {
+    "label": "二维码 (QR)"
+  },
+  "trigger.capture.color": {
+    "label": "取色器"
+  },
+  "trigger.capture.screenrecord.no-audio": {
+    "label": "无音频"
+  },
+  "trigger.capture.screenrecord.desktop-audio": {
+    "label": "含桌面音频"
+  },
+  "trigger.capture.screenrecord.microphone": {
+    "label": "桌面音频 + 麦克风"
+  },
+  "trigger.capture.screenrecord.webcam": {
+    "label": "桌面音频 + 麦克风 + 摄像头"
+  },
+  "trigger.clipboard-history": {
+    "label": "剪贴板历史"
+  },
+  "trigger.emoji-picker": {
+    "label": "表情符号选择器"
+  },
+  "trigger.toggle": {
+    "label": "快捷开关"
+  },
+  "trigger.toggle.dnd": {
+    "label": "勿扰模式"
+  },
+  "trigger.toggle.stay-awake": {
+    "label": "保持唤醒"
+  },
+  "trigger.toggle.nightlight": {
+    "label": "夜间护眼"
+  },
+  "trigger.tests": {
+    "label": "测试"
+  },
+  "trigger.tests.network": {
+    "label": "网络测速"
+  },
+  "trigger.tests.disk": {
+    "label": "磁盘测速"
+  },
+  "trigger.share-wifi": {
+    "label": "分享 Wi-Fi (QR)"
+  },
+  "trigger.console": {
+    "label": "下拉终端"
+  },
+  "trigger.transcode": {
+    "label": "转码"
+  },
+  "trigger.share": {
+    "label": "分享"
+  },
+  "trigger.share.clipboard": {
+    "label": "剪贴板"
+  },
+  "trigger.share.file": {
+    "label": "文件"
+  },
+  "trigger.share.folder": {
+    "label": "文件夹"
+  },
+  "trigger.share.receive": {
+    "label": "接收"
+  },
+  "appearance.theme": {
+    "label": "风格"
+  },
+  "appearance.theme.retro": {
+    "label": "Retro"
+  },
+  "appearance.theme.default": {
+    "label": "default (end-4)"
+  },
+  "appearance.theme.plasma": {
+    "label": "Plasm"
+  },
+  "appearance.retro-palette": {
+    "label": "主题"
+  },
+  "appearance.retro-palette.gallery": {
+    "label": "选择主题"
+  },
+  "appearance.background": {
+    "label": "壁纸"
+  },
+  "appearance.background-intros": {
+    "label": "壁纸开场动画"
+  },
+  "appearance.font": {
+    "label": "字体"
+  },
+  "appearance.top-bar": {
+    "label": "状态栏"
+  },
+  "appearance.top-bar.hide": {
+    "label": "隐藏状态栏"
+  },
+  "appearance.top-bar.show": {
+    "label": "显示状态栏"
+  },
+  "appearance.top-bar.position": {
+    "label": "位置"
+  },
+  "appearance.top-bar.position.top": {
+    "label": "顶部栏"
+  },
+  "appearance.top-bar.position.bottom": {
+    "label": "底部栏"
+  },
+  "appearance.top-bar.position.left": {
+    "label": "左侧栏"
+  },
+  "appearance.top-bar.position.right": {
+    "label": "右侧栏"
+  },
+  "appearance.top-bar.background": {
+    "label": "背景"
+  },
+  "appearance.top-bar.background.opaque": {
+    "label": "不透明栏"
+  },
+  "appearance.top-bar.background.glassy": {
+    "label": "毛玻璃栏"
+  },
+  "appearance.top-bar.background.clear": {
+    "label": "全透明栏"
+  },
+  "appearance.top-bar.indicators": {
+    "label": "指示器"
+  },
+  "appearance.top-bar.indicators.battery-percentage-on": {
+    "label": "显示电池百分比"
+  },
+  "appearance.top-bar.indicators.battery-percentage-off": {
+    "label": "隐藏电池百分比"
+  },
+  "appearance.top-bar.indicators.clock": {
+    "label": "时钟"
+  },
+  "appearance.top-bar.indicators.clock.sunday-24h": {
+    "label": "星期日 14:30"
+  },
+  "appearance.top-bar.indicators.clock.sunday-12h": {
+    "label": "星期日 下午2:30"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-24h": {
+    "label": "星期日 14:30:05"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-12h": {
+    "label": "星期日 下午2:30:05"
+  },
+  "appearance.top-bar.indicators.clock.time-24h": {
+    "label": "14:30"
+  },
+  "appearance.top-bar.indicators.clock.time-12h": {
+    "label": "下午2:30"
+  },
+  "appearance.top-bar.indicators.clock.date-24h": {
+    "label": "5月3日 周日 14:30"
+  },
+  "appearance.top-bar.indicators.clock.date-12h": {
+    "label": "5月3日 周日 下午2:30"
+  },
+  "appearance.top-bar.indicators.clock.week": {
+    "label": "2026年5月3日 第18周"
+  },
+  "appearance.top-bar.indicators.clock.iso": {
+    "label": "2026-05-03 14:30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-24h": {
+    "label": "14 — 30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-12h": {
+    "label": "下午2 — 30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-date": {
+    "label": "05/03 第18周 '26"
+  },
+  "appearance.top-bar.indicators.clock.stacked-time": {
+    "label": "14 30"
+  },
+  "appearance.windows": {
+    "label": "窗口"
+  },
+  "appearance.windows.glass": {
+    "label": "毛玻璃"
+  },
+  "appearance.windows.aspect": {
+    "label": "单窗口正方形"
+  },
+  "appearance.windows.corners": {
+    "label": "圆角"
+  },
+  "appearance.windows.corners.theme": {
+    "label": "主题圆角"
+  },
+  "appearance.windows.corners.sharp": {
+    "label": "直角"
+  },
+  "appearance.windows.corners.rounded": {
+    "label": "圆角"
+  },
+  "appearance.windows.gaps": {
+    "label": "间距与边框"
+  },
+  "appearance.branding": {
+    "label": "品牌标识"
+  },
+  "appearance.branding.about": {
+    "label": "关于页"
+  },
+  "appearance.branding.screensaver": {
+    "label": "屏幕保护"
+  },
+  "appearance.branding.about.text": {
+    "label": "编辑文本"
+  },
+  "appearance.branding.about.image": {
+    "label": "从图片设置"
+  },
+  "appearance.branding.about.default": {
+    "label": "恢复默认"
+  },
+  "appearance.branding.screensaver.text": {
+    "label": "编辑文本"
+  },
+  "appearance.branding.screensaver.image": {
+    "label": "从图片设置"
+  },
+  "appearance.branding.screensaver.default": {
+    "label": "恢复默认"
+  },
+  "appearance.dock": {
+    "label": "程序坞"
+  },
+  "appearance.dock.autohide": {
+    "label": "自动隐藏"
+  },
+  "appearance.dock.always-on": {
+    "label": "始终显示"
+  },
+  "appearance.dock.position": {
+    "label": "程序坞位置"
+  },
+  "appearance.dock.position.top": {
+    "label": "顶部"
+  },
+  "appearance.dock.position.bottom": {
+    "label": "底部"
+  },
+  "appearance.dock.position.left": {
+    "label": "左侧"
+  },
+  "appearance.dock.position.right": {
+    "label": "右侧"
+  },
+  "appearance.workspace-layout": {
+    "label": "工作区布局"
+  },
+  "appearance.workspace-layout.this": {
+    "label": "当前工作区"
+  },
+  "appearance.workspace-layout.this.dwindle": {
+    "label": "平铺"
+  },
+  "appearance.workspace-layout.this.scrolling": {
+    "label": "滚动"
+  },
+  "appearance.workspace-layout.this.floating": {
+    "label": "浮动"
+  },
+  "appearance.workspace-layout.default": {
+    "label": "默认",
+    "title": "默认工作区布局"
+  },
+  "appearance.workspace-layout.default.dwindle": {
+    "label": "平铺"
+  },
+  "appearance.workspace-layout.default.scrolling": {
+    "label": "滚动"
+  },
+  "appearance.workspace-layout.default.floating": {
+    "label": "浮动"
+  },
+  "appearance.animations": {
+    "label": "动画"
+  },
+  "appearance.top-bar.widgets": {
+    "label": "小组件"
+  },
+  "appearance.retro-palette.catalog": {
+    "label": "目录"
+  },
+  "appearance.dock.enabled": {
+    "label": "启用"
+  },
+  "setup.audio": {
+    "label": "音频"
+  },
+  "setup.network": {
+    "label": "网络"
+  },
+  "setup.bluetooth": {
+    "label": "Bluetooth"
+  },
+  "setup.monitors": {
+    "label": "显示器"
+  },
+  "setup.power": {
+    "label": "电源"
+  },
+  "setup.default": {
+    "label": "默认应用"
+  },
+  "setup.keybindings": {
+    "label": "快捷键"
+  },
+  "setup.autostart": {
+    "label": "自动启动"
+  },
+  "setup.language": {
+    "label": "语言"
+  },
+  "setup.plugin": {
+    "label": "插件"
+  },
+  "setup.plugin.catalog": {
+    "label": "目录"
+  },
+  "setup.plugin.clone": {
+    "label": "克隆插件"
+  },
+  "setup.plugin.remove": {
+    "label": "移除插件"
+  },
+  "setup.interface": {
+    "label": "界面"
+  },
+  "setup.cursor": {
+    "label": "光标"
+  },
+  "setup.idle": {
+    "label": "空闲"
+  },
+  "setup.general": {
+    "label": "电池"
+  },
+  "setup.services": {
+    "label": "服务"
+  },
+  "setup.plugin.manage": {
+    "label": "已安装"
+  },
+  "setup.config": {
+    "label": "编辑配置"
+  },
+  "setup.config.hyprland": {
+    "label": "Hyprland"
+  },
+  "setup.config.shell": {
+    "label": "外壳"
+  },
+  "setup.config.omarchy": {
+    "label": "面板"
+  },
+  "setup.config.menu": {
+    "label": "菜单"
+  },
+  "update.system": {
+    "label": "系统 (Portage)"
+  },
+  "update.pacman": {
+    "label": "系统 (pacman)"
+  },
+  "update.flatpak": {
+    "label": "Flatpak"
+  },
+  "update.bwm": {
+    "label": "BWM"
+  },
+  "update.themes": {
+    "label": "额外主题"
+  },
+  "update.time": {
+    "label": "时间"
+  },
+  "update.timezone": {
+    "label": "时区"
+  },
+  "update.plugins": {
+    "label": "状态栏插件"
+  },
+  "update.process": {
+    "label": "重启"
+  },
+  "update.process.hyprland": {
+    "label": "重载 Hyprland"
+  },
+  "update.process.shell": {
+    "label": "重启状态栏"
+  },
+  "system.screensaver": {
+    "label": "屏幕保护"
+  },
+  "system.lock": {
+    "label": "锁屏"
+  },
+  "system.suspend": {
+    "label": "挂起"
+  },
+  "system.hibernate": {
+    "label": "休眠"
+  },
+  "system.logout": {
+    "label": "注销"
+  },
+  "system.reboot": {
+    "label": "重启"
+  },
+  "system.shutdown": {
+    "label": "关机"
+  }
+}

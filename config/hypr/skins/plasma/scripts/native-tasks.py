@@ -48,7 +48,7 @@ def record(client,active,monitors):
     ident=identity(client);origin=workspace(client)
     if not ident or origin is None or client.get('mapped') is not True:return None
     # Spectacle's region-editor overlays are transient capture surfaces (skipTaskbar in KWin):
-    # exposing them in TasksModel defloats the Breeze panel underneath until Esc closes them.
+    # exposing them in TasksModel defloats the Plasm panel underneath until Esc closes them.
     if client.get('class')=='org.kde.spectacle' and client.get('xdgTag')=='region-editor':return None
     minimized=minimizer.is_minimized(client)
     visible_specials={m.get('specialWorkspace',{}).get('id') for m in monitors if isinstance(m,dict)}
@@ -194,7 +194,7 @@ def action(request,launcher=None):
     if type(expected[1]) is not int or not isinstance(expected[2],str) or not expected[2]:raise ValueError('Invalid task identity')
     if request['action'] in ('new-instance','open-urls'):return launch_application(request,launcher)
     config=Path(os.environ.get('XDG_CONFIG_HOME',Path.home()/'.config'))/'illogical-impulse/config.json'
-    if json.loads(config.read_text()).get('appearance',{}).get('bwmTheme')!='plasma':raise ValueError('Breeze no longer active')
+    if json.loads(config.read_text()).get('appearance',{}).get('bwmTheme')!='plasma':raise ValueError('Plasm no longer active')
     clients=query('clients')
     if not isinstance(clients,list):raise ValueError('Invalid client snapshot')
     matches=[c for c in clients if isinstance(c,dict) and identity(c)==expected and c.get('mapped') is True and workspace(c) is not None]

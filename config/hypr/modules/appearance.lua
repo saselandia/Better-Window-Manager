@@ -152,9 +152,29 @@ hl.config({
 ------------------------------------
 
 -- Cada skin copia las de su escritorio original: default (end-4) las de dots-hyprland,
--- Retro las de Omarchy y Breeze (Kde plasma) las suyas
+-- Retro las de Omarchy y Plasm las suyas. Si una skin de comunidad no trae animations.lua
+-- propio, cae silenciosamente al de default; también busca módulos en ~/.local/share/bwm/skins/<id>/hypr/.
 local anim_skin = (ok_theme and active_theme.name) or "default"
-local ok_anim, anim_err = pcall(require, "skins." .. anim_skin .. ".hypr.animations")
+local user_skin_hypr = (os.getenv("XDG_DATA_HOME") or (os.getenv("HOME") .. "/.local/share")) .. "/bwm/skins/" .. anim_skin .. "/hypr/"
+
+local function load_skin_lua(part_name)
+    local mod = "skins." .. anim_skin .. ".hypr." .. part_name
+    if package.searchpath and package.searchpath(mod, package.path) then
+        return true, pcall(require, mod)
+    end
+    local ext = user_skin_hypr .. part_name .. ".lua"
+    local f = io.open(ext, "r")
+    if f then
+        f:close()
+        return true, pcall(dofile, ext)
+    end
+    return false, true, nil
+end
+
+local anim_found, ok_anim, anim_err = load_skin_lua("animations")
+if not anim_found then
+    ok_anim, anim_err = pcall(require, "skins.default.hypr.animations")
+end
 if not ok_anim then
     local msg = tostring(anim_err):gsub("['\"`$\\]", "")
     os.execute("notify-send -a BWM 'Animaciones de la skin " .. anim_skin .. "' '" .. msg .. "' &")
@@ -328,12 +348,9 @@ hl.config({
 -- (p. ej. las barras de título de los workspaces flotantes de Retro).
 for _, part in ipairs({ { "lock", "Bloqueo" }, { "misc", "Opciones" }, { "kwin", "Configuración de KWin" }, { "rules", "Reglas de ventana" }, { "kwinrules", "Reglas de KWin" }, { "placement", "Colocación de ventanas" },
                        { "workspace-modes", "Modos de workspace" }, { "qconsole", "Consola desplegable" } }) do
-    local mod = "skins." .. anim_skin .. ".hypr." .. part[1]
-    if package.searchpath and package.searchpath(mod, package.path) then
-        local ok_part, part_err = pcall(require, mod)
-        if not ok_part then
-            local msg = tostring(part_err):gsub("['\"`$\\]", "")
-            os.execute("notify-send -a BWM '" .. part[2] .. " de la skin " .. anim_skin .. "' '" .. msg .. "' &")
-        end
+    local found, ok_part, part_err = load_skin_lua(part[1])
+    if found and not ok_part then
+        local msg = tostring(part_err):gsub("['\"`$\\]", "")
+        os.execute("notify-send -a BWM '" .. part[2] .. " de la skin " .. anim_skin .. "' '" .. msg .. "' &")
     end
 end

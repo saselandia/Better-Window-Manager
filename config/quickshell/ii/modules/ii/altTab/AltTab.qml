@@ -1,6 +1,4 @@
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -8,16 +6,29 @@ import Quickshell.Hyprland
 
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
 
 Scope {
     id: root
 
     property bool isOpen: false
+    property bool submapActive: false
     property var windowList: []
     property int selectedIndex: 0
     property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+
+    function enterSubmap() {
+        if (root.submapActive) return;
+        root.submapActive = true;
+        Hyprland.dispatch('hl.dsp.submap("bwm-alttab")');
+    }
+
+    function exitSubmap() {
+        if (!root.submapActive) return;
+        root.submapActive = false;
+        Hyprland.dispatch('hl.dsp.submap("reset")');
+    }
+
+    Component.onDestruction: root.exitSubmap()
 
     Connections {
         target: Hyprland
@@ -214,8 +225,11 @@ Scope {
                 root.focusedScreen = Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0];
                 root.isOpen = true;
                 // Quick tap: Alt was already released, switch straight away
-                if (root.releasedEarly)
+                if (root.releasedEarly) {
                     root.selectAndClose();
+                } else {
+                    root.enterSubmap();
+                }
             }
         }
     }
@@ -224,10 +238,12 @@ Scope {
         console.log("[AltTab] selectAndClose() called, isOpen:", root.isOpen, "selectedIndex:", root.selectedIndex);
         if (root.opening) {
             root.releasedEarly = true;
+            root.exitSubmap();
             return;
         }
         if (root.isOpen) {
             root.isOpen = false;
+            root.exitSubmap();
             altMonitor.running = false;
             if (root.windowList.length > 0 && root.selectedIndex >= 0 && root.selectedIndex < root.windowList.length) {
                 var target = root.windowList[root.selectedIndex];
@@ -235,6 +251,8 @@ Scope {
                     root.focusTarget(target);
                 }
             }
+        } else {
+            root.exitSubmap();
         }
     }
 
@@ -242,6 +260,7 @@ Scope {
         console.log("[AltTab] selectWindow() clicked, index:", index);
         if (root.isOpen) {
             root.isOpen = false;
+            root.exitSubmap();
             altMonitor.running = false;
             if (index >= 0 && index < root.windowList.length) {
                 var target = root.windowList[index];
@@ -253,17 +272,26 @@ Scope {
     }
 
     function closeWindow(address) {
-        const w=root.windowList.find(w=>w.address===address);
-        if(w?.toplevel) w.toplevel.close();
+        const idx = root.windowList.findIndex(w => w.address === address);
+        if (idx < 0) return;
+        const w = root.windowList[idx];
+        if (w?.toplevel) w.toplevel.close();
+        const updated = root.windowList.filter(item => item.address !== address);
+        root.windowList = updated;
+        if (updated.length === 0) {
+            root.cancel();
+        } else if (root.selectedIndex >= updated.length) {
+            root.selectedIndex = updated.length - 1;
+        }
     }
 
     function cancel() {
         console.log("[AltTab] cancel() called");
         root.opening = false;
+        root.exitSubmap();
         if (root.isOpen) {
             root.isOpen = false;
             altMonitor.running = false;
-
         }
     }
 
@@ -303,295 +331,10 @@ Scope {
         }
     }
 
-    PanelWindow {
-        id: panelWindow
-        visible: root.isOpen && !Appearance.isPlasma
-        screen: root.focusedScreen
-
-        WlrLayershell.namespace: "quickshell:altTab"
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        color: "transparent"
-        exclusionMode: ExclusionMode.Ignore
-        exclusiveZone: 0
-
-        anchors {
-            top: true
-            bottom: true
-            left: true
-            right: true
-        }
-
-        // Fondo oscuro que captura clics exteriores para cancelar
-        Rectangle {
-            anchors.fill: parent
-            color: ColorUtils.applyAlpha(Appearance.m3colors.m3scrim, 0.45)
-            opacity: root.isOpen ? 1.0 : 0.0
-
-            Behavior on opacity {
-                NumberAnimation { duration: 140; easing.type: Easing.OutQuad }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: root.cancel()
-            }
-        }
-
-        // Ventana central HUD Material You
-        Rectangle {
-            id: hudCard
-            anchors.centerIn: parent
-            width: Math.min(panelWindow.width * 0.94, Math.max(listView.contentWidth + 56, 440))
-            height: Math.min(panelWindow.height * 0.75, mainColumn.implicitHeight + 48)
-            radius: 24
-            color: ColorUtils.applyAlpha(Appearance.colors.colLayer0Base, 0.96)
-            border.color: Appearance.colors.colLayer0Border
-            border.width: 1.5
-
-            scale: root.isOpen ? 1.0 : 0.94
-            opacity: root.isOpen ? 1.0 : 0.0
-            Behavior on scale {
-                NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
-            }
-            Behavior on opacity {
-                NumberAnimation { duration: 150; easing.type: Easing.OutQuad }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                // Captura clics dentro de la tarjeta para no cerrar accidentalmente
-            }
-
-            ColumnLayout {
-                id: mainColumn
-                anchors.fill: parent
-                anchors.margins: 20
-                spacing: 16
-
-                // Encabezado
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
-
-                    Text {
-                        text: ""
-                        font.family: Appearance.font.family.iconNerd
-                        font.pixelSize: Appearance.font.pixelSize.large
-                        color: Appearance.m3colors.m3primary
-                    }
-
-                    Text {
-                        text: "Alternar ventanas"
-                        font.family: Appearance.font.family.title
-                        font.pixelSize: Appearance.font.pixelSize.large
-                        font.weight: Font.Bold
-                        color: Appearance.m3colors.m3onSurface
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    // Píldora de contador
-                    Rectangle {
-                        height: 24
-                        width: countText.implicitWidth + 16
-                        radius: 12
-                        color: Appearance.colors.colPrimaryContainer
-
-                        Text {
-                            id: countText
-                            anchors.centerIn: parent
-                            text: (root.selectedIndex + 1) + " / " + root.windowList.length
-                            font.family: Appearance.font.family.numbers
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            font.weight: Font.Bold
-                            color: Appearance.m3colors.m3onPrimaryContainer
-                        }
-                    }
-                }
-
-                // Lista horizontal con vistas previas en tiempo real (Screencopy)
-                ListView {
-                    id: listView
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 225
-                    orientation: ListView.Horizontal
-                    spacing: 16
-                    clip: true
-                    model: root.windowList
-                    currentIndex: root.selectedIndex
-
-                    onCurrentIndexChanged: {
-                        positionViewAtIndex(currentIndex, ListView.Contain);
-                    }
-
-                    delegate: Rectangle {
-                        id: card
-                        required property var modelData
-                        required property int index
-
-                        readonly property bool isSelected: (index === root.selectedIndex)
-                        width: 260
-                        height: 225
-                        radius: 18
-
-                        color: isSelected 
-                            ? Appearance.colors.colPrimaryContainer 
-                            : (cardMouse.containsMouse ? Appearance.colors.colLayer1Hover : Appearance.colors.colLayer1Base)
-
-                        border.color: isSelected 
-                            ? Appearance.m3colors.m3primary 
-                            : Appearance.colors.colLayer1
-                        border.width: isSelected ? 2.5 : 1
-
-                        scale: isSelected ? 1.03 : 1.0
-
-                        Behavior on scale {
-                            NumberAnimation { duration: 120; easing.type: Easing.OutQuad }
-                        }
-                        Behavior on color {
-                            ColorAnimation { duration: 100 }
-                        }
-                        Behavior on border.color {
-                            ColorAnimation { duration: 100 }
-                        }
-
-                        MouseArea {
-                            id: cardMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onEntered: root.selectedIndex = index
-                            onClicked: root.selectWindow(index)
-                        }
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 10
-                            spacing: 8
-
-                            // Cabecera de la tarjeta: Icono de app + Nombre de app + Workspace
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-
-                                Image {
-                                    width: 22
-                                    height: 22
-                                    sourceSize: Qt.size(22, 22)
-                                    fillMode: Image.PreserveAspectFit
-                                    source: Quickshell.iconPath(AppSearch.guessIcon(modelData.class), "image-missing")
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: {
-                                        var cls = modelData.class || "";
-                                        if (cls.length > 0) return cls.charAt(0).toUpperCase() + cls.slice(1);
-                                        return "Ventana";
-                                    }
-                                    font.family: Appearance.font.family.title
-                                    font.pixelSize: Appearance.font.pixelSize.smallie
-                                    font.weight: Font.Bold
-                                    elide: Text.ElideRight
-                                    color: card.isSelected 
-                                        ? Appearance.m3colors.m3onPrimaryContainer 
-                                        : Appearance.m3colors.m3onSurface
-                                }
-
-                                Rectangle {
-                                    height: 20
-                                    width: wsText.implicitWidth + 10
-                                    radius: 10
-                                    color: card.isSelected 
-                                        ? ColorUtils.mix(Appearance.m3colors.m3primary, Appearance.m3colors.m3primaryContainer, 0.4)
-                                        : Appearance.colors.colSecondaryContainer
-
-                                    Text {
-                                        id: wsText
-                                        anchors.centerIn: parent
-                                        text: "󰍹 " + (modelData.workspace?.name || modelData.workspace?.id || "1")
-                                        font.family: Appearance.font.family.main
-                                        font.pixelSize: Appearance.font.pixelSize.smallest
-                                        font.weight: Font.DemiBold
-                                        color: card.isSelected 
-                                            ? Appearance.m3colors.m3onPrimaryContainer 
-                                            : Appearance.m3colors.m3onSecondaryContainer
-                                    }
-                                }
-                            }
-
-                            // Área de captura visual en tiempo real (Imagen / Screencopy)
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: 12
-                                clip: true
-                                color: ColorUtils.applyAlpha(Appearance.colors.colLayer0Base, 0.6)
-                                border.color: card.isSelected ? Appearance.m3colors.m3primary : Appearance.colors.colLayer0Border
-                                border.width: 1
-
-                                // Icono grande de respaldo centrado
-                                Image {
-                                    anchors.centerIn: parent
-                                    width: 56
-                                    height: 56
-                                    sourceSize: Qt.size(56, 56)
-                                    fillMode: Image.PreserveAspectFit
-                                    source: Quickshell.iconPath(AppSearch.guessIcon(modelData.class), "image-missing")
-                                    opacity: (screencopy.visible && modelData.toplevel) ? 0.35 : 0.90
-                                }
-
-                                ScreencopyView {
-                                    id: screencopy
-                                    anchors.centerIn: parent
-                                    // This view also exists while Breeze displays its own switcher.
-                                    // Never request captures from the hidden fallback window.
-                                    captureSource: (panelWindow.visible && root.isOpen && modelData.toplevel) ? modelData.toplevel : null
-                                    live: panelWindow.visible
-                                    paintCursor: false
-                                    constraintSize: Qt.size(240, 125)
-                                    visible: panelWindow.visible && (modelData.toplevel != null)
-                                }
-                            }
-
-                            // Título detallado de la pestaña / ventana
-                            Text {
-                                Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                text: modelData.title || ""
-                                font.family: Appearance.font.family.main
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                elide: Text.ElideRight
-                                maximumLineCount: 1
-                                opacity: 0.90
-                                color: card.isSelected 
-                                    ? Appearance.m3colors.m3onPrimaryContainer 
-                                    : Appearance.m3colors.m3onSurfaceVariant
-                            }
-                        }
-                    }
-                }
-
-                // Pie con atajos
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 2
-                    spacing: 6
-
-                    Item { Layout.fillWidth: true }
-
-                    Text {
-                        text: "󰌌  Mantén Alt + pulsa Tab para cambiar  •  Suelta Alt para enfocar"
-                        font.family: Appearance.font.family.main
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.m3colors.m3outline
-                    }
-
-                    Item { Layout.fillWidth: true }
-                }
-            }
-        }
+    Loader {
+        active: !Appearance.isPlasma
+        onActiveChanged: if (active) setSource(Qt.resolvedUrl("ThemedThumbnailGrid.qml"), { controller: root }); else source = ""
+        Component.onCompleted: if (active) setSource(Qt.resolvedUrl("ThemedThumbnailGrid.qml"), { controller: root })
     }
 
     Loader {

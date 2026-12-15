@@ -132,12 +132,22 @@ FocusScope {
                         height: thumbnailGridView.cellHeight
                         focus: GridView.isCurrentItem
                         hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
 
                         Accessible.name: modelData.title
                         Accessible.role: Accessible.ListItem
 
                         onClicked: {
                             tabBox.controller.selectWindow(index);
+                        }
+
+                        KSvg.FrameSvgItem {
+                            anchors.fill: parent
+                            z: -1
+                            imagePath: "widgets/viewitem"
+                            prefix: "hover"
+                            visible: thumbnailGridItem.containsMouse && !thumbnailGridItem.GridView.isCurrentItem
+                            opacity: 0.45
                         }
 
                         ColumnLayout {

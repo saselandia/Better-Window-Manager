@@ -70,7 +70,7 @@ REPO_CONFIG_RETRO_JSON = REPO_DIR / "config" / "illogical-impulse" / "config-ret
 KITTY_COLORS_CONF = CONFIG_DIR / "kitty" / "kitty-colors.conf"
 BTOP_CONF = CONFIG_DIR / "btop" / "btop.conf"
 BTOP_THEME = CONFIG_DIR / "btop" / "themes" / "omarchy.theme"
-SPICETIFY_THEME_DIR = CONFIG_DIR / "spicetify" / "Themes" / "BWM-Omarchy"
+SPICETIFY_THEME_DIR = CONFIG_DIR / "spicetify" / "Themes" / "BWM"
 VSCODIUM_SETTINGS = CONFIG_DIR / "VSCodium" / "User" / "settings.json"
 VSCODIUM_MARKER = "bwm.retroColorCustomizations"
 
@@ -87,10 +87,14 @@ MATUGEN_OVERLAYS = {
 # theme, the BWM Omarchy TUI theme for Vesktop)
 MATUGEN_SKIPPED = {"kitty", "spicetify", "vesktop", "vesktop_quickcss"}
 
-# Vesktop (flatpak and native): one theme file for every skin, so a skin/theme change only
-# rewrites it and Vencord reloads it live; its @name says which style it is
-VESKTOP_DIRS = (HOME / ".var" / "app" / "dev.vencord.Vesktop" / "config" / "vesktop",
-                CONFIG_DIR / "vesktop")
+# Vesktop / Vencord / Equicord (flatpak and native): one theme file for every skin,
+# written in-place (same inode) so Vencord reloads it live without restarting
+VESKTOP_DIRS = (
+    HOME / ".var" / "app" / "dev.vencord.Vesktop" / "config" / "vesktop",
+    CONFIG_DIR / "vesktop",
+    CONFIG_DIR / "Vencord",
+    CONFIG_DIR / "Equicord",
+)
 VESKTOP_THEME = "bwm.theme.css"
 VESKTOP_OLD_THEMES = ("material-you.theme.css",)
 VESKTOP_WATCH_STAMP = HOME / ".local" / "state" / "bwm" / "vesktop-watch-v2"
@@ -492,12 +496,10 @@ def vesktop_quickcss(d: Path):
         _write_in_place(q, VESKTOP_QUICKCSS)
 
 def apply_vesktop(colors: dict):
-    """BWM Omarchy TUI theme for Vesktop: themes/bwm.theme.css, reloaded live by Vencord."""
+    """BWM Omarchy TUI theme for Vesktop/Vencord/Equicord: themes/bwm.theme.css, reloaded live."""
+    import bwm_discord
     content = render_omarchy(_asset("themed", "vesktop.theme.css.tpl"), colors)
-    for d in VESKTOP_DIRS:
-        if d.is_dir():
-            _write_in_place(d / "themes" / VESKTOP_THEME, content)
-            vesktop_quickcss(d)
+    bwm_discord.write_theme(content, client_dirs=VESKTOP_DIRS)
     vesktop_enable_theme()
 
 def _vesktop_settings_need(d: Path):
@@ -567,37 +569,13 @@ def vesktop_enable_theme():
         VESKTOP_WATCH_STAMP.touch()
 
 def apply_spotify(colors: dict):
-    """BWM-Omarchy Spicetify theme; only re-applied (Spotify restart) when something changed."""
-    if not subprocess.run(["sh", "-c", "command -v spicetify"], stdout=subprocess.DEVNULL).returncode == 0:
+    """BWM unified Spicetify theme (Retro TUI style), refreshed live without restarting Spotify."""
+    import bwm_spotify
+    if not bwm_spotify.find_spicetify():
         return
-    s = lambda k: colors[k].lstrip("#")
-    color_ini = f"""[Base]
-text               = {s('foreground')}
-subtext            = {s('dark_foreground')}
-nav-active-text    = {s('accent')}
-main               = {s('background')}
-main-elevated      = {s('lighter_background')}
-sidebar            = {s('background')}
-player             = {s('background')}
-card               = {s('lighter_background')}
-shadow             = {s('darker_background')}
-selected-row       = {s('selection')}
-button             = {s('accent')}
-button-active      = {s('bright_foreground')}
-button-secondary   = {s('foreground')}
-button-disabled    = {s('muted')}
-tab-active         = {s('selection')}
-notification       = {s('accent')}
-notification-error = {s('red')}
-misc               = {s('accent')}
-highlight          = {s('selection')}
-highlight-elevated = {s('lighter_background')}
-"""
-    changed = _write_if_changed(SPICETIFY_THEME_DIR / "color.ini", color_ini)
-    changed |= _write_if_changed(SPICETIFY_THEME_DIR / "user.css", _asset("spicetify", "user.css"))
-    changed |= _set_spicetify_theme("BWM-Omarchy", "Base")
-    if changed:
-        _detached("~/.config/hypr/scripts/reload-spotify.sh")
+    color_ini = bwm_spotify.format_retro_color_ini(colors)
+    if bwm_spotify.prepare_theme_files("retro", color_ini) or not bwm_spotify._config_ready() or not bwm_spotify._xpui_has_theme_js():
+        _detached("~/.config/hypr/scripts/reload-spotify.sh --skin retro --force")
 
 def _spicetify_get(key: str) -> str:
     # Read the ini directly: "spicetify config a b" would *set* a = b
@@ -938,13 +916,19 @@ def apply_color_scheme(mode: str):
 
 OMARCHY_LANGUAGE = CONFIG_DIR / "omarchy" / "language"
 # Languages of Omarchy's shell vendored in quickshell/ii/Commons/omarchy/default/i18n
-OMARCHY_LANGUAGES = ("en", "es-MX")
+OMARCHY_LANGUAGES = ("de", "en", "es-MX", "fr", "he", "id", "it", "ja", "pt-BR", "ru", "tr", "uk", "vi", "zh-CN")
 
 def ensure_omarchy_language():
     """Omarchy's shell (bar panels, menu, dock, OSD...) follows ~/.config/omarchy/language: when the
-    user has not picked one, the session's language (Spanish -> es-MX, Omarchy's Spanish)."""
+    user has not picked one, derive it from BWM's shared language."""
     if OMARCHY_LANGUAGE.exists():
         return
+    try:
+        import bwm_language
+        bwm_language.sync_retro(bwm_language.get_language())
+        return
+    except Exception:
+        pass
     lang = (os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").lower()
     code = "es-MX" if lang.startswith("es") else "en"
     OMARCHY_LANGUAGE.parent.mkdir(parents=True, exist_ok=True)
@@ -1383,11 +1367,6 @@ def restore_non_retro():
     set_btop_theme("matugen")
     restore_vscodium()
     bwm_omarchy_apps.restore_apps()
-    try:
-        if _set_spicetify_theme("MaterialYou", "MaterialYou"):
-            _detached("~/.config/hypr/scripts/reload-spotify.sh")
-    except Exception:
-        pass
 
 
 # ------------------------------------------------------------------------------

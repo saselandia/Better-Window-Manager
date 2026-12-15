@@ -1,0 +1,8 @@
+singleton MenuLanguage 1.0 MenuLanguage.qml
+BwmMascot 1.0 BwmMascot.qml
+CatalogCard 1.0 CatalogCard.qml
+DependencyTable 1.0 DependencyTable.qml
+MenuButton 1.0 MenuButton.qml
+SharedSettings 1.0 SharedSettings.qml
+SkinCard 1.0 SkinCard.qml
+StatusLight 1.0 StatusLight.qml

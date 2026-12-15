@@ -16,7 +16,7 @@ Item {
     readonly property bool reacting: glide.running
     implicitWidth: 136
     implicitHeight: 108
-    Accessible.name: "Mascota de BWM"
+    Accessible.name: MenuLanguage.tr("Mascota de BWM")
     Accessible.role: Accessible.Button
     Accessible.onPressAction: mascot.activate()
     activeFocusOnTab: true

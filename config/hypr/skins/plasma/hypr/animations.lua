@@ -1,4 +1,4 @@
--- Animaciones de Breeze (Kde plasma) — fuente única de verdad (R7, KWin 6.7.5).
+-- Animaciones de Plasm — fuente única de verdad (R7, KWin 6.7.5).
 -- Lo carga modules/appearance.lua sólo con la skin plasma.
 -- Unidades verificadas en libhyprutils 0.56.2: speed = duración en décimas de segundo (1.0 = 100 ms),
 -- directamente proporcional a AnimationDurationFactor (factor = 0 desactiva las animaciones).

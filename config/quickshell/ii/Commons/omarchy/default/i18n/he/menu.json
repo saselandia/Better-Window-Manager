@@ -1,0 +1,513 @@
+{
+  "root": {
+    "label": "מעבר"
+  },
+  "apps": {
+    "label": "יישומים"
+  },
+  "learn": {
+    "label": "למידה"
+  },
+  "trigger": {
+    "label": "פעולות"
+  },
+  "appearance": {
+    "label": "סגנון"
+  },
+  "setup": {
+    "label": "הגדרות"
+  },
+  "update": {
+    "label": "עדכון"
+  },
+  "about": {
+    "label": "אודות"
+  },
+  "system": {
+    "label": "מערכת"
+  },
+  "learn.keybindings": {
+    "label": "קיצורי מקשים"
+  },
+  "learn.bwm": {
+    "label": "BWM"
+  },
+  "learn.omarchy": {
+    "label": "Omarchy"
+  },
+  "learn.hyprland": {
+    "label": "Hyprland"
+  },
+  "learn.quickshell": {
+    "label": "Quickshell"
+  },
+  "learn.gentoo": {
+    "label": "Gentoo"
+  },
+  "learn.arch": {
+    "label": "Arch"
+  },
+  "learn.neovim": {
+    "label": "Neovim"
+  },
+  "learn.bash": {
+    "label": "Bash"
+  },
+  "trigger.calculator": {
+    "label": "מחשבון"
+  },
+  "trigger.reminder": {
+    "label": "תזכורת"
+  },
+  "trigger.reminder.set": {
+    "label": "הגדרת תזכורת"
+  },
+  "trigger.reminder.show": {
+    "label": "הצגת הכול"
+  },
+  "trigger.reminder.clear": {
+    "label": "ניקוי הכול"
+  },
+  "trigger.capture": {
+    "label": "לכידה"
+  },
+  "trigger.capture.screenshot": {
+    "label": "צילום מסך"
+  },
+  "trigger.capture.screenrecord.stop": {
+    "label": "עצירת הקלטה"
+  },
+  "trigger.capture.screenrecord": {
+    "label": "הקלטת מסך"
+  },
+  "trigger.capture.text": {
+    "label": "טקסט (OCR)"
+  },
+  "trigger.capture.qr": {
+    "label": "קוד QR"
+  },
+  "trigger.capture.color": {
+    "label": "צבע"
+  },
+  "trigger.capture.screenrecord.no-audio": {
+    "label": "ללא שמע"
+  },
+  "trigger.capture.screenrecord.desktop-audio": {
+    "label": "עם שמע שולחן העבודה"
+  },
+  "trigger.capture.screenrecord.microphone": {
+    "label": "עם שולחן עבודה + מיקרופון"
+  },
+  "trigger.capture.screenrecord.webcam": {
+    "label": "עם שולחן עבודה + מיקרופון + מצלמת רשת"
+  },
+  "trigger.clipboard-history": {
+    "label": "היסטוריית לוח העריכה"
+  },
+  "trigger.emoji-picker": {
+    "label": "בורר אמוג׳י"
+  },
+  "trigger.toggle": {
+    "label": "מתגים"
+  },
+  "trigger.toggle.dnd": {
+    "label": "נא לא להפריע"
+  },
+  "trigger.toggle.stay-awake": {
+    "label": "הישאר ער"
+  },
+  "trigger.toggle.nightlight": {
+    "label": "תאורת לילה"
+  },
+  "trigger.tests": {
+    "label": "בדיקות"
+  },
+  "trigger.tests.network": {
+    "label": "מהירות רשת"
+  },
+  "trigger.tests.disk": {
+    "label": "מהירות כונן"
+  },
+  "trigger.share-wifi": {
+    "label": "שיתוף Wi-Fi (QR)"
+  },
+  "trigger.console": {
+    "label": "מסוף נפתח"
+  },
+  "trigger.transcode": {
+    "label": "המרת קידוד"
+  },
+  "trigger.share": {
+    "label": "שיתוף"
+  },
+  "trigger.share.clipboard": {
+    "label": "לוח העריכה"
+  },
+  "trigger.share.file": {
+    "label": "קובץ"
+  },
+  "trigger.share.folder": {
+    "label": "תיקייה"
+  },
+  "trigger.share.receive": {
+    "label": "קבלה"
+  },
+  "appearance.theme": {
+    "label": "סגנון"
+  },
+  "appearance.theme.retro": {
+    "label": "Retro"
+  },
+  "appearance.theme.default": {
+    "label": "default (end-4)"
+  },
+  "appearance.theme.plasma": {
+    "label": "Plasm"
+  },
+  "appearance.retro-palette": {
+    "label": "ערכות נושא"
+  },
+  "appearance.retro-palette.gallery": {
+    "label": "בחירת ערכת נושא"
+  },
+  "appearance.background": {
+    "label": "רקע"
+  },
+  "appearance.background-intros": {
+    "label": "אנימציות כניסה לרקע"
+  },
+  "appearance.font": {
+    "label": "גופן"
+  },
+  "appearance.top-bar": {
+    "label": "סרגל"
+  },
+  "appearance.top-bar.hide": {
+    "label": "הסתרת סרגל"
+  },
+  "appearance.top-bar.show": {
+    "label": "הצגת סרגל"
+  },
+  "appearance.top-bar.position": {
+    "label": "מיקום"
+  },
+  "appearance.top-bar.position.top": {
+    "label": "סרגל עליון"
+  },
+  "appearance.top-bar.position.bottom": {
+    "label": "סרגל תחתון"
+  },
+  "appearance.top-bar.position.left": {
+    "label": "סרגל שמאלי"
+  },
+  "appearance.top-bar.position.right": {
+    "label": "סרגל ימני"
+  },
+  "appearance.top-bar.background": {
+    "label": "רקע"
+  },
+  "appearance.top-bar.background.opaque": {
+    "label": "סרגל אטום"
+  },
+  "appearance.top-bar.background.glassy": {
+    "label": "סרגל זכוכיתי"
+  },
+  "appearance.top-bar.background.clear": {
+    "label": "סרגל שקוף"
+  },
+  "appearance.top-bar.indicators": {
+    "label": "מחוונים"
+  },
+  "appearance.top-bar.indicators.battery-percentage-on": {
+    "label": "הצגת % סוללה"
+  },
+  "appearance.top-bar.indicators.battery-percentage-off": {
+    "label": "הסתרת % סוללה"
+  },
+  "appearance.top-bar.indicators.clock": {
+    "label": "שעון"
+  },
+  "appearance.top-bar.indicators.clock.sunday-24h": {
+    "label": "יום ראשון 14:30"
+  },
+  "appearance.top-bar.indicators.clock.sunday-12h": {
+    "label": "יום ראשון 2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-24h": {
+    "label": "יום ראשון 14:30:05"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-12h": {
+    "label": "יום ראשון 2:30:05 PM"
+  },
+  "appearance.top-bar.indicators.clock.time-24h": {
+    "label": "14:30"
+  },
+  "appearance.top-bar.indicators.clock.time-12h": {
+    "label": "2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.date-24h": {
+    "label": "א׳ 3 במאי 14:30"
+  },
+  "appearance.top-bar.indicators.clock.date-12h": {
+    "label": "א׳ 3 במאי 2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.week": {
+    "label": "3 במאי שבוע 18 2026"
+  },
+  "appearance.top-bar.indicators.clock.iso": {
+    "label": "2026-05-03 14:30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-24h": {
+    "label": "14 — 30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-12h": {
+    "label": "2 — 30 PM"
+  },
+  "appearance.top-bar.indicators.clock.stacked-date": {
+    "label": "03 במאי ש׳18 '26"
+  },
+  "appearance.top-bar.indicators.clock.stacked-time": {
+    "label": "14 30"
+  },
+  "appearance.windows": {
+    "label": "חלונות"
+  },
+  "appearance.windows.glass": {
+    "label": "זכוכית"
+  },
+  "appearance.windows.aspect": {
+    "label": "חלון יחיד מרובע"
+  },
+  "appearance.windows.corners": {
+    "label": "פינות"
+  },
+  "appearance.windows.corners.theme": {
+    "label": "פינות ערכת הנושא"
+  },
+  "appearance.windows.corners.sharp": {
+    "label": "פינות חדות"
+  },
+  "appearance.windows.corners.rounded": {
+    "label": "פינות מעוגלות"
+  },
+  "appearance.windows.gaps": {
+    "label": "מרווחים וגבולות"
+  },
+  "appearance.branding": {
+    "label": "מיתוג"
+  },
+  "appearance.branding.about": {
+    "label": "אודות"
+  },
+  "appearance.branding.screensaver": {
+    "label": "שומר מסך"
+  },
+  "appearance.branding.about.text": {
+    "label": "עריכת טקסט"
+  },
+  "appearance.branding.about.image": {
+    "label": "מתמונה"
+  },
+  "appearance.branding.about.default": {
+    "label": "איפוס לברירת מחדל"
+  },
+  "appearance.branding.screensaver.text": {
+    "label": "עריכת טקסט"
+  },
+  "appearance.branding.screensaver.image": {
+    "label": "מתמונה"
+  },
+  "appearance.branding.screensaver.default": {
+    "label": "איפוס לברירת מחדל"
+  },
+  "appearance.dock": {
+    "label": "מעגן"
+  },
+  "appearance.dock.autohide": {
+    "label": "הסתרה אוטומטית"
+  },
+  "appearance.dock.always-on": {
+    "label": "הצגה תמידית"
+  },
+  "appearance.dock.position": {
+    "label": "מיקום המעגן"
+  },
+  "appearance.dock.position.top": {
+    "label": "למעלה"
+  },
+  "appearance.dock.position.bottom": {
+    "label": "למטה"
+  },
+  "appearance.dock.position.left": {
+    "label": "שמאל"
+  },
+  "appearance.dock.position.right": {
+    "label": "ימין"
+  },
+  "appearance.workspace-layout": {
+    "label": "פריסת מרחב עבודה"
+  },
+  "appearance.workspace-layout.this": {
+    "label": "מרחב עבודה זה"
+  },
+  "appearance.workspace-layout.this.dwindle": {
+    "label": "ריצוף"
+  },
+  "appearance.workspace-layout.this.scrolling": {
+    "label": "גלילה"
+  },
+  "appearance.workspace-layout.this.floating": {
+    "label": "צף"
+  },
+  "appearance.workspace-layout.default": {
+    "label": "ברירת מחדל",
+    "title": "פריסת מרחב עבודה כברירת מחדל"
+  },
+  "appearance.workspace-layout.default.dwindle": {
+    "label": "ריצוף"
+  },
+  "appearance.workspace-layout.default.scrolling": {
+    "label": "גלילה"
+  },
+  "appearance.workspace-layout.default.floating": {
+    "label": "צף"
+  },
+  "appearance.animations": {
+    "label": "אנימציות"
+  },
+  "appearance.top-bar.widgets": {
+    "label": "ווידג׳טים"
+  },
+  "appearance.retro-palette.catalog": {
+    "label": "קטלוג"
+  },
+  "appearance.dock.enabled": {
+    "label": "הפעלה"
+  },
+  "setup.audio": {
+    "label": "שמע"
+  },
+  "setup.network": {
+    "label": "רשת"
+  },
+  "setup.bluetooth": {
+    "label": "Bluetooth"
+  },
+  "setup.monitors": {
+    "label": "צגים"
+  },
+  "setup.power": {
+    "label": "צריכת חשמל"
+  },
+  "setup.default": {
+    "label": "יישומי ברירת מחדל"
+  },
+  "setup.keybindings": {
+    "label": "קיצורי מקשים"
+  },
+  "setup.autostart": {
+    "label": "הפעלה אוטומטית"
+  },
+  "setup.language": {
+    "label": "שפה"
+  },
+  "setup.plugin": {
+    "label": "תוספים"
+  },
+  "setup.plugin.catalog": {
+    "label": "קטלוג"
+  },
+  "setup.plugin.clone": {
+    "label": "שכפול תוסף"
+  },
+  "setup.plugin.remove": {
+    "label": "הסרת תוסף"
+  },
+  "setup.interface": {
+    "label": "ממשק"
+  },
+  "setup.cursor": {
+    "label": "סמן"
+  },
+  "setup.idle": {
+    "label": "חוסר פעילות"
+  },
+  "setup.general": {
+    "label": "סוללה"
+  },
+  "setup.services": {
+    "label": "שירותים"
+  },
+  "setup.plugin.manage": {
+    "label": "מותקנים"
+  },
+  "setup.config": {
+    "label": "עריכת תצורה"
+  },
+  "setup.config.hyprland": {
+    "label": "Hyprland"
+  },
+  "setup.config.shell": {
+    "label": "מעטפת"
+  },
+  "setup.config.omarchy": {
+    "label": "לוחות"
+  },
+  "setup.config.menu": {
+    "label": "תפריט"
+  },
+  "update.system": {
+    "label": "מערכת (Portage)"
+  },
+  "update.pacman": {
+    "label": "מערכת (pacman)"
+  },
+  "update.flatpak": {
+    "label": "Flatpak"
+  },
+  "update.bwm": {
+    "label": "BWM"
+  },
+  "update.themes": {
+    "label": "ערכות נושא נוספות"
+  },
+  "update.time": {
+    "label": "שעה"
+  },
+  "update.timezone": {
+    "label": "אזור זמן"
+  },
+  "update.plugins": {
+    "label": "תוספי סרגל"
+  },
+  "update.process": {
+    "label": "הפעלה מחדש"
+  },
+  "update.process.hyprland": {
+    "label": "טעינת Hyprland מחדש"
+  },
+  "update.process.shell": {
+    "label": "הפעלת הסרגל מחדש"
+  },
+  "system.screensaver": {
+    "label": "שומר מסך"
+  },
+  "system.lock": {
+    "label": "נעילה"
+  },
+  "system.suspend": {
+    "label": "השהיה"
+  },
+  "system.hibernate": {
+    "label": "מצב שינה"
+  },
+  "system.logout": {
+    "label": "התנתקות"
+  },
+  "system.reboot": {
+    "label": "הפעלה מחדש"
+  },
+  "system.shutdown": {
+    "label": "כיבוי"
+  }
+}

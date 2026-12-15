@@ -1,0 +1,513 @@
+{
+  "root": {
+    "label": "Перейти"
+  },
+  "apps": {
+    "label": "Програми"
+  },
+  "learn": {
+    "label": "Навчання"
+  },
+  "trigger": {
+    "label": "Дії"
+  },
+  "appearance": {
+    "label": "Стиль"
+  },
+  "setup": {
+    "label": "Налаштування"
+  },
+  "update": {
+    "label": "Оновлення"
+  },
+  "about": {
+    "label": "Про систему"
+  },
+  "system": {
+    "label": "Система"
+  },
+  "learn.keybindings": {
+    "label": "Комбінації клавіш"
+  },
+  "learn.bwm": {
+    "label": "BWM"
+  },
+  "learn.omarchy": {
+    "label": "Omarchy"
+  },
+  "learn.hyprland": {
+    "label": "Hyprland"
+  },
+  "learn.quickshell": {
+    "label": "Quickshell"
+  },
+  "learn.gentoo": {
+    "label": "Gentoo"
+  },
+  "learn.arch": {
+    "label": "Arch"
+  },
+  "learn.neovim": {
+    "label": "Neovim"
+  },
+  "learn.bash": {
+    "label": "Bash"
+  },
+  "trigger.calculator": {
+    "label": "Калькулятор"
+  },
+  "trigger.reminder": {
+    "label": "Нагадування"
+  },
+  "trigger.reminder.set": {
+    "label": "Створити"
+  },
+  "trigger.reminder.show": {
+    "label": "Показати всі"
+  },
+  "trigger.reminder.clear": {
+    "label": "Очистити всі"
+  },
+  "trigger.capture": {
+    "label": "Захоплення"
+  },
+  "trigger.capture.screenshot": {
+    "label": "Знімок екрана"
+  },
+  "trigger.capture.screenrecord.stop": {
+    "label": "Зупинити запис"
+  },
+  "trigger.capture.screenrecord": {
+    "label": "Запис екрана"
+  },
+  "trigger.capture.text": {
+    "label": "Текст (OCR)"
+  },
+  "trigger.capture.qr": {
+    "label": "QR-код"
+  },
+  "trigger.capture.color": {
+    "label": "Колір"
+  },
+  "trigger.capture.screenrecord.no-audio": {
+    "label": "Без звуку"
+  },
+  "trigger.capture.screenrecord.desktop-audio": {
+    "label": "Зі звуком системи"
+  },
+  "trigger.capture.screenrecord.microphone": {
+    "label": "Система + мікрофон"
+  },
+  "trigger.capture.screenrecord.webcam": {
+    "label": "Система + мікрофон + вебкамера"
+  },
+  "trigger.clipboard-history": {
+    "label": "Історія буфера обміну"
+  },
+  "trigger.emoji-picker": {
+    "label": "Вибір емодзі"
+  },
+  "trigger.toggle": {
+    "label": "Перемикачі"
+  },
+  "trigger.toggle.dnd": {
+    "label": "Не турбувати"
+  },
+  "trigger.toggle.stay-awake": {
+    "label": "Не засинати"
+  },
+  "trigger.toggle.nightlight": {
+    "label": "Нічне світло"
+  },
+  "trigger.tests": {
+    "label": "Тести"
+  },
+  "trigger.tests.network": {
+    "label": "Швидкість мережі"
+  },
+  "trigger.tests.disk": {
+    "label": "Швидкість диска"
+  },
+  "trigger.share-wifi": {
+    "label": "Поділитися Wi-Fi (QR)"
+  },
+  "trigger.console": {
+    "label": "Випадаюча консоль"
+  },
+  "trigger.transcode": {
+    "label": "Перекодування"
+  },
+  "trigger.share": {
+    "label": "Поділитися"
+  },
+  "trigger.share.clipboard": {
+    "label": "Буфер обміну"
+  },
+  "trigger.share.file": {
+    "label": "Файл"
+  },
+  "trigger.share.folder": {
+    "label": "Тека"
+  },
+  "trigger.share.receive": {
+    "label": "Отримати"
+  },
+  "appearance.theme": {
+    "label": "Стиль"
+  },
+  "appearance.theme.retro": {
+    "label": "Retro"
+  },
+  "appearance.theme.default": {
+    "label": "default (end-4)"
+  },
+  "appearance.theme.plasma": {
+    "label": "Plasm"
+  },
+  "appearance.retro-palette": {
+    "label": "Теми"
+  },
+  "appearance.retro-palette.gallery": {
+    "label": "Обрати тему"
+  },
+  "appearance.background": {
+    "label": "Тло"
+  },
+  "appearance.background-intros": {
+    "label": "Фонові заставки"
+  },
+  "appearance.font": {
+    "label": "Шрифт"
+  },
+  "appearance.top-bar": {
+    "label": "Панель"
+  },
+  "appearance.top-bar.hide": {
+    "label": "Сховати панель"
+  },
+  "appearance.top-bar.show": {
+    "label": "Показати панель"
+  },
+  "appearance.top-bar.position": {
+    "label": "Розташування"
+  },
+  "appearance.top-bar.position.top": {
+    "label": "Панель угорі"
+  },
+  "appearance.top-bar.position.bottom": {
+    "label": "Панель унизу"
+  },
+  "appearance.top-bar.position.left": {
+    "label": "Панель ліворуч"
+  },
+  "appearance.top-bar.position.right": {
+    "label": "Панель праворуч"
+  },
+  "appearance.top-bar.background": {
+    "label": "Тло"
+  },
+  "appearance.top-bar.background.opaque": {
+    "label": "Непрозора панель"
+  },
+  "appearance.top-bar.background.glassy": {
+    "label": "Скляна панель"
+  },
+  "appearance.top-bar.background.clear": {
+    "label": "Прозора панель"
+  },
+  "appearance.top-bar.indicators": {
+    "label": "Індикатори"
+  },
+  "appearance.top-bar.indicators.battery-percentage-on": {
+    "label": "Показати % батареї"
+  },
+  "appearance.top-bar.indicators.battery-percentage-off": {
+    "label": "Сховати % батареї"
+  },
+  "appearance.top-bar.indicators.clock": {
+    "label": "Годинник"
+  },
+  "appearance.top-bar.indicators.clock.sunday-24h": {
+    "label": "Неділя 14:30"
+  },
+  "appearance.top-bar.indicators.clock.sunday-12h": {
+    "label": "Неділя 2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-24h": {
+    "label": "Неділя 14:30:05"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-12h": {
+    "label": "Неділя 2:30:05 PM"
+  },
+  "appearance.top-bar.indicators.clock.time-24h": {
+    "label": "14:30"
+  },
+  "appearance.top-bar.indicators.clock.time-12h": {
+    "label": "2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.date-24h": {
+    "label": "Нд 3 тра 14:30"
+  },
+  "appearance.top-bar.indicators.clock.date-12h": {
+    "label": "Нд 3 тра 2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.week": {
+    "label": "3 тра Т18 2026"
+  },
+  "appearance.top-bar.indicators.clock.iso": {
+    "label": "2026-05-03 14:30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-24h": {
+    "label": "14 — 30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-12h": {
+    "label": "2 — 30 PM"
+  },
+  "appearance.top-bar.indicators.clock.stacked-date": {
+    "label": "03 тра Т18 '26"
+  },
+  "appearance.top-bar.indicators.clock.stacked-time": {
+    "label": "14 30"
+  },
+  "appearance.windows": {
+    "label": "Вікна"
+  },
+  "appearance.windows.glass": {
+    "label": "Glass"
+  },
+  "appearance.windows.aspect": {
+    "label": "Квадратне одиночне вікно"
+  },
+  "appearance.windows.corners": {
+    "label": "Кути"
+  },
+  "appearance.windows.corners.theme": {
+    "label": "Кути теми"
+  },
+  "appearance.windows.corners.sharp": {
+    "label": "Гострі кути"
+  },
+  "appearance.windows.corners.rounded": {
+    "label": "Заокруглені кути"
+  },
+  "appearance.windows.gaps": {
+    "label": "Відступи та рамки"
+  },
+  "appearance.branding": {
+    "label": "Брендинг"
+  },
+  "appearance.branding.about": {
+    "label": "Про систему"
+  },
+  "appearance.branding.screensaver": {
+    "label": "Заставка"
+  },
+  "appearance.branding.about.text": {
+    "label": "Змінити текст"
+  },
+  "appearance.branding.about.image": {
+    "label": "Із зображення"
+  },
+  "appearance.branding.about.default": {
+    "label": "Скинути за замовчуванням"
+  },
+  "appearance.branding.screensaver.text": {
+    "label": "Змінити текст"
+  },
+  "appearance.branding.screensaver.image": {
+    "label": "Із зображення"
+  },
+  "appearance.branding.screensaver.default": {
+    "label": "Скинути за замовчуванням"
+  },
+  "appearance.dock": {
+    "label": "Док"
+  },
+  "appearance.dock.autohide": {
+    "label": "Автоприховування"
+  },
+  "appearance.dock.always-on": {
+    "label": "Завжди показувати"
+  },
+  "appearance.dock.position": {
+    "label": "Розташування дока"
+  },
+  "appearance.dock.position.top": {
+    "label": "Угорі"
+  },
+  "appearance.dock.position.bottom": {
+    "label": "Унизу"
+  },
+  "appearance.dock.position.left": {
+    "label": "Ліворуч"
+  },
+  "appearance.dock.position.right": {
+    "label": "Праворуч"
+  },
+  "appearance.workspace-layout": {
+    "label": "Макет робочих просторів"
+  },
+  "appearance.workspace-layout.this": {
+    "label": "Цей робочий простір"
+  },
+  "appearance.workspace-layout.this.dwindle": {
+    "label": "Плитковий"
+  },
+  "appearance.workspace-layout.this.scrolling": {
+    "label": "Прокручування"
+  },
+  "appearance.workspace-layout.this.floating": {
+    "label": "Плавучий"
+  },
+  "appearance.workspace-layout.default": {
+    "label": "За замовчуванням",
+    "title": "Типовий макет робочих просторів"
+  },
+  "appearance.workspace-layout.default.dwindle": {
+    "label": "Плитковий"
+  },
+  "appearance.workspace-layout.default.scrolling": {
+    "label": "Прокручування"
+  },
+  "appearance.workspace-layout.default.floating": {
+    "label": "Плавучий"
+  },
+  "appearance.animations": {
+    "label": "Анімації"
+  },
+  "appearance.top-bar.widgets": {
+    "label": "Віджети"
+  },
+  "appearance.retro-palette.catalog": {
+    "label": "Каталог"
+  },
+  "appearance.dock.enabled": {
+    "label": "Увімкнути"
+  },
+  "setup.audio": {
+    "label": "Звук"
+  },
+  "setup.network": {
+    "label": "Мережа"
+  },
+  "setup.bluetooth": {
+    "label": "Bluetooth"
+  },
+  "setup.monitors": {
+    "label": "Дисплеї"
+  },
+  "setup.power": {
+    "label": "Живлення"
+  },
+  "setup.default": {
+    "label": "Типові програми"
+  },
+  "setup.keybindings": {
+    "label": "Комбінації клавіш"
+  },
+  "setup.autostart": {
+    "label": "Автозапуск"
+  },
+  "setup.language": {
+    "label": "Мова"
+  },
+  "setup.plugin": {
+    "label": "Плагіни"
+  },
+  "setup.plugin.catalog": {
+    "label": "Каталог"
+  },
+  "setup.plugin.clone": {
+    "label": "Клонувати плагін"
+  },
+  "setup.plugin.remove": {
+    "label": "Видалити плагін"
+  },
+  "setup.interface": {
+    "label": "Інтерфейс"
+  },
+  "setup.cursor": {
+    "label": "Курсор"
+  },
+  "setup.idle": {
+    "label": "Очікування"
+  },
+  "setup.general": {
+    "label": "Батарея"
+  },
+  "setup.services": {
+    "label": "Служби"
+  },
+  "setup.plugin.manage": {
+    "label": "Встановлені"
+  },
+  "setup.config": {
+    "label": "Редагувати конфігурацію"
+  },
+  "setup.config.hyprland": {
+    "label": "Hyprland"
+  },
+  "setup.config.shell": {
+    "label": "Оболонка"
+  },
+  "setup.config.omarchy": {
+    "label": "Панелі"
+  },
+  "setup.config.menu": {
+    "label": "Меню"
+  },
+  "update.system": {
+    "label": "Система (Portage)"
+  },
+  "update.pacman": {
+    "label": "Система (pacman)"
+  },
+  "update.flatpak": {
+    "label": "Flatpak"
+  },
+  "update.bwm": {
+    "label": "BWM"
+  },
+  "update.themes": {
+    "label": "Додаткові теми"
+  },
+  "update.time": {
+    "label": "Час"
+  },
+  "update.timezone": {
+    "label": "Часовий пояс"
+  },
+  "update.plugins": {
+    "label": "Плагіни панелі"
+  },
+  "update.process": {
+    "label": "Перезапуск"
+  },
+  "update.process.hyprland": {
+    "label": "Перезавантажити Hyprland"
+  },
+  "update.process.shell": {
+    "label": "Перезапустити панель"
+  },
+  "system.screensaver": {
+    "label": "Заставка"
+  },
+  "system.lock": {
+    "label": "Блокування"
+  },
+  "system.suspend": {
+    "label": "Сон"
+  },
+  "system.hibernate": {
+    "label": "Гібернація"
+  },
+  "system.logout": {
+    "label": "Вийти"
+  },
+  "system.reboot": {
+    "label": "Перезавантаження"
+  },
+  "system.shutdown": {
+    "label": "Вимкнення"
+  }
+}

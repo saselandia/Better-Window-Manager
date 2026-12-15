@@ -8,7 +8,10 @@
 #   bwm check [--skin ID]    requisitos del núcleo y de las skins, con comandos para tu distro
 #   bwm skins                skins instaladas (verde = requisitos completos)
 #   bwm skin [ID]            skin activa, o cambia a otra
+#   bwm skin-new RUTA        crea una skin de comunidad en una carpeta nueva
+#   bwm skin-validate RUTA   valida su manifiesto y archivos locales
 #   bwm menu [--tui|--open]  BWMenu visual; --tui conserva el rescate sin Quickshell
+#   bwm language [get|list|set ID]  idioma de la interfaz
 #   bwm version              revisión instalada de BWM
 #
 # Funciona desde el checkout aunque la instalación no haya terminado.
@@ -73,6 +76,10 @@ case "$cmd" in
         esac
         ;;
     check) exec python3 "$SCRIPTS/bwm-requirements.py" check "$@" ;;
+    language)
+        [[ $# -gt 0 ]] || set -- get
+        exec python3 "$SCRIPTS/bwm-language.py" "$@"
+        ;;
     menu)
         if [[ $# -eq 0 && -n "${WAYLAND_DISPLAY:-}" ]]; then
             exec python3 "$SCRIPTS/bwm-menu.py" --open
@@ -87,6 +94,7 @@ from bwm_versions import bwm_version
 print("BWM " + bwm_version(sys.argv[2]))
 EOF
         ;;
+    skin-new|skin-validate) exec python3 "$SCRIPTS/bwm-skin-author.py" "${cmd#skin-}" "$@" ;;
     skins) exec python3 "$SCRIPTS/bwm-requirements.py" skins "$@" ;;
     skin)
         if [[ $# -eq 0 ]]; then
@@ -101,7 +109,7 @@ EOF
         exec python3 "$SCRIPTS/bwm-theme-manager.py" set "$1"
         ;;
     -h|--help|help)
-        sed -n '3,14p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'
+        sed -n '3,/^# Funciona/p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'
         ;;
     *)
         echo "Orden desconocida: $cmd (bwm help)" >&2

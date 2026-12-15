@@ -12,7 +12,7 @@ config/hypr/skins/
 ├── _template/skin.json  ← plantilla comentada para empezar una skin nueva
 ├── default/skin.json    ← default (end-4)   · ventanas: tiling
 ├── retro/skin.json      ← Retro (Omarchy 4)                     · ventanas: tiling
-└── plasma/skin.json     ← Breeze (Kde plasma)                          · ventanas: traditional
+└── plasma/skin.json     ← Plasm                          · ventanas: traditional
 ```
 
 Las skins de la comunidad van en `~/.local/share/bwm/skins/<id>/skin.json` (mismo formato). Las
@@ -25,7 +25,7 @@ Lo primero que decide una skin es cómo gestiona las ventanas:
 | `"windows"` | Qué es | Ejemplos |
 | :--- | :--- | :--- |
 | `"tiling"` | **Mosaico**: las ventanas se reparten la pantalla sin solaparse | default (end-4), Retro (Hyprland, i3, Sway, Omarchy) |
-| `"traditional"` | **WM tradicional**: cada ventana flota con su barra de título y se solapan | Breeze (Kde plasma) (Windows, macOS, GNOME) |
+| `"traditional"` | **WM tradicional**: cada ventana flota con su barra de título y se solapan | Plasm (Windows, macOS, GNOME) |
 
 Una skin `"traditional"` añade su bloque `"traditional"`:
 
@@ -56,7 +56,7 @@ tradicionales pueden reutilizarlo con su autoridad de marcos/interacción. Véas
 | `id`, `name`, `imitates`, `upstream`, `description`, `preview` | Identidad: qué escritorio reproduce, enlace al original y captura (`assets/skin-previews/`) |
 | `windows` (+ `traditional`) | Mosaico o WM tradicional (arriba) |
 | `palette` | Motor de colores: `matugen` (dinámico desde el fondo), `omarchy` (`colors.toml` de Omarchy) o `breeze` (paleta fija de KDE) |
-| `notifications` | Dueño de `org.freedesktop.Notifications`: `"swaync"` (por defecto; default) o `"shell"` (el servidor de Quickshell: avisos de Plasma en Breeze, de Omarchy en Retro). El gestor cierra o arranca swaync al cambiar de skin |
+| `notifications` | Dueño de `org.freedesktop.Notifications`: `"swaync"` (por defecto; default) o `"shell"` (el servidor de Quickshell: avisos de Plasma en Plasm, de Omarchy en Retro). El gestor cierra o arranca swaync al cambiar de skin |
 | `fileManager` | `.desktop` del gestor de archivos de la skin cuando Ajustes → Aplicaciones predeterminadas está en modo «Según la skin» (por defecto `org.kde.dolphin.desktop`; en Retro `org.gnome.Nautilus.desktop`) |
 | `defaultTheme`, `themes` | Tema por defecto (dinámico/estático), temas incluidos y qué temas del original acepta |
 | `look` | Fondo por defecto (de `~/Pictures/Wallpapers`), redondeo, borde, huecos del mosaico, btop |
@@ -70,6 +70,10 @@ tradicionales pueden reutilizarlo con su autoridad de marcos/interacción. Véas
 | `requires`, `recommends`, `catalog` | Requisitos (ids del catálogo de `requirements.json`, o propios en `catalog`) |
 
 ## Crear una skin, paso a paso
+
+Para una skin de comunidad empieza por el [taller de creación](../../../docs/CREAR_SKIN.md).
+`bwm skin-new` rellena esta plantilla y `bwm skin-validate` comprueba el paquete local.
+Los pasos siguientes describen la integración de módulos en el **checkout de BWM**.
 
 1. Copia `_template/` a `<tu-id>/` y rellena `skin.json`. Empieza por `windows`.
 2. Elige `palette` según el ecosistema de temas del escritorio que imitas: la finalidad de BWM es

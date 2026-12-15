@@ -1,5 +1,5 @@
 -- -----------------------------------------------------
--- Colocación de ventanas nuevas de Breeze (Kde plasma), como «Mínimo solapamiento» (Smart), la
+-- Colocación de ventanas nuevas de Plasm, como «Mínimo solapamiento» (Smart), la
 -- política de KWin: una ventana nueva va al hueco libre del escritorio en vez de encima de otra.
 -- La carga modules/appearance.lua sólo en esta skin.
 --

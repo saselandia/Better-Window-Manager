@@ -132,7 +132,7 @@ Cómo funciona el modo flotante (Hyprland no tiene un layout flotante, así que 
 * El dock de Omarchy aparece en los workspaces flotantes (#15263; BWM ya lo imita con un shim que llama
   «flotante» a un workspace sin ventanas en mosaico).
 
-**Frente a Breeze (Kde plasma) de BWM:** BWM decide el modo por skin (`"windows": "traditional"` en
+**Frente a Plasm de BWM:** BWM decide el modo por skin (`"windows": "traditional"` en
 `skin.json`, todo flota en Plasma) y Omarchy por workspace dentro de la misma skin. El plugin de Omarchy y
 el `hyprbars-plasma` de BWM son dos forks de hyprbars **con el mismo nombre de plugin**: no pueden estar
 cargados a la vez. El de BWM ya tiene detección de CSD, iconos Breeze, snapping con previsualización y

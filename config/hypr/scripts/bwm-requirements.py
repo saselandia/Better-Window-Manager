@@ -2,7 +2,7 @@
 """Comprueba los requisitos de BWM y de cada skin, y dice cómo instalar lo que falta.
 
 Los requisitos viven en config/hypr/skins/: requirements.json (núcleo + catálogo) y un
-<id>.json por skin. Lo usan install.sh (sale si falta algo), el comando `bwm` y la
+<id>/skin.json por skin. Lo usan install.sh (sale si falta algo), el comando `bwm` y la
 bienvenida (bwmWelcome.qml, con --json).
 
   bwm-requirements.py check [--skin ID]... [--json] [--pre-install] [--distro FAMILIA]
@@ -108,6 +108,7 @@ def qt_dirs(kind: str) -> list[Path]:
             value = run([tool, "-query", query]).strip().splitlines()
             if value and value[0].startswith("/"):
                 dirs.append(Path(value[0]))
+                break
     for base in ("/usr/lib64/qt6", "/usr/lib/qt6", "/usr/lib/x86_64-linux-gnu/qt6",
                  "/usr/lib/aarch64-linux-gnu/qt6", "/run/current-system/sw/lib/qt-6"):
         dirs.append(Path(base) / kind)
@@ -126,8 +127,11 @@ def running_hyprland_commit() -> str:
 
 # ── Comprobaciones ───────────────────────────────────────────────────────────
 
-def check_requirement(spec: dict, catalog: dict) -> tuple[str, str]:
+def check_requirement(spec: dict, catalog: dict, probes=None) -> tuple[str, str]:
     """(estado, detalle) de un requisito."""
+    # La caché dura un informe. Actualizar vuelve a consultar el sistema.
+    if probes is None:
+        probes = {}
     check = spec.get("check", {})
     kind = check.get("type")
     if kind == "cmd" and check.get("groups"):  # vale cualquier grupo completo (p. ej. swww o awww)
@@ -183,12 +187,16 @@ def check_requirement(spec: dict, catalog: dict) -> tuple[str, str]:
     if kind == "pymodule":
         return (OK, "") if importlib.util.find_spec(check["module"]) else (MISSING, f"python3 no encuentra {check['module']}")
     if kind == "qml":
-        for base in qt_dirs("qml"):
+        if "qml" not in probes:
+            probes["qml"] = qt_dirs("qml")
+        for base in probes["qml"]:
             if (base / check["module"] / "qmldir").is_file():
                 return OK, str(base / check["module"])
         return MISSING, f"no está el módulo QML {check['module'].replace('/', '.')}"
     if kind == "qtplugin":
-        for base in qt_dirs("plugins"):
+        if "plugins" not in probes:
+            probes["plugins"] = qt_dirs("plugins")
+        for base in probes["plugins"]:
             if (base / check["path"]).is_file():
                 return OK, ""
         return MISSING, f"no está el plugin de Qt {check['path']}"
@@ -200,13 +208,24 @@ def check_requirement(spec: dict, catalog: dict) -> tuple[str, str]:
     if kind == "font":
         if not which("fc-list"):
             return MISSING, "sin fontconfig no se puede comprobar"
-        families = run(["fc-list", ":", "family"], timeout=15)
-        return (OK, "") if check["family"].lower() in families.lower() else (MISSING, f"no está la fuente {check['family']}")
+        if "families" not in probes:
+            probes["families"] = run(["fc-list", ":", "family"], timeout=15).lower()
+        families = probes["families"]
+        return (OK, "") if check["family"].lower() in families else (MISSING, f"no está la fuente {check['family']}")
     if kind == "pkgconfig":
         missing = [c for c in check.get("cmds", []) if not which(c)]
-        if which("pkg-config"):
-            missing += [m for m in check.get("modules", [])
-                        if subprocess.run(["pkg-config", "--exists", m], capture_output=True).returncode != 0]
+        modules = check.get("modules", [])
+        if modules and which("pkg-config"):
+            cache = probes.setdefault("pkgconfig", {})
+            uncached = [m for m in modules if m not in cache]
+            if uncached:
+                if len(uncached) > 1 and subprocess.run(["pkg-config", "--exists", *uncached], capture_output=True).returncode == 0:
+                    for m in uncached:
+                        cache[m] = True
+                else:
+                    for m in uncached:
+                        cache[m] = subprocess.run(["pkg-config", "--exists", m], capture_output=True).returncode == 0
+            missing += [m for m in modules if not cache.get(m)]
         return (OK, "") if not missing else (MISSING, "falta " + ", ".join(dict.fromkeys(missing)))
     if kind == "hyprland-plugin":
         plugin = REPO / check["path"]
@@ -215,7 +234,9 @@ def check_requirement(spec: dict, catalog: dict) -> tuple[str, str]:
         else:
             data = plugin.read_bytes()
             built = set(re.findall(rb"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])", data))
-            commit = running_hyprland_commit()
+            if "hyprland_commit" not in probes:
+                probes["hyprland_commit"] = running_hyprland_commit()
+            commit = probes["hyprland_commit"]
             # El compilador puede fundir la cadena del commit con otra (pasa en omarchy-titlebars):
             # basta con su principio, 16 caracteres hexadecimales que no aparecen por casualidad
             if commit and (commit.encode() in built or commit[:16].encode() in data):
@@ -224,25 +245,38 @@ def check_requirement(spec: dict, catalog: dict) -> tuple[str, str]:
             state = MISSING
             detail = f"compilado para Hyprland {built_for}, usas {commit[:8] or '?'}: hay que recompilarlo"
         tools = catalog.get("plugin-build")
-        if tools and check_requirement(tools, catalog)[0] == OK:
-            return BUILD, detail
+        if tools:
+            if "plugin_build_ok" not in probes:
+                probes["plugin_build_ok"] = check_requirement(tools, catalog, probes)[0] == OK
+            if probes["plugin_build_ok"]:
+                return BUILD, detail
         return state, detail + " (faltan herramientas para compilarlo)"
     return MISSING, f"comprobación desconocida: {kind}"
 
 
-def evaluate(ids: list[str], catalog: dict) -> list[dict]:
+def evaluate(ids: list[str], catalog: dict, probes=None) -> list[dict]:
+    if probes is None:
+        probes = {}
+    evaluated = probes.setdefault("evaluated", {})
     results = []
     for rid in ids:
+        if rid in evaluated:
+            results.append(dict(evaluated[rid]))
+            continue
         spec = catalog.get(rid)
         if not spec:
-            results.append({"id": rid, "label": rid, "why": "", "status": MISSING, "detail": "no está en el catálogo"})
+            row = {"id": rid, "label": rid, "why": "", "status": MISSING, "detail": "no está en el catálogo"}
+            evaluated[rid] = row
+            results.append(dict(row))
             continue
-        status, detail = check_requirement(spec, catalog)
+        status, detail = check_requirement(spec, catalog, probes)
         if status == MISSING and spec.get("provider") == "bwm":
             status = PENDING
             detail = "la instala install.sh"
-        results.append({"id": rid, "label": spec.get("label", rid), "why": spec.get("why", ""),
-                        "status": status, "detail": detail})
+        row = {"id": rid, "label": spec.get("label", rid), "why": spec.get("why", ""),
+               "status": status, "detail": detail}
+        evaluated[rid] = row
+        results.append(dict(row))
     return results
 
 
@@ -337,6 +371,23 @@ def load_data() -> tuple[dict, list[dict]]:
 
 
 def current_skin() -> str:
+    cfg_home = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    ii_cfg = cfg_home / "illogical-impulse/config.json"
+    if ii_cfg.is_file():
+        try:
+            theme = json.loads(ii_cfg.read_text(encoding="utf-8")).get("appearance", {}).get("bwmTheme")
+            if isinstance(theme, str) and theme.strip():
+                return theme.strip()
+        except (OSError, ValueError):
+            pass
+    theme_lua = cfg_home / "hypr/modules/theme.lua"
+    if theme_lua.is_file():
+        try:
+            match = re.search(r'name\s*=\s*"([^"]+)"', theme_lua.read_text(encoding="utf-8"))
+            if match:
+                return match.group(1)
+        except OSError:
+            pass
     out = run([sys.executable, str(THEME_MANAGER), "get"]).strip().splitlines()
     return out[-1] if out else ""
 
@@ -345,8 +396,9 @@ def report(selected: list[str] | None, pre_install: bool, family: str | None, ve
     base, skins = load_data()
     catalog, links = base["catalog"], base.get("links", {})
     distro = detect_distro(family)
-    core_req = evaluate(base["core"]["requires"], catalog)
-    core_rec = evaluate(base["core"].get("recommends", []), catalog)
+    probes = {}
+    core_req = evaluate(base["core"]["requires"], catalog, probes)
+    core_rec = evaluate(base["core"].get("recommends", []), catalog, probes)
     data = {
         "distro": distro, "repo": str(REPO), "links": links, "current": current_skin(),
         "referenceEnvironment": base.get("referenceEnvironment", {}),
@@ -358,8 +410,8 @@ def report(selected: list[str] | None, pre_install: bool, family: str | None, ve
     for skin in skins:
         if selected and skin["id"] not in selected:
             continue
-        req = evaluate(skin.get("requires", []), catalog)
-        rec = evaluate(skin.get("recommends", []), catalog)
+        req = evaluate(skin.get("requires", []), catalog, probes)
+        rec = evaluate(skin.get("recommends", []), catalog, probes)
         ready = data["core"]["ok"] and group_ok(req, pre_install)
         preview = skin.get("preview", "")
         data["skins"].append({
@@ -417,9 +469,9 @@ compilarlos o usar sus repositorios de terceros.
 """
 
 DOC_FOOTER = """
-## Plugins de barras de título (Breeze (Kde plasma) y Retro)
+## Plugins de barras de título (Plasm y Retro)
 
-Breeze usa `breezebars` (`src/breezebars`, fork de hyprbars con decoraciones Breeze, detección de las
+Plasm usa `breezebars` (`src/breezebars`, fork de hyprbars con decoraciones Breeze, detección de las
 apps que traen su propia barra y snapping). Retro usa en sus workspaces flotantes el plugin de
 Omarchy sin cambios, omarchy-hyprland-titlebars (`src/omarchy-titlebars`), que se registra como
 `hyprbars` igual que en Omarchy. Tienen nombres distintos, así que pueden estar cargados a la vez.

@@ -65,7 +65,8 @@ BarWidget {
   function formatted(date) {
     var week = Model.isoWeekLiteral(date.getFullYear(), date.getMonth(), date.getDate())
     week = week.split("").map(function(digit) { return I18n.formatNumber(digit) }).join("")
-    return date.toLocaleString(root.formatLocale, activeFormat.replace(/ww/g, week))
+    var text = date.toLocaleString(root.formatLocale, activeFormat.replace(/ww/g, week))
+    return text.replace(/(^|\n)(\S)/g, function(_, sep, ch) { return sep + ch.toUpperCase() })
   }
 
   // ---- Calendar popup. Shape contract for shell.summon/hide/toggle

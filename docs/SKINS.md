@@ -12,7 +12,7 @@ sus atajos, sus decoraciones de ventana y, sobre todo, **sus temas**. Al cambiar
 
 **Regla del proyecto: compatibilidad con el ecosistema de temas del original.** Una skin no está
 terminada cuando se parece al escritorio que imita, sino cuando acepta lo que la gente ya usa para
-cambiar su aspecto. Si estás en la skin Breeze (Kde plasma) y pones un tema de Plasma de internet, debe
+cambiar su aspecto. Si estás en la skin Plasm y pones un tema de Plasma de internet, debe
 aplicarse y funcionar; en Retro, un tema o plugin de Omarchy. Cuando haya que elegir, se adapta BWM
 al formato del original y no al revés.
 
@@ -29,7 +29,7 @@ curso— para tenerlo todo en un solo compositor. Cada escritorio porteado es un
 Toda skin declara en su `skin.json` cómo gestiona las ventanas:
 
 * `"windows": "tiling"` — **mosaico** (default (end-4), Retro): las ventanas se reparten la pantalla sin solaparse.
-* `"windows": "traditional"` — **WM tradicional** (Breeze (Kde plasma); el modelo de Windows, macOS o GNOME):
+* `"windows": "traditional"` — **WM tradicional** (Plasm; el modelo de Windows, macOS o GNOME):
   cada ventana flota con su barra de título y se solapan. Añade un bloque `"traditional"` con la barra
   de título, el panel, el margen con los bordes y el hueco entre ventanas.
 
@@ -39,7 +39,7 @@ una de mosaico, se rehace el mosaico. Detalle y ejemplo en
 [`config/hypr/skins/README.md`](../config/hypr/skins/README.md).
 
 La geometría reutilizable de ventanas tradicionales vive en `config/hypr/windowing/traditional.lua`.
-Breeze la usa para tamaños iniciales, área útil y adaptación entre monitores; las preferencias
+Plasm la usa para tamaños iniciales, área útil y adaptación entre monitores; las preferencias
 de colocación siguen en su adaptador. Política, excepciones y pruebas en
 [Geometría de ventanas tradicionales](TRADITIONAL_WINDOWS.md).
 
@@ -49,7 +49,7 @@ de colocación siguen en su adaptador. Política, excepciones y pruebas en
 | :--- | :--- | :--- | :--- | :--- |
 | `default` | default (end-4) | end-4 / illogical-impulse | Material You **dinámico** (matugen desde el fondo) | Plantillas de matugen, fondos |
 | `retro` | Retro | Omarchy 4 (`quattro`) | Paleta **dinámica** con formato de Omarchy; 23 temas **estáticos** de Omarchy | `colors.toml` de Omarchy, plugins del shell de Omarchy (Ajustes → Temas / Plugins) |
-| `plasma` | Breeze (Kde plasma) | Plasma 6 (Breeze) | Tema global Breeze Oscuro, **estático** | Esquemas de color, estilos de Plasma, iconos y temas globales de Plasma (`plasma-theme.py`, «Obtener nuevos…») |
+| `plasma` | Plasm | Plasma 6 (Breeze) | Tema global Breeze Oscuro, **estático** | Esquemas de color, estilos de Plasma, iconos y temas globales de Plasma (`plasma-theme.py`, «Obtener nuevos…») |
 
 *Dinámico* = la paleta se genera del fondo de pantalla y cambia con él. *Estático* = colores fijos
 de un tema; cambiar el fondo no los toca.
@@ -60,9 +60,9 @@ de un tema; cambiar el fondo no los toca.
 | :--- | :---: | :---: | :--- |
 | Retro | ~90 % | ~80 % | `hyprland.lua` e `icons.theme` de los temas, tema de Chromium (root); plugins que sustituyen barra, bloqueo, overlays o paneles |
 | default (end-4) | ~90 % | — | Plantillas de matugen de terceros: se añaden a mano en `matugen/config.toml` |
-| Breeze (Kde plasma) | **75 %** (12/16; 16/16 con diferencias) | **50 %** (1/2) | **Medido el 2026-11-27** (muestra de 18 paquetes más descargados de la KDE Store en aislamiento): 12/16 temas/recursos funcionan sin cambios y 4/16 con diferencias (efectos KWin ausentes en temas globales; compilación necesaria en decoraciones C++); 1/2 plasmoides funciona (`Andromeda Launcher`), `KDE Control Station` falla por falta de PowerDevil (`brightnesscontrolplugin`). [Tabla medida](BREEZE_STORE_COMPAT.md) · [Resultados T7](BREEZE_T7_RESULTS.md). |
+| Plasm | **75 %** (12/16; 16/16 con diferencias) | **50 %** (1/2) | **Medido el 2026-11-27** (muestra de 18 paquetes más descargados de la KDE Store en aislamiento): 12/16 temas/recursos funcionan sin cambios y 4/16 con diferencias (efectos KWin ausentes en temas globales; compilación necesaria en decoraciones C++); 1/2 plasmoides funciona (`Andromeda Launcher`), `KDE Control Station` falla por falta de PowerDevil (`brightnesscontrolplugin`). [Tabla medida](BREEZE_STORE_COMPAT.md) · [Resultados T7](BREEZE_T7_RESULTS.md). |
 
-Para Retro y default (end-4) los porcentajes siguen siendo estimaciones. Para Breeze (Kde plasma)
+Para Retro y default (end-4) los porcentajes siguen siendo estimaciones. Para Plasm
 corresponden a la muestra medida de 18 paquetes del 2026-11-27 (13/18 funcionan, 4/18 con diferencias,
 1/18 no funciona; 18/18 instalan y retiran limpios) y no certifican todos los paquetes de la tienda.
 Siguen pendientes pruebas físicas de [BREEZE_CSD_RESULTS.md](BREEZE_CSD_RESULTS.md),
@@ -77,7 +77,7 @@ Al cambiar de skin, todo esto sigue igual (es del usuario, no de la skin):
 | Red, Bluetooth, dispositivos de audio | El sistema (NetworkManager, BlueZ, PipeWire) |
 | Cursor (tema y tamaño) | `hypr/modules/cursor.lua`, GTK `settings.ini` (`cursor-manager.py`) |
 | Luz nocturna: temperatura en Kelvin | `~/.local/state/bwm/nightlight.json` y `light.night.colorTemperature`, sincronizados por `nightlight.py` |
-| Aplicaciones predeterminadas | `~/.config/bwm/default-apps.json`, sección `apps`, `xdg-mime`. El gestor de archivos (`bwm-file-manager`, `Alt+E`) admite modo «Según la skin» (Dolphin en default/Breeze, Nautilus con extensiones de Omarchy en Retro) o fijar uno único para todas; los favoritos (`gtk-3.0/bookmarks` ↔ `user-places.xbel`) se sincronizan en común (`bwm-bookmarks-sync.py`) |
+| Aplicaciones predeterminadas | `~/.config/bwm/default-apps.json`, sección `apps`, `xdg-mime`. El gestor de archivos (`bwm-file-manager`, `Alt+E`) admite modo «Según la skin» (Dolphin en default/Plasm, Nautilus con extensiones de Omarchy en Retro) o fijar uno único para todas; los favoritos (`gtk-3.0/bookmarks` ↔ `user-places.xbel`) se sincronizan en común (`bwm-bookmarks-sync.py`) |
 | Workspaces: los mismos 1–N y sus monitores | Hyprland + `monitor-manager.py`; cuántos se muestran (`bar.workspaces.shown`) es común |
 | Pantallas: resolución, Hz, posición, escala | `monitor-manager.py` (`monitors_layout.json`, `monitors.lua`); un cambio en una skin vale para todas |
 | Inicio automático | `autostart-manager.py` (fuera de `config.json`) |
@@ -91,11 +91,11 @@ la barra (salvo cuántos workspaces, el tiempo y el logo) y el dock (el de BWM o
 Mecanismo: `bwm-theme-manager.py` (`THEME_SPECIFIC_SECTIONS`, `SHARED_KEYS_IN_SKIN_SECTIONS`) guarda
 un perfil `config-<id>.json` por skin y, al cambiar, hereda las secciones comunes del perfil saliente.
 
-Breeze usa los plasmoides originales de KDE para el gestor de tareas de la barra
+Plasm usa los plasmoides originales de KDE para el gestor de tareas de la barra
 (`org.kde.plasma.icontasks` o `org.kde.plasma.taskmanager`, según el panel elegido).
 El **Monitor del sistema** también es la aplicación original `plasma-systemmonitor`:
 se abre desde el lanzador o con **Super+Esc**, atajo nativo editable en Preferencias → Atajos.
-Sus entradas y acciones aparecen sólo en Breeze; los lanzadores antiguos comprueban la skin
+Sus entradas y acciones aparecen sólo en Plasm; los lanzadores antiguos comprueban la skin
 antes de abrirlo. Una ventana ya abierta se conserva al cambiar de skin, como las demás apps.
 No modifica la aplicación predeterminada de monitorización compartida entre skins.
 Se prefiere el paquete de la distribución; con las bibliotecas de desarrollo instaladas,
@@ -124,13 +124,14 @@ sin mezclar. Así una skin nueva o un cambio en una no rompe las demás.
 | :--- | :--- | :--- |
 | Manifiesto, aspecto y requisitos | `hypr/skins/requirements.json` | `hypr/skins/<id>/skin.json` |
 | Ajustes de Quickshell | Secciones comunes de `config.json` | `illogical-impulse/config-<id>.json` (secciones propias) |
-| Interfaz QML | `quickshell/ii/modules/common`, `services`, `modules/settings` | default (end-4): `modules/ii/*` de illogical-impulse; Retro: `modules/ii/omarchy*`, `modules/ii/bar/omarchy`, `Commons`, `Ui`, `omarchy-plugins`; Plasma: `modules/plasma/{theme,panel,kickoff,tray,applets,menus,tiling,settings,switcher,osd,lock,runtime}` |
+| Interfaz QML | `quickshell/ii/modules/common`, `services`, `modules/settings` | default (end-4): `modules/ii/*` de illogical-impulse; Retro: `modules/ii/omarchy*`, `modules/ii/bar/omarchy`, `Commons`, `Ui`, `omarchy-plugins`; Plasm: `modules/plasma/{theme,menus,tiling,settings,switcher,osd,lock,runtime,session,skinPicker,themePicker,wallpaperPicker}` |
+| Panel, bandeja y widgets | — | Retro: `omarchyShell/plugins`; Plasm: `src/bwm-plasma-host` carga los paquetes instalados de KDE Plasma |
 | Qué se carga en cada skin | `panelFamilies/IllogicalImpulseFamily.qml` (`extraCondition`) | — |
-| Selector de fondos (Alt+W) | `hypr/scripts/wallpaper-picker.sh` elige la skin | default: `modules/ii/wallpaperSelector`; Retro: `bar/omarchy/image-picker` + `hypr/skins/retro/scripts/wallpaper-picker.py` (fondos del tema, extras de Omarchy y `~/Pictures/Wallpapers`); Breeze: rofi |
-| Colores de Hyprland y apps | `hypr/modules/*.lua`, `matugen/` | `colors.lua` (default (end-4)), `retro_colors.lua` + `hypr/omarchy/` (Retro), `plasma_colors.lua` (Plasma) |
-| Sincronización de ajustes | `scripts/bwm_settings_hooks.py` (hook del manifiesto, llamado por los gestores comunes) | Breeze: `skins/plasma/scripts/kde-config-bridge.py` y `hypr/kwin.lua`; autoridad y límites en `docs/BREEZE_ARCH.md` §9 |
-| Entrega común entre skins | `services/SharedSettingsRuntime.qml` sólo en `shell.qml` + `bwm_settings_hooks.py shared`; no vive en Config ni paneles | Adaptadores incluidos declaran `hooks.sharedSettings`; Breeze: `native_workspaces.py`, copia del contador compartido por IPC sin mantener el puente KDE fuera de Breeze |
-| Plugins de Hyprland | — | `src/breezebars` (Plasma) |
+| Selector de fondos (Alt+W) | `hypr/scripts/wallpaper-picker.sh` elige la skin | default: `modules/ii/wallpaperSelector`; Retro: `bar/omarchy/image-picker` + `hypr/skins/retro/scripts/wallpaper-picker.py` (fondos del tema, extras de Omarchy y `~/Pictures/Wallpapers`); Plasm: `modules/plasma/wallpaperPicker` (rofi de respaldo) |
+| Colores de Hyprland y apps | `hypr/modules/*.lua`, `matugen/` | `colors.lua` (default (end-4)), `retro_colors.lua` + `hypr/omarchy/` (Retro), `plasma_colors.lua` (Plasm) |
+| Sincronización de ajustes | `scripts/bwm_settings_hooks.py` (hook del manifiesto, llamado por los gestores comunes) | Plasm: `skins/plasma/scripts/kde-config-bridge.py` y `hypr/kwin.lua`; autoridad y límites en `docs/BREEZE_ARCH.md` §9 |
+| Entrega común entre skins | `services/SharedSettingsRuntime.qml` sólo en `shell.qml` + `bwm_settings_hooks.py shared`; no vive en Config ni paneles | Adaptadores incluidos declaran `hooks.sharedSettings`; Plasm: `native_workspaces.py`, copia del contador compartido por IPC sin mantener el puente KDE fuera de Plasm |
+| Plugins de Hyprland | — | `src/breezebars` (Plasm), `src/omarchy-titlebars` (Retro) |
 
 En Retro, Configuración forma parte del menú de Omarchy: el catálogo y los editores viven en
 `modules/ii/omarchyMenu/omarchy/settings/`. `SettingsPage.qml` aloja los controles compartidos
@@ -142,6 +143,10 @@ Lo que aún está mezclado (por ejemplo, barras de varias skins bajo `modules/ii
 separando cuando se toque; el código nuevo ya debe nacer en la carpeta de su skin.
 
 ## Crear una skin
+
+Para crear tu primera skin, sigue el [taller de creación de skins](CREAR_SKIN.md).
+En cinco pasos tendrás un manifiesto, podrás comprobarlo en una carpeta temporal y
+probar su perfil antes de compartirlo.
 
 Cada skin es una carpeta `config/hypr/skins/<id>/` con un único `skin.json` (identidad, variable
 `windows`, motor de colores, aspecto, barra, fuentes, mapa de archivos `parts` y requisitos). Las de
@@ -166,23 +171,19 @@ instrucciones. Consulta la [guía del catálogo](SKIN_CATALOG.md).
 El instalador automático y la carga completa de módulos externos siguen pendientes.
 Detectar un manifiesto externo no equivale a cargar todo su escritorio.
 
-En Breeze, cursor/teclado/Kelvin/idioma/workspaces se exportan a los archivos de KDE. Sólo se
+En Plasm, cursor/teclado/Kelvin/idioma/workspaces se exportan a los archivos de KDE. Sólo se
 importa lo propio de la skin (fuentes, temas, opciones de ventana); la configuración en texto del
 usuario sigue teniendo prioridad. El puente se detiene y retira sus exportaciones al salir.
 Los KCMs de pantallas de KWin no representan la sesión Hyprland: se usa el gestor común de BWM.
 
-El panel de Breeze se configura en bar.plasma: borde, grosor, longitud, alineación, visibilidad,
-flotación y widgets incluidos. Usa SVG/márgenes/sombras de Plasma; ya no admite el antiguo color
-plano superpuesto. Se necesitan los módulos KDE declarados en requires de Breeze. El Loader
-carga su ruta sólo en esa skin. Los archivos nuevos requieren reinicio de mantenimiento del shell.
+## Panel y bandeja de Plasm
 
-Bandeja de Breeze: modules/plasma/tray y applets; visibilidad por ID en bar.plasma.trayItems.
-Los proveedores de red/Bluetooth/audio/avisos/portapapeles/energía siguen siendo comunes;
-las vistas y los modelos de KDE compatibles se crean sólo al abrir su página.
+El proceso `bwm-plasma-host` aloja el panel original de KDE Plasma y carga Kickoff,
+el reloj, la bandeja y los demás plasmoides instalados desde sus paquetes de Plasma.
+Para mover el panel o añadir widgets, entra en el modo de edición del panel. Para
+elegir qué iconos se muestran, abre la configuración de la bandeja.
 
-
-Breeze: el panel usa las representaciones compactas de Kickoff, reloj, Mostrar escritorio
-y la flecha de bandeja de Plasma 6.7.5, con márgenes por applet y cuadrícula original.
-El detalle comprobado está en docs/BREEZE_PANEL_FIXES.md. La estimación anterior no cambia:
-portar estos componentes no certifica equivalencia de toda la sesión ni de una captura
-con otros iconos, aplicaciones y configuración regional.
+Si el host está desactivado (`bar.plasma.nativeHost=false`) o falla al arrancar,
+Quickshell ofrece la barra y las notificaciones comunes de BWM.
+[Detalles del host nativo](../src/bwm-plasma-host/README.md) ·
+[Retirada del antiguo panel QML](BREEZE_T9_RESULTS.md).

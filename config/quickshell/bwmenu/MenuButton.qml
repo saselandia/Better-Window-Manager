@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "ThemeUtils.js" as Theme
 
 Button {
     id: control
@@ -16,24 +17,31 @@ Button {
     bottomPadding: 10
     hoverEnabled: true
     opacity: enabled ? 1 : 0.45
+    Keys.onReturnPressed: event => {
+        if (control.enabled) { control.clicked(); event.accepted = true; }
+    }
+    Keys.onEnterPressed: event => {
+        if (control.enabled) { control.clicked(); event.accepted = true; }
+    }
     contentItem: RowLayout {
         spacing: 5
         StatusLight {
             visible: control.statusHealth !== null
             state: control.statusHealth?.state || "unknown"
-            description: control.statusHealth?.description || "Comprobando"
+            description: MenuLanguage.tr(control.statusHealth?.description || "Comprobando")
         }
         Text {
             Layout.fillWidth: true
             text: control.text
             font: control.font
-            color: control.primary ? control.style.onAccent : control.style.foreground
+            color: Theme.ink(btnBg.color)
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
     }
     background: Rectangle {
+        id: btnBg
         radius: control.style.buttonRadius
         color: control.primary ? control.style.accent :
                control.chosen || control.hovered || control.activeFocus ? control.style.selection : control.style.surface

@@ -2,10 +2,10 @@
     --mat-primary: {{colors.primary.default.hex}} !important;
     --mat-primary-container: {{colors.primary_container.default.hex}} !important;
     --mat-on-primary-container: {{colors.on_primary_container.default.hex}} !important;
-    --mat-surface: {{colors.surface.default.hex}} !important;
-    --mat-surface-low: {{colors.surface_container_low.default.hex}} !important;
-    --mat-surface-container: {{colors.surface_container.default.hex}} !important;
-    --mat-surface-high: {{colors.surface_container_high.default.hex}} !important;
+    --mat-surface: color-mix(in srgb, {{colors.surface.default.hex}} 92%, {{colors.primary.default.hex}} 8%) !important;
+    --mat-surface-low: color-mix(in srgb, {{colors.surface_container_low.default.hex}} 91%, {{colors.primary.default.hex}} 9%) !important;
+    --mat-surface-container: color-mix(in srgb, {{colors.surface_container.default.hex}} 90%, {{colors.primary.default.hex}} 10%) !important;
+    --mat-surface-high: color-mix(in srgb, {{colors.surface_container_high.default.hex}} 88%, {{colors.primary.default.hex}} 12%) !important;
     --mat-outline: {{colors.outline.default.hex}} !important;
     --mat-outline-variant: {{colors.outline_variant.default.hex}} !important;
     --mat-on-surface: {{colors.on_surface.default.hex}} !important;

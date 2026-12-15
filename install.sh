@@ -22,6 +22,7 @@ INSTALL_MODE="symlink"
 LOGIN_SETUP="ask"    # ask | yes | no: pantalla de inicio de sesión SDDM estilo Omarchy
 PLUGINS_SETUP="yes"  # yes | no: compilar ai-usagebar para el plugin preinstalado de uso de IA
 SPICETIFY_SETUP="ask" # ask | yes | no: descargar Spicetify si Spotify está instalado
+BWM_LANGUAGE=""
 SKINS=()             # vacío = las tres skins de la release
 
 RED='\033[0;31m'
@@ -47,6 +48,7 @@ Opciones:
   --copy             Copia los archivos a ~/.config
   --check            Sólo comprueba los requisitos y dice cómo instalar lo que falta
   --skins A,B        Instala sólo estas skins (default, retro, plasma). Por defecto, las tres
+  --language ID      Idioma de BWM (ej.: es_ES, en_US, fr_FR); en terminal se ofrece la lista
   --login            Configura sin preguntar el inicio de sesión SDDM estilo Omarchy (pide sudo)
   --no-login         No toca el inicio de sesión ni el arranque
   --no-plugins       No compila ai-usagebar (plugin de uso de IA de la skin Retro)
@@ -67,6 +69,11 @@ while [[ $# -gt 0 ]]; do
         --check|--check-deps) INSTALL_MODE="check" ;;
         --skins) shift; IFS=',' read -r -a SKINS <<< "${1:-}" ;;
         --skins=*) IFS=',' read -r -a SKINS <<< "${1#--skins=}" ;;
+        --language)
+            [[ $# -gt 1 && -n "$2" ]] || { print_error "Falta el idioma de --language"; exit 2; }
+            shift; BWM_LANGUAGE="$1" ;;
+        --language=*) BWM_LANGUAGE="${1#--language=}"
+            [[ -n "$BWM_LANGUAGE" ]] || { print_error "Falta el idioma de --language"; exit 2; } ;;
         --login) LOGIN_SETUP="yes" ;;
         --no-login) LOGIN_SETUP="no" ;;
         --plugins) PLUGINS_SETUP="yes" ;;
@@ -83,7 +90,7 @@ echo -e "${CYAN}${BOLD}"
 echo "╔═══════════════════════════════════════════════════════════════════╗"
 echo "║                 BWM · Better Window Manager                       ║"
 echo "║   Un gestor de ventanas que reúne a los demás como skins          ║"
-echo "║          Default (end-4) · Retro (Omarchy) · KDE Plasma           ║"
+echo "║            Default (end-4) · Retro (Omarchy) · Plasm              ║"
 echo "╚═══════════════════════════════════════════════════════════════════╝"
 echo -e "${NC}"
 
@@ -97,6 +104,10 @@ if ! command -v python3 >/dev/null 2>&1; then
     echo "  Gentoo: sudo emerge --ask dev-lang/python    Arch: sudo pacman -S python"
     echo "  Fedora: sudo dnf install python3             Debian/Ubuntu: sudo apt install python3"
     exit 1
+fi
+
+if [[ -n "$BWM_LANGUAGE" ]]; then
+    BWM_LANGUAGE="$(python3 "$SCRIPTS_SOURCE/bwm-language.py" resolve "$BWM_LANGUAGE")"
 fi
 
 SKIN_ARGS=()
@@ -126,6 +137,15 @@ fi
 print_success "Requisitos completos (lo marcado como opcional se puede instalar después)."
 
 # ==============================================================================
+# La selección es sólo de lectura hasta que se hayan desplegado las configuraciones.
+if [[ -z "$BWM_LANGUAGE" ]]; then
+    if [[ -t 0 ]]; then
+        BWM_LANGUAGE="$(python3 "$SCRIPTS_SOURCE/bwm-language.py" choose)"
+    else
+        BWM_LANGUAGE="$(python3 "$SCRIPTS_SOURCE/bwm-language.py" get)"
+    fi
+fi
+
 # 2. Permisos ejecutables en scripts
 # ==============================================================================
 print_step "2. Permisos de ejecución de los scripts..."
@@ -210,6 +230,9 @@ for cfg in "${CONFIG_DIRS[@]}"; do
     fi
 done
 
+python3 "$SCRIPTS_SOURCE/bwm-language.py" set "$BWM_LANGUAGE" >/dev/null
+print_success "Idioma de BWM: $BWM_LANGUAGE"
+
 if [[ ${#SKINS[@]} -eq 0 || " ${SKINS[*]} " == *" default "* ]]; then
     print_info "Preparando los módulos de colores originales de end-4 para Default (también apps Qt)..."
     bash "$TARGET_CONFIG/hypr/skins/default/scripts/colors-python.sh" --install-qt
@@ -228,6 +251,8 @@ ln -sfn "$SCRIPTS_SOURCE/bwmenu" "$HOME/.local/bin/bwmenu"
 ln -sfn "$SCRIPTS_SOURCE/bwm-file-manager" "$HOME/.local/bin/bwm-file-manager"
 bash "$SCRIPTS_SOURCE/install-bwmenu-launcher.sh"
 print_success "Entrada de BWMenu registrada para el lanzador de aplicaciones."
+python3 "$SCRIPTS_SOURCE/bwm-secrets.py" setup >/dev/null 2>&1 \
+    && print_success "Llavero (Secret Service) de KWallet registrado para las apps." || true
 print_success "Comando bwm en ~/.local/bin (abre la bienvenida; bwm help para más)."
 case ":$PATH:" in
     *":$HOME/.local/bin:"*) ;;
@@ -265,7 +290,7 @@ if [[ -f "$TARGET_CONFIG/hypr/skins/plasma/scripts/kde-config-bridge.py" ]]; the
     python3 "$TARGET_CONFIG/hypr/skins/plasma/scripts/kde-config-bridge.py" guards
 fi
 
-# 6. Plugin breezebars de la skin Breeze (Kde plasma) (compilado para tu Hyprland)
+# 6. Plugin breezebars de la skin Plasm (compilado para tu Hyprland)
 # ==============================================================================
 if [[ ${#SKINS[@]} -eq 0 || " ${SKINS[*]} " == *" plasma "* ]]; then
     PLUGIN_STATE="$(python3 "$REQUIREMENTS" check --skin plasma --json 2>/dev/null \
@@ -274,7 +299,7 @@ if [[ ${#SKINS[@]} -eq 0 || " ${SKINS[*]} " == *" plasma "* ]]; then
         print_step "6. Compilando el plugin breezebars para tu versión de Hyprland..."
         # make install instala con un renombrado atómico: nunca sobrescribe el .so cargado
         if (cd "$SCRIPT_DIR/src/breezebars" && make clean >/dev/null && make >/dev/null && make install >/dev/null); then
-            print_success "Plugin compilado. Se carga al volver a iniciar sesión en la skin KDE Plasma."
+            print_success "Plugin compilado. Se carga al volver a iniciar sesión en la skin Plasm."
         else
             print_warn "No se pudo compilar. Repítelo con: cd $SCRIPT_DIR/src/breezebars && make && make install"
         fi
@@ -299,7 +324,7 @@ if [[ ${#SKINS[@]} -eq 0 || " ${SKINS[*]} " == *" plasma "* ]]; then
     fi
 
     if [[ ! -x "$HOME/.local/share/bwm/bin/bwm-decorator" && -f "$SCRIPT_DIR/src/bwm-decorator/Makefile" ]]; then
-        print_step "6a. Compilando bwm-decorator (decoraciones KDecoration3 de Breeze)..."
+        print_step "6a. Compilando bwm-decorator (decoraciones KDecoration3 de Plasm)..."
         if make -C "$SCRIPT_DIR/src/bwm-decorator" install >/dev/null 2>&1; then
             print_success "bwm-decorator instalado."
         else
@@ -315,7 +340,7 @@ if [[ ${#SKINS[@]} -eq 0 || " ${SKINS[*]} " == *" plasma "* ]]; then
         fi
     fi
     if [[ ! -x "$HOME/.local/share/bwm/bin/bwm-plasma-host" && -f "$SCRIPT_DIR/config/hypr/skins/plasma/scripts/plasma-host.py" ]]; then
-        print_step "6a. Compilando bwm-plasma-host (panel y escritorio nativos de Breeze)..."
+        print_step "6a. Compilando bwm-plasma-host (panel y escritorio nativos de Plasm)..."
         if python3 "$SCRIPT_DIR/config/hypr/skins/plasma/scripts/plasma-host.py" build >/dev/null 2>&1; then
             print_success "bwm-plasma-host instalado."
         else
@@ -338,7 +363,7 @@ if [[ ${#SKINS[@]} -eq 0 || " ${SKINS[*]} " == *" plasma "* ]]; then
     fi
     if [[ ! -f "${XDG_DATA_HOME:-$HOME/.local/share}/bwm/system-monitor-integration/grouping.json" \
           && -f "$SCRIPT_DIR/src/bwm-system-monitor/CMakeLists.txt" ]]; then
-        print_step "Integrando el consumo de BWM en el Monitor del sistema de Breeze..."
+        print_step "Integrando el consumo de BWM en el Monitor del sistema de Plasm..."
         if bash "$SCRIPT_DIR/config/hypr/skins/plasma/scripts/install-system-monitor.sh" --integration-only >/dev/null 2>&1; then
             print_success "Agrupación BWM instalada para el Monitor del sistema."
         else
@@ -372,11 +397,12 @@ gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' 2>/dev/null
 "$SCRIPTS_SOURCE/sync-nautilus.sh" >/dev/null 2>&1 || true
 print_success "GTK y Nautilus siguen a la skin."
 
-# Vesktop: activa bwm.theme.css (lo escribe la paleta de cada skin y Vencord lo recarga en vivo)
-if [ -d "$HOME/.var/app/dev.vencord.Vesktop" ] || [ -d "$HOME/.config/vesktop" ]; then
+# Vesktop / Vencord / Equicord: activa bwm.theme.css (lo escribe la paleta de cada skin y recarga en vivo)
+if [ -d "$HOME/.var/app/dev.vencord.Vesktop" ] || [ -d "$HOME/.config/vesktop" ] \
+    || [ -d "$HOME/.config/Vencord" ] || [ -d "$HOME/.config/Equicord" ]; then
     (cd "$SCRIPTS_SOURCE" && python3 -c 'import bwm_omarchy; bwm_omarchy.vesktop_enable_theme()') >/dev/null 2>&1 \
-        && print_success "Vesktop: tema BWM activado." \
-        || print_warn "Vesktop: no se pudo activar el tema BWM."
+        && print_success "Discord/Vesktop: tema BWM activado." \
+        || print_warn "Discord/Vesktop: no se pudo activar el tema BWM."
 fi
 
 # Spotify + Spicetify (sólo si Spotify está instalado)
@@ -384,8 +410,15 @@ SPOTIFY_USER_PATH="$HOME/.local/share/flatpak/app/com.spotify.Client/x86_64/stab
 SPOTIFY_SYS_PATH="/var/lib/flatpak/app/com.spotify.Client/x86_64/stable/active/files/extra/share/spotify"
 SPOTIFY_PREFS="$HOME/.var/app/com.spotify.Client/config/spotify/prefs"
 SPOTIFY_PATH=""
-[ -d "$SPOTIFY_USER_PATH" ] && SPOTIFY_PATH="$SPOTIFY_USER_PATH"
-[ -z "$SPOTIFY_PATH" ] && [ -d "$SPOTIFY_SYS_PATH" ] && SPOTIFY_PATH="$SPOTIFY_SYS_PATH"
+for candidate in "$SPOTIFY_USER_PATH" "$SPOTIFY_SYS_PATH" "/opt/spotify" "/usr/share/spotify"; do
+    if [ -d "$candidate" ]; then
+        SPOTIFY_PATH="$candidate"
+        break
+    fi
+done
+if [ "$SPOTIFY_PATH" = "/opt/spotify" ] || [ "$SPOTIFY_PATH" = "/usr/share/spotify" ]; then
+    SPOTIFY_PREFS="$HOME/.config/spotify/prefs"
+fi
 if [ -n "$SPOTIFY_PATH" ]; then
     SPICETIFY_CMD="$(command -v spicetify || true)"
     [ -z "$SPICETIFY_CMD" ] && [ -x "$HOME/.spicetify/spicetify" ] && SPICETIFY_CMD="$HOME/.spicetify/spicetify"
@@ -402,12 +435,14 @@ if [ -n "$SPOTIFY_PATH" ]; then
     fi
     if [ -n "$SPICETIFY_CMD" ]; then
         mkdir -p "$HOME/.config/spicetify/Themes"
-        cp -r "$CONFIG_SOURCE/spicetify/Themes/"* "$HOME/.config/spicetify/Themes/" 2>/dev/null || true
+        cp -r "$CONFIG_SOURCE/spicetify/Themes/BWM" "$HOME/.config/spicetify/Themes/" 2>/dev/null || true
         [ "$SPOTIFY_PATH" = "$SPOTIFY_USER_PATH" ] && chmod a+wr "$SPOTIFY_PATH" "$SPOTIFY_PATH/Apps" -R 2>/dev/null || true
-        "$SPICETIFY_CMD" config current_theme MaterialYou color_scheme MaterialYou inject_css 1 replace_colors 1 \
+        "$SPICETIFY_CMD" config current_theme BWM color_scheme BWM inject_css 1 inject_theme_js 1 replace_colors 1 \
             spotify_path "$SPOTIFY_PATH" prefs_path "$SPOTIFY_PREFS" >/dev/null 2>&1 || true
-        "$SPICETIFY_CMD" backup apply >/dev/null 2>&1 || "$SPICETIFY_CMD" apply >/dev/null 2>&1 || true
-        print_success "Spotify: tema de Spicetify configurado (cambia con la skin)."
+        "$SPICETIFY_CMD" -n apply >/dev/null 2>&1 \
+            || "$SPICETIFY_CMD" -n restore backup apply >/dev/null 2>&1 \
+            || "$SPICETIFY_CMD" -n backup apply >/dev/null 2>&1 || true
+        print_success "Spotify: tema BWM de Spicetify configurado (recarga en vivo, cambia con la skin)."
     else
         print_info "Spotify sin Spicetify: no seguirá a la skin. Instálalo cuando quieras y repite ./install.sh"
     fi

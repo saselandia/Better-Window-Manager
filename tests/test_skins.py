@@ -56,6 +56,12 @@ class SkinManifestTests(unittest.TestCase):
             for rid in s.get('requires', []) + s.get('recommends', []):
                 self.assertIn(rid, catalog, f'{s["id"]}: requisito desconocido {rid}')
 
+    def test_theme_table_reads_manifests_once_per_refresh(self):
+        from unittest.mock import patch
+        with patch.object(bwm_skins, 'all_skins', return_value=self.skins) as read:
+            bwm_skins.theme_table(Path('/tmp'))
+            read.assert_called_once_with()
+
     def test_theme_table_has_what_the_manager_uses(self):
         table = bwm_skins.theme_table(Path('/tmp'))
         for sid, cfg in table.items():

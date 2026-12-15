@@ -150,7 +150,7 @@ ApplicationWindow {
                             id: languageSelector
                             currentValue: Config.options.language.ui
                             onSelected: newValue => {
-                                Config.options.language.ui = newValue;
+                                Translation.setLanguage(newValue);
                             }
                             options: [
                                 {

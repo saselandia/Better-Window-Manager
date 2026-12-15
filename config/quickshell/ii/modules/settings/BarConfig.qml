@@ -77,15 +77,34 @@ ContentPage {
             text: Translation.tr("Language of Omarchy's bar panels, menu, dock, OSD, polkit dialog and reminders.")
         }
 
-        ConfigSelectionArray {
-            currentValue: omarchyLanguage
-            onSelected: newValue => {
-                omarchyLanguageFile.setText(newValue + "\n");
-            }
-            options: [
-                { displayName: "English", icon: "language", value: "en" },
-                { displayName: "Español (México)", icon: "language", value: "es-MX" }
+        StyledComboBox {
+            buttonIcon: "language"
+            textRole: "displayName"
+            model: [
+                { displayName: "English (en)", value: "en" },
+                { displayName: "Español (es-MX)", value: "es-MX" },
+                { displayName: "Deutsch (de)", value: "de" },
+                { displayName: "Français (fr)", value: "fr" },
+                { displayName: "Italiano (it)", value: "it" },
+                { displayName: "Português (pt-BR)", value: "pt-BR" },
+                { displayName: "Русский (ru)", value: "ru" },
+                { displayName: "Українська (uk)", value: "uk" },
+                { displayName: "Türkçe (tr)", value: "tr" },
+                { displayName: "עברית (he)", value: "he" },
+                { displayName: "Bahasa Indonesia (id)", value: "id" },
+                { displayName: "日本語 (ja)", value: "ja" },
+                { displayName: "Tiếng Việt (vi)", value: "vi" },
+                { displayName: "简体中文 (zh-CN)", value: "zh-CN" }
             ]
+            currentIndex: {
+                const idx = model.findIndex(item => item.value === omarchyLanguage);
+                return idx >= 0 ? idx : 0;
+            }
+            onActivated: index => {
+                if (model && model[index]) {
+                    Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/omarchy-shims/omarchy-language", model[index].value]);
+                }
+            }
         }
     }
 
@@ -258,6 +277,19 @@ ContentPage {
             stepSize: 1
             onValueChanged: {
                 Config.options.bar.height = value;
+            }
+        }
+
+        ConfigSwitch {
+            visible: !Appearance.isRetro
+            buttonIcon: "ev_shadow"
+            text: Translation.tr("Bar transparency")
+            checked: Config.options.appearance.transparency.enable
+            onCheckedChanged: {
+                Config.options.appearance.transparency.enable = checked;
+            }
+            StyledToolTip {
+                text: Translation.tr("Enable transparency on the bar and shell surfaces")
             }
         }
     }

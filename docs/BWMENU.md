@@ -7,19 +7,18 @@ La consola de rescate sigue funcionando sin Quickshell ni Qt. Usa programas que 
 requisitos del núcleo; no requiere paquetes nuevos.
 
 El aspecto sigue en vivo la skin y el tema activos: colores, fuentes y formas de
-default (end-4), Retro o Breeze. Lee los roles de Material You, `colors.toml` y
+default (end-4), Retro o Plasm. Lee los roles de Material You, `colors.toml` y
 `shell.toml` de Omarchy (incluidos los ajustes del usuario) o los colores de
 `kdeglobals`, sin escribirlos ni introducir un formato nuevo de temas. La tarjeta
 activa muestra el fondo guardado y una muestra de su paleta; las demás usan las vistas
 previas declaradas en sus manifiestos. Se conserva la selección al cambiar de tema.
 
-Busca **BWMenu** en el lanzador de aplicaciones de default (end-4), Retro o Breeze (Kde plasma).
+Busca **BWMenu** en el lanzador de aplicaciones de default (end-4), Retro o Plasm.
 El instalador y el inicio de sesión de BWM registran la entrada para el usuario.
 
-También puedes mantener pulsada **+** y pulsar **-**, o al revés, sin Super ni Alt. Sirven las teclas
-normales, las del teclado numérico y sus combinaciones. Los signos por separado siguen
-funcionando en las aplicaciones. El atajo se genera en los helpers de
-`keybinds-manager.py`, por lo que sobrevive a regeneraciones y cambios de skin.
+También puedes pulsar **Ctrl + Super (Win) + Alt** a la vez (en cualquier orden; se abre al
+soltar sin interferir con atajos que añaden otra tecla como `Ctrl+Super+Alt+T`). El atajo se
+genera en los helpers de `keybinds-manager.py`, por lo que sobrevive a regeneraciones y cambios de skin.
 
 ```bash
 bwm menu                 # ventana gráfica; en una TTY, interfaz de consola
@@ -60,7 +59,7 @@ resumen de versiones que las tarjetas. Las tarjetas de skins tienen esquinas rec
 La mascota de BWM conserva la misma ventanita con antenas, pies y cuatro marcas en
 las tres skins. Retro lleva gafas y patinete sobre fondo transparente, con una estela
 que va hacia atrás para sugerir avance a la derecha; todos sus colores salen del tema.
-Breeze mantiene la cabecera gris y default usa superficies tonales Material You/end-4.
+Plasm mantiene la cabecera gris y default usa superficies tonales Material You/end-4.
 Al pulsarla, se desplaza lateralmente y hacia arriba como una ventana y regresa a su
 sitio, además de su gesto propio. También responde a Intro/Espacio y se pausa al ocultarse.
 

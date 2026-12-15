@@ -44,11 +44,27 @@ def toml_dump(data):
     return "\n".join(lines) + "\n"
 
 
+def _uses_matugen(skin_id):
+    if skin_id == "default":
+        return True
+    try:
+        scripts = str(Path(__file__).resolve().parents[3] / "scripts")
+        if scripts not in sys.path:
+            sys.path.insert(0, scripts)
+        import bwm_skins
+        return bwm_skins.skin(skin_id).get("palette", "matugen") == "matugen"
+    except Exception:
+        return False
+
+
 def current(token):
     try:
-        return (STATE / "request").read_text() == token and json.loads(
+        if (STATE / "request").read_text() != token:
+            return False
+        active = json.loads(
             (CONFIG / "illogical-impulse/config.json").read_text()
-        ).get("appearance", {}).get("bwmTheme", "default") == "default"
+        ).get("appearance", {}).get("bwmTheme", "default")
+        return _uses_matugen(active)
     except (OSError, ValueError):
         return False
 

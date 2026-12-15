@@ -198,14 +198,13 @@ class RecoveryTest(unittest.TestCase):
         self.assertNotIn("\x07", cleaned)
         self.assertIn("\ntexto", cleaned)
 
-    def test_both_chord_orders_and_keypads_are_generated_without_single_key_binds(self):
+    def test_ctrl_super_alt_release_binds_are_generated_without_single_key_binds(self):
         lua = keybinds.generate_lua([])
-        self.assertIn('hl.bind("plus + minus"', lua)
-        self.assertIn('hl.bind("minus + plus"', lua)
-        self.assertIn('hl.bind("KP_Add + KP_Subtract"', lua)
-        self.assertIn('hl.bind("KP_Subtract + KP_Add"', lua)
-        self.assertNotIn('hl.bind("plus",', lua)
-        self.assertNotIn('hl.bind("minus",', lua)
+        for key in ("Control_L", "Control_R", "Super_L", "Super_R", "Alt_L", "Alt_R"):
+            self.assertIn(f'hl.bind("CTRL + SUPER + ALT + {key}"', lua)
+        self.assertNotIn('hl.bind("plus + minus"', lua)
+        self.assertNotIn('hl.bind("KP_Add + KP_Subtract"', lua)
+        self.assertNotIn('hl.bind("Control_L",', lua)
 
 
 if __name__ == "__main__":

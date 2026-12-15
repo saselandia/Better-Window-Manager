@@ -8,16 +8,26 @@ Rectangle {
     required property var style
     property bool selected: false
     property bool active: false
-    property var health: ({state:"unknown", description:"Comprobando"})
+    property var health: ({state:"unknown", description:MenuLanguage.tr("Comprobando")})
     signal chosen()
+    signal activateRequested()
+    signal moveDelta(int delta)
+    signal focusSidebar()
+    signal focusActions()
     implicitHeight: 214
     radius: 0
     color: selected ? style.selection : style.surface
-    border.color: selected || active ? style.accent : style.border
-    border.width: selected ? 2 : 1
+    border.color: selected || active || activeFocus ? style.accent : style.border
+    border.width: selected || activeFocus ? 2 : 1
     activeFocusOnTab: true
-    Keys.onReturnPressed: chosen()
-    Keys.onSpacePressed: chosen()
+    onActiveFocusChanged: if (activeFocus && !selected) chosen()
+    Keys.onReturnPressed: event => { chosen(); activateRequested(); event.accepted = true; }
+    Keys.onEnterPressed: event => { chosen(); activateRequested(); event.accepted = true; }
+    Keys.onSpacePressed: event => { chosen(); activateRequested(); event.accepted = true; }
+    Keys.onLeftPressed: event => { moveDelta(-1); event.accepted = true; }
+    Keys.onRightPressed: event => { moveDelta(1); event.accepted = true; }
+    Keys.onUpPressed: event => { moveDelta(-3); event.accepted = true; }
+    Keys.onDownPressed: event => { focusActions(); event.accepted = true; }
 
     ColumnLayout {
         anchors.fill: parent
@@ -31,7 +41,8 @@ Rectangle {
             clip: true
             Image {
                 anchors.fill: parent
-                source: "file://" + (card.active && card.skin.wallpaper ? card.skin.wallpaper : card.skin.preview)
+                source: (card.active && card.skin.wallpaper) ? ("file://" + card.skin.wallpaper)
+                      : card.skin.preview ? ("file://" + card.skin.preview) : ""
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 mipmap: true
@@ -68,13 +79,13 @@ Rectangle {
                 height: 24
                 radius: 0
                 color: card.style.accent
-                Text { id: activeText; anchors.centerIn: parent; text: "Activa"; color: card.style.onAccent; font.pixelSize: 10; font.bold: true }
+                Text { id: activeText; anchors.centerIn: parent; text: MenuLanguage.tr("Activa"); color: card.style.onAccent; font.pixelSize: 10; font.bold: true }
             }
         }
         RowLayout {
             Layout.fillWidth: true
             spacing: 4
-            StatusLight { state: card.health.state; description: card.health.description }
+            StatusLight { state: card.health.state; description: MenuLanguage.tr(card.health.description) }
             Text {
                 Layout.fillWidth: true
                 text: card.skin.name
@@ -92,9 +103,10 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: { card.forceActiveFocus(); card.chosen(); }
+        onDoubleClicked: { card.forceActiveFocus(); card.chosen(); card.activateRequested(); }
     }
     ToolTip.visible: cardHover.containsMouse
-    ToolTip.text: "Núcleo y skin: " + health.description
+    ToolTip.text: MenuLanguage.tr("Núcleo y skin: ") + MenuLanguage.tr(health.description)
     ToolTip.delay: 400
     Rectangle {
         visible: card.activeFocus
@@ -103,6 +115,6 @@ Rectangle {
         color: "transparent"
         radius: card.radius
         border.color: card.style.accent
-        border.width: 1
+        border.width: 2
     }
 }

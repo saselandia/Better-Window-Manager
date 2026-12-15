@@ -20,7 +20,7 @@ ContentPage {
           hint: Translation.tr("Used by the task manager, Omarchy plugins and shell actions") },
         { kind: "browser", icon: "language", title: Translation.tr("Web browser"), hint: "" },
         { kind: "files", icon: "folder", title: Translation.tr("File manager"),
-          hint: Translation.tr("Choose per-skin (Dolphin in default/Breeze, Nautilus in Retro) or fix a single file manager for every skin. Bookmarks stay synced between Dolphin and Nautilus.") },
+          hint: Translation.tr("Choose per-skin (Dolphin in default/Plasm, Nautilus in Retro) or fix a single file manager for every skin. Bookmarks stay synced between Dolphin and Nautilus.") },
         { kind: "editor", icon: "edit_note", title: Translation.tr("Text editor"), hint: "" },
         { kind: "video", icon: "movie", title: Translation.tr("Videos"), hint: "" },
         { kind: "audio", icon: "music_note", title: Translation.tr("Audio"), hint: "" },

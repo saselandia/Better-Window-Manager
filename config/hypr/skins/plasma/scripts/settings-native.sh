@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Native KDE System Settings launcher with locally installed BWM KCMs.
 set -euo pipefail
+bwm_lang_cli="$(dirname -- "${BASH_SOURCE[0]}")/../../../scripts/bwm-language.py"
+if bwm_lang="$(python3 "$bwm_lang_cli" preference)" && [[ "$bwm_lang" != auto ]]; then
+    export LANGUAGE="$bwm_lang"
+fi
 bwm_settings_prefix="${XDG_DATA_HOME:-$HOME/.local/share}/bwm/systemsettings"
 export QT_PLUGIN_PATH="$bwm_settings_prefix/lib/qt6/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
 # Supported KAuthorized/Kiosk restrictions, scoped to this host process. No plugin deletion.

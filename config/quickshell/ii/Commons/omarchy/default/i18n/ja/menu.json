@@ -1,0 +1,513 @@
+{
+  "root": {
+    "label": "移動"
+  },
+  "apps": {
+    "label": "アプリ"
+  },
+  "learn": {
+    "label": "学ぶ"
+  },
+  "trigger": {
+    "label": "アクション"
+  },
+  "appearance": {
+    "label": "スタイル"
+  },
+  "setup": {
+    "label": "設定"
+  },
+  "update": {
+    "label": "更新"
+  },
+  "about": {
+    "label": "概要"
+  },
+  "system": {
+    "label": "システム"
+  },
+  "learn.keybindings": {
+    "label": "キーバインド"
+  },
+  "learn.bwm": {
+    "label": "BWM"
+  },
+  "learn.omarchy": {
+    "label": "Omarchy"
+  },
+  "learn.hyprland": {
+    "label": "Hyprland"
+  },
+  "learn.quickshell": {
+    "label": "Quickshell"
+  },
+  "learn.gentoo": {
+    "label": "Gentoo"
+  },
+  "learn.arch": {
+    "label": "Arch"
+  },
+  "learn.neovim": {
+    "label": "Neovim"
+  },
+  "learn.bash": {
+    "label": "Bash"
+  },
+  "trigger.calculator": {
+    "label": "電卓"
+  },
+  "trigger.reminder": {
+    "label": "リマインダー"
+  },
+  "trigger.reminder.set": {
+    "label": "新規作成"
+  },
+  "trigger.reminder.show": {
+    "label": "すべて表示"
+  },
+  "trigger.reminder.clear": {
+    "label": "すべて消去"
+  },
+  "trigger.capture": {
+    "label": "キャプチャ"
+  },
+  "trigger.capture.screenshot": {
+    "label": "スクリーンショット"
+  },
+  "trigger.capture.screenrecord.stop": {
+    "label": "録画を停止"
+  },
+  "trigger.capture.screenrecord": {
+    "label": "画面録画"
+  },
+  "trigger.capture.text": {
+    "label": "テキスト (OCR)"
+  },
+  "trigger.capture.qr": {
+    "label": "QRコード"
+  },
+  "trigger.capture.color": {
+    "label": "カラーピッカー"
+  },
+  "trigger.capture.screenrecord.no-audio": {
+    "label": "音声なし"
+  },
+  "trigger.capture.screenrecord.desktop-audio": {
+    "label": "デスクトップ音声あり"
+  },
+  "trigger.capture.screenrecord.microphone": {
+    "label": "デスクトップ + マイク"
+  },
+  "trigger.capture.screenrecord.webcam": {
+    "label": "デスクトップ + マイク + Webカメラ"
+  },
+  "trigger.clipboard-history": {
+    "label": "クリップボード履歴"
+  },
+  "trigger.emoji-picker": {
+    "label": "絵文字ピッカー"
+  },
+  "trigger.toggle": {
+    "label": "切り替え"
+  },
+  "trigger.toggle.dnd": {
+    "label": "おやすみモード"
+  },
+  "trigger.toggle.stay-awake": {
+    "label": "スリープ無効"
+  },
+  "trigger.toggle.nightlight": {
+    "label": "夜間モード"
+  },
+  "trigger.tests": {
+    "label": "テスト"
+  },
+  "trigger.tests.network": {
+    "label": "ネットワーク速度"
+  },
+  "trigger.tests.disk": {
+    "label": "ディスク速度"
+  },
+  "trigger.share-wifi": {
+    "label": "Wi-Fi を共有 (QR)"
+  },
+  "trigger.console": {
+    "label": "ドロップダウンコンソール"
+  },
+  "trigger.transcode": {
+    "label": "トランスコード"
+  },
+  "trigger.share": {
+    "label": "共有"
+  },
+  "trigger.share.clipboard": {
+    "label": "クリップボード"
+  },
+  "trigger.share.file": {
+    "label": "ファイル"
+  },
+  "trigger.share.folder": {
+    "label": "フォルダー"
+  },
+  "trigger.share.receive": {
+    "label": "受信"
+  },
+  "appearance.theme": {
+    "label": "スタイル"
+  },
+  "appearance.theme.retro": {
+    "label": "Retro"
+  },
+  "appearance.theme.default": {
+    "label": "default (end-4)"
+  },
+  "appearance.theme.plasma": {
+    "label": "Plasm"
+  },
+  "appearance.retro-palette": {
+    "label": "テーマ"
+  },
+  "appearance.retro-palette.gallery": {
+    "label": "テーマを選択"
+  },
+  "appearance.background": {
+    "label": "壁紙"
+  },
+  "appearance.background-intros": {
+    "label": "背景イントロ"
+  },
+  "appearance.font": {
+    "label": "フォント"
+  },
+  "appearance.top-bar": {
+    "label": "バー"
+  },
+  "appearance.top-bar.hide": {
+    "label": "バーを隠す"
+  },
+  "appearance.top-bar.show": {
+    "label": "バーを表示"
+  },
+  "appearance.top-bar.position": {
+    "label": "位置"
+  },
+  "appearance.top-bar.position.top": {
+    "label": "上バー"
+  },
+  "appearance.top-bar.position.bottom": {
+    "label": "下バー"
+  },
+  "appearance.top-bar.position.left": {
+    "label": "左バー"
+  },
+  "appearance.top-bar.position.right": {
+    "label": "右バー"
+  },
+  "appearance.top-bar.background": {
+    "label": "背景"
+  },
+  "appearance.top-bar.background.opaque": {
+    "label": "不透明バー"
+  },
+  "appearance.top-bar.background.glassy": {
+    "label": "ガラス調バー"
+  },
+  "appearance.top-bar.background.clear": {
+    "label": "透明バー"
+  },
+  "appearance.top-bar.indicators": {
+    "label": "インジケーター"
+  },
+  "appearance.top-bar.indicators.battery-percentage-on": {
+    "label": "バッテリー % を表示"
+  },
+  "appearance.top-bar.indicators.battery-percentage-off": {
+    "label": "バッテリー % を非表示"
+  },
+  "appearance.top-bar.indicators.clock": {
+    "label": "時計"
+  },
+  "appearance.top-bar.indicators.clock.sunday-24h": {
+    "label": "日曜日 14:30"
+  },
+  "appearance.top-bar.indicators.clock.sunday-12h": {
+    "label": "日曜日 午後2:30"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-24h": {
+    "label": "日曜日 14:30:05"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-12h": {
+    "label": "日曜日 午後2:30:05"
+  },
+  "appearance.top-bar.indicators.clock.time-24h": {
+    "label": "14:30"
+  },
+  "appearance.top-bar.indicators.clock.time-12h": {
+    "label": "午後2:30"
+  },
+  "appearance.top-bar.indicators.clock.date-24h": {
+    "label": "5月3日(日) 14:30"
+  },
+  "appearance.top-bar.indicators.clock.date-12h": {
+    "label": "5月3日(日) 午後2:30"
+  },
+  "appearance.top-bar.indicators.clock.week": {
+    "label": "2026年5月3日 第18週"
+  },
+  "appearance.top-bar.indicators.clock.iso": {
+    "label": "2026-05-03 14:30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-24h": {
+    "label": "14 — 30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-12h": {
+    "label": "午後2 — 30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-date": {
+    "label": "05/03 第18週 '26"
+  },
+  "appearance.top-bar.indicators.clock.stacked-time": {
+    "label": "14 30"
+  },
+  "appearance.windows": {
+    "label": "ウィンドウ"
+  },
+  "appearance.windows.glass": {
+    "label": "ガラス"
+  },
+  "appearance.windows.aspect": {
+    "label": "単一ウィンドウを正方形に"
+  },
+  "appearance.windows.corners": {
+    "label": "角"
+  },
+  "appearance.windows.corners.theme": {
+    "label": "テーマの角"
+  },
+  "appearance.windows.corners.sharp": {
+    "label": "直角"
+  },
+  "appearance.windows.corners.rounded": {
+    "label": "丸角"
+  },
+  "appearance.windows.gaps": {
+    "label": "間隔と枠線"
+  },
+  "appearance.branding": {
+    "label": "ブランディング"
+  },
+  "appearance.branding.about": {
+    "label": "システム情報"
+  },
+  "appearance.branding.screensaver": {
+    "label": "スクリーンセーバー"
+  },
+  "appearance.branding.about.text": {
+    "label": "テキストを編集"
+  },
+  "appearance.branding.about.image": {
+    "label": "画像から設定"
+  },
+  "appearance.branding.about.default": {
+    "label": "既定に戻す"
+  },
+  "appearance.branding.screensaver.text": {
+    "label": "テキストを編集"
+  },
+  "appearance.branding.screensaver.image": {
+    "label": "画像から設定"
+  },
+  "appearance.branding.screensaver.default": {
+    "label": "既定に戻す"
+  },
+  "appearance.dock": {
+    "label": "ドック"
+  },
+  "appearance.dock.autohide": {
+    "label": "自動的に隠す"
+  },
+  "appearance.dock.always-on": {
+    "label": "常に表示"
+  },
+  "appearance.dock.position": {
+    "label": "ドックの位置"
+  },
+  "appearance.dock.position.top": {
+    "label": "上"
+  },
+  "appearance.dock.position.bottom": {
+    "label": "下"
+  },
+  "appearance.dock.position.left": {
+    "label": "左"
+  },
+  "appearance.dock.position.right": {
+    "label": "右"
+  },
+  "appearance.workspace-layout": {
+    "label": "ワークスペース配置"
+  },
+  "appearance.workspace-layout.this": {
+    "label": "このワークスペース"
+  },
+  "appearance.workspace-layout.this.dwindle": {
+    "label": "タイル"
+  },
+  "appearance.workspace-layout.this.scrolling": {
+    "label": "スクロール"
+  },
+  "appearance.workspace-layout.this.floating": {
+    "label": "フローティング"
+  },
+  "appearance.workspace-layout.default": {
+    "label": "既定",
+    "title": "既定のワークスペース配置"
+  },
+  "appearance.workspace-layout.default.dwindle": {
+    "label": "タイル"
+  },
+  "appearance.workspace-layout.default.scrolling": {
+    "label": "スクロール"
+  },
+  "appearance.workspace-layout.default.floating": {
+    "label": "フローティング"
+  },
+  "appearance.animations": {
+    "label": "アニメーション"
+  },
+  "appearance.top-bar.widgets": {
+    "label": "ウィジェット"
+  },
+  "appearance.retro-palette.catalog": {
+    "label": "カタログ"
+  },
+  "appearance.dock.enabled": {
+    "label": "有効にする"
+  },
+  "setup.audio": {
+    "label": "オーディオ"
+  },
+  "setup.network": {
+    "label": "ネットワーク"
+  },
+  "setup.bluetooth": {
+    "label": "Bluetooth"
+  },
+  "setup.monitors": {
+    "label": "ディスプレイ"
+  },
+  "setup.power": {
+    "label": "電源"
+  },
+  "setup.default": {
+    "label": "既定のアプリ"
+  },
+  "setup.keybindings": {
+    "label": "キーバインド"
+  },
+  "setup.autostart": {
+    "label": "自動起動"
+  },
+  "setup.language": {
+    "label": "言語"
+  },
+  "setup.plugin": {
+    "label": "プラグイン"
+  },
+  "setup.plugin.catalog": {
+    "label": "カタログ"
+  },
+  "setup.plugin.clone": {
+    "label": "プラグインを複製"
+  },
+  "setup.plugin.remove": {
+    "label": "プラグインを削除"
+  },
+  "setup.interface": {
+    "label": "インターフェース"
+  },
+  "setup.cursor": {
+    "label": "カーソル"
+  },
+  "setup.idle": {
+    "label": "アイドル"
+  },
+  "setup.general": {
+    "label": "バッテリー"
+  },
+  "setup.services": {
+    "label": "サービス"
+  },
+  "setup.plugin.manage": {
+    "label": "インストール済み"
+  },
+  "setup.config": {
+    "label": "設定を編集"
+  },
+  "setup.config.hyprland": {
+    "label": "Hyprland"
+  },
+  "setup.config.shell": {
+    "label": "シェル"
+  },
+  "setup.config.omarchy": {
+    "label": "パネル"
+  },
+  "setup.config.menu": {
+    "label": "メニュー"
+  },
+  "update.system": {
+    "label": "システム (Portage)"
+  },
+  "update.pacman": {
+    "label": "システム (pacman)"
+  },
+  "update.flatpak": {
+    "label": "Flatpak"
+  },
+  "update.bwm": {
+    "label": "BWM"
+  },
+  "update.themes": {
+    "label": "追加テーマ"
+  },
+  "update.time": {
+    "label": "時刻"
+  },
+  "update.timezone": {
+    "label": "タイムゾーン"
+  },
+  "update.plugins": {
+    "label": "バープラグイン"
+  },
+  "update.process": {
+    "label": "再起動"
+  },
+  "update.process.hyprland": {
+    "label": "Hyprland を再読み込み"
+  },
+  "update.process.shell": {
+    "label": "バーを再起動"
+  },
+  "system.screensaver": {
+    "label": "スクリーンセーバー"
+  },
+  "system.lock": {
+    "label": "ロック"
+  },
+  "system.suspend": {
+    "label": "スリープ"
+  },
+  "system.hibernate": {
+    "label": "休止状態"
+  },
+  "system.logout": {
+    "label": "ログアウト"
+  },
+  "system.reboot": {
+    "label": "再起動"
+  },
+  "system.shutdown": {
+    "label": "シャットダウン"
+  }
+}

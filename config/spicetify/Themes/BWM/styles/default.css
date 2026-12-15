@@ -1,0 +1,155 @@
+/* ==============================================================================
+ * BWM Spotify Theme — default (end-4) / Material You (MD3)
+ * Applies subtle MD3 Surface Tint so even dark wallpapers clearly tint Spotify
+ * instead of collapsing into Spotify's neutral dark grey.
+ * Distributed by BWM; live-reloaded by theme.js without restarting Spotify.
+ * ============================================================================== */
+
+:root,
+.encore-dark-theme,
+.encore-dark-theme .encore-base-set {
+    --bwm-main: color-mix(in srgb, var(--spice-main) 93%, var(--spice-button) 7%);
+    --bwm-sidebar: color-mix(in srgb, var(--spice-sidebar) 91%, var(--spice-button) 9%);
+    --bwm-player: color-mix(in srgb, var(--spice-player) 90%, var(--spice-button) 10%);
+    --bwm-elevated: color-mix(in srgb, var(--spice-main-elevated) 90%, var(--spice-button) 10%);
+    --bwm-card: color-mix(in srgb, var(--spice-card) 89%, var(--spice-button) 11%);
+    --bwm-highlight: color-mix(in srgb, var(--spice-highlight) 88%, var(--spice-button) 12%);
+    --bwm-highlight-elevated: color-mix(in srgb, var(--spice-highlight-elevated) 86%, var(--spice-button) 14%);
+    --bwm-selected: color-mix(in srgb, var(--spice-selected-row) 84%, var(--spice-button) 16%);
+
+    --background-base: var(--bwm-main) !important;
+    --background-highlight: var(--bwm-highlight) !important;
+    --background-press: var(--bwm-selected) !important;
+    --background-elevated-base: var(--bwm-elevated) !important;
+    --background-elevated-highlight: var(--bwm-highlight-elevated) !important;
+    --background-elevated-press: var(--bwm-selected) !important;
+    --background-tinted-base: rgba(var(--spice-rgb-button), 0.10) !important;
+    --background-tinted-highlight: rgba(var(--spice-rgb-button), 0.16) !important;
+    --background-tinted-press: rgba(var(--spice-rgb-button), 0.22) !important;
+    --text-base: var(--spice-text) !important;
+    --text-subdued: var(--spice-subtext) !important;
+    --text-bright-accent: var(--spice-button) !important;
+    --text-positive: var(--spice-button) !important;
+    --text-negative: var(--spice-notification-error) !important;
+    --essential-base: var(--spice-text) !important;
+    --essential-subdued: var(--spice-subtext) !important;
+    --essential-bright-accent: var(--spice-button) !important;
+    --essential-positive: var(--spice-button) !important;
+    --essential-negative: var(--spice-notification-error) !important;
+    --decorative-base: var(--spice-text) !important;
+    --decorative-subdued: rgba(var(--spice-rgb-button), 0.22) !important;
+}
+
+/* Replace Spotify's hardcoded #3be477 / #1abc54 accent buttons */
+.encore-dark-theme .encore-bright-accent-set,
+.encore-bright-accent-set {
+    --background-base: var(--spice-button) !important;
+    --background-highlight: color-mix(in srgb, var(--spice-button) 88%, var(--spice-text)) !important;
+    --background-press: color-mix(in srgb, var(--spice-button) 76%, var(--spice-main)) !important;
+    --background-elevated-base: var(--spice-button) !important;
+    --background-elevated-highlight: color-mix(in srgb, var(--spice-button) 88%, var(--spice-text)) !important;
+    --background-elevated-press: color-mix(in srgb, var(--spice-button) 76%, var(--spice-main)) !important;
+    --background-tinted-base: var(--spice-button) !important;
+    --background-tinted-highlight: color-mix(in srgb, var(--spice-button) 88%, var(--spice-text)) !important;
+    --text-base: var(--bwm-on-accent, var(--spice-main)) !important;
+    --essential-base: var(--bwm-on-accent, var(--spice-main)) !important;
+    --decorative-base: var(--bwm-on-accent, var(--spice-main)) !important;
+    color: var(--bwm-on-accent, var(--spice-main)) !important;
+}
+
+.Root__top-container,
+.Root__globalNav {
+    background-color: var(--bwm-sidebar) !important;
+}
+
+/* Main view with smooth Material You accent wash */
+.Root__main-view {
+    background: linear-gradient(180deg, rgba(var(--spice-rgb-button), 0.20) 0%, var(--bwm-main) 360px) !important;
+    border-radius: 12px !important;
+}
+
+/* Remove Spotify's album-tinted 256px Home header wash that clashes with the wallpaper palette */
+.main-home-homeHeader {
+    display: none !important;
+    background: none !important;
+}
+
+.main-home-filterChipsSection {
+    background-color: var(--bwm-main) !important;
+}
+
+.main-home-filterChipsSection::after {
+    display: none !important;
+}
+
+.main-view-container__scroll-node-child {
+    background: transparent !important;
+}
+
+.Root__nav-bar,
+.main-yourLibraryX-entryPoints,
+.main-yourLibraryX-libraryContainer {
+    background-color: var(--bwm-sidebar) !important;
+}
+
+.Root__right-sidebar,
+.main-nowPlayingView-section {
+    background-color: var(--bwm-elevated) !important;
+    border-radius: 12px !important;
+}
+
+.Root__now-playing-bar,
+.main-nowPlayingBar-container {
+    background-color: var(--bwm-player) !important;
+    border-top: 1px solid rgba(var(--spice-rgb-button), 0.18) !important;
+}
+
+/* Cards */
+.main-card-card {
+    background-color: var(--bwm-card) !important;
+    border-radius: 12px !important;
+    border: 1px solid rgba(var(--spice-rgb-button), 0.10) !important;
+    transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease !important;
+}
+
+.main-card-card:hover {
+    background-color: var(--bwm-selected) !important;
+    border-color: rgba(var(--spice-rgb-button), 0.38) !important;
+    transform: translateY(-2px);
+}
+
+/* Progress bar (play buttons are coloured via .encore-bright-accent-set so their circular
+   shape and hover visibility stay intact; .main-playButton-PlayButton is only a square wrapper) */
+.x-progressBar-fillColor,
+.progress-bar {
+    --fg-color: var(--spice-button) !important;
+    --bg-color: var(--spice-button-disabled) !important;
+}
+
+.x-progressBar-fillColor {
+    background-color: var(--spice-button) !important;
+}
+
+/* Track list */
+.main-trackList-trackListHeaderRow {
+    border-bottom: 1px solid rgba(var(--spice-rgb-button), 0.16) !important;
+}
+
+.main-trackList-active,
+.main-trackList-selected {
+    background-color: rgba(var(--spice-rgb-button), 0.18) !important;
+    border-radius: 8px !important;
+}
+
+/* Context menus and search input */
+.main-contextMenu-menu {
+    background-color: var(--bwm-elevated) !important;
+    border: 1px solid rgba(var(--spice-rgb-button), 0.20) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 10px 28px rgba(var(--spice-rgb-shadow), 0.45) !important;
+}
+
+.Root__globalNav input {
+    background-color: var(--bwm-elevated) !important;
+    color: var(--spice-text) !important;
+}

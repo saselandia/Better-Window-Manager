@@ -1,8 +1,8 @@
 # Temas de Firefox por skin
 
-Breeze (Kde plasma) declara `firefox.theme = "native"` en su `skin.json`.
+Plasm declara `firefox.theme = "native"` en su `skin.json`.
 Firefox conserva sus barras originales y permite instalar cualquier tema de
-[Mozilla Add-ons](https://addons.mozilla.org/firefox/themes/). Al salir de Breeze
+[Mozilla Add-ons](https://addons.mozilla.org/firefox/themes/). Al salir de Plasm
 vuelve el aspecto de BWM; al regresar se reactiva el paquete del tema elegido,
 incluidas sus imágenes. No se cierran pestañas ni ventanas durante estos cambios.
 
@@ -30,7 +30,7 @@ El instalador normal mantiene el CSS antiguo cuando no está instalado el cargad
 ## Funcionamiento y límites
 
 * `bwm_firefox.py` publica `~/.local/state/bwm/firefox/theme.json`. Los hooks de paleta
-  vuelven a consultar la skin activa antes de invocar Pywalfox; Breeze no recibe
+  vuelven a consultar la skin activa antes de invocar Pywalfox; Plasm no recibe
   actualizaciones atrasadas ni el CSS de las plantillas.
 * `bwm-firefox.cfg` carga `bwm-firefox-runtime.js` desde los scripts locales de BWM.
   AutoConfig usa `general.config.sandbox_enabled=false` para poder cambiar estilos y
@@ -41,10 +41,10 @@ El instalador normal mantiene el CSS antiguo cuando no está instalado el cargad
   sólo se lee su contenido al cambiar su fecha/tamaño. No hay un proceso auxiliar ni
   vigilancia por ventana. No se consultan URL, historial, pestañas ni títulos.
 * Se registra el CSS como `USER_SHEET` con `nsIStyleSheetService`, limitado al documento
-  `chrome://browser/content/browser.xhtml` para no cambiar páginas web. Al entrar en Breeze
+  `chrome://browser/content/browser.xhtml` para no cambiar páginas web. Al entrar en Plasm
   se retira, se desactiva Pywalfox y se reactiva el tema original por `AddonManager`.
   `theme.reset()` no basta: [Mozilla documenta que vuelve al tema predeterminado](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/theme/reset).
-  La elección de Breeze se guarda como `bwm.firefox.nativeTheme` en cada perfil.
+  La elección de Plasm se guarda como `bwm.firefox.nativeTheme` en cada perfil.
 * Pywalfox sólo se reactiva si BWM lo había desactivado; no se activa un complemento
   que el usuario ya tenía deshabilitado. Los temas eliminados caen al tema predeterminado.
 * Recibo por perfil: `bwm-firefox.json`, con generación, PID y modo aplicado. Un archivo
@@ -57,7 +57,7 @@ El instalador normal mantiene el CSS antiguo cuando no está instalado el cargad
 `python3 -m unittest discover -s tests -p test_firefox_theme.py -v` verifica la política,
 los hooks atrasados y la migración conservadora. El ensayo real de AutoConfig usa una
 copia aislada de Firefox y un perfil desechable: complemento Pywalfox firmado,
-Breeze → BWM → Breeze, CSS registrado/retirado y selección de un tema nativo.
+Plasm → BWM → Plasm, CSS registrado/retirado y selección de un tema nativo.
 La prueba no representa una inspección visual de un tema de la tienda concreto.
 
 Para retirar la integración, elimina sólo los dos archivos instalados

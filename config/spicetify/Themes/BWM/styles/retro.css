@@ -1,0 +1,153 @@
+/* ==============================================================================
+ * BWM Spotify Theme — Retro (Omarchy TUI)
+ * Monospace everywhere (with symbol/CJK/emoji fallbacks), square panes framed
+ * with thin 1px borders, flat surfaces without gradients.
+ * Distributed by BWM; live-reloaded by theme.js without restarting Spotify.
+ * ============================================================================== */
+
+:root,
+.encore-dark-theme,
+.encore-dark-theme .encore-base-set {
+    --bwm-mono: "JetBrainsMono Nerd Font", "Noto Sans Mono", "DejaVu Sans Mono",
+        "Noto Sans", "Noto Sans Symbols 2", "Noto Sans Symbols", "DejaVu Sans",
+        "Noto Color Emoji", monospace;
+    --background-base: var(--spice-main) !important;
+    --background-highlight: var(--spice-highlight) !important;
+    --background-press: var(--spice-selected-row) !important;
+    --background-elevated-base: var(--spice-main-elevated) !important;
+    --background-elevated-highlight: var(--spice-highlight-elevated) !important;
+    --background-elevated-press: var(--spice-selected-row) !important;
+    --background-tinted-base: rgba(var(--spice-rgb-button), 0.08) !important;
+    --background-tinted-highlight: rgba(var(--spice-rgb-button), 0.14) !important;
+    --background-tinted-press: rgba(var(--spice-rgb-button), 0.22) !important;
+    --text-base: var(--spice-text) !important;
+    --text-subdued: var(--spice-subtext) !important;
+    --text-bright-accent: var(--spice-button) !important;
+    --text-positive: var(--spice-button) !important;
+    --text-negative: var(--spice-notification-error) !important;
+    --essential-base: var(--spice-text) !important;
+    --essential-subdued: var(--spice-subtext) !important;
+    --essential-bright-accent: var(--spice-button) !important;
+    --essential-positive: var(--spice-button) !important;
+    --essential-negative: var(--spice-notification-error) !important;
+    --decorative-base: var(--spice-text) !important;
+    --decorative-subdued: rgba(var(--spice-rgb-misc), 0.45) !important;
+}
+
+*, *::before, *::after {
+    font-family: var(--bwm-mono) !important;
+    letter-spacing: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+/* Replace Spotify's hardcoded #3be477 / #1abc54 accent buttons */
+.encore-dark-theme .encore-bright-accent-set,
+.encore-bright-accent-set,
+.main-playButton-PlayButton button,
+[data-encore-id="buttonPrimary"] {
+    --background-base: var(--spice-button) !important;
+    --background-highlight: color-mix(in srgb, var(--spice-button) 88%, var(--spice-text)) !important;
+    --background-press: color-mix(in srgb, var(--spice-button) 75%, var(--spice-main)) !important;
+    --background-elevated-base: var(--spice-button) !important;
+    --background-elevated-highlight: color-mix(in srgb, var(--spice-button) 88%, var(--spice-text)) !important;
+    --background-elevated-press: color-mix(in srgb, var(--spice-button) 75%, var(--spice-main)) !important;
+    --text-base: var(--bwm-on-accent, var(--spice-main)) !important;
+    --essential-base: var(--bwm-on-accent, var(--spice-main)) !important;
+    --decorative-base: var(--bwm-on-accent, var(--spice-main)) !important;
+    color: var(--bwm-on-accent, var(--spice-main)) !important;
+}
+
+.Root__top-container,
+.Root__globalNav {
+    background: var(--spice-main) !important;
+}
+
+/* Panes: flat background with a 1px terminal frame */
+.Root__nav-bar,
+.Root__main-view,
+.Root__right-sidebar,
+.Root__now-playing-bar,
+.main-yourLibraryX-entryPoints,
+.main-nowPlayingView-section {
+    background: var(--spice-main) !important;
+    border: 1px solid rgba(var(--spice-rgb-misc), 0.50) !important;
+}
+
+/* No gradients or coloured artist/playlist banners */
+.main-entityHeader-backgroundColor,
+.main-actionBarBackground-background,
+.main-home-homeHeader,
+.main-entityHeader-overlay,
+.before-scroll-node {
+    display: none !important;
+    background: none !important;
+}
+
+.main-topBar-background,
+.main-home-filterChipsSection,
+.main-view-container__scroll-node-child {
+    background: var(--spice-main) !important;
+}
+
+/* Cards and rows */
+.main-card-card {
+    background: var(--spice-main) !important;
+    border: 1px solid rgba(var(--spice-rgb-subtext), 0.28) !important;
+}
+
+.main-card-card:hover {
+    border-color: var(--spice-button) !important;
+    background: var(--spice-card) !important;
+}
+
+.main-trackList-trackListRow:hover,
+.main-trackList-selected,
+.main-trackList-active {
+    background: var(--spice-selected-row) !important;
+    outline: 1px solid var(--spice-button) !important;
+}
+
+/* Section titles as terminal headings */
+.main-shelf-title,
+.main-entityHeader-title,
+h1,
+h2 {
+    text-transform: lowercase;
+}
+
+.main-shelf-title::before {
+    content: "> ";
+    color: var(--spice-button);
+}
+
+/* Chips, menus and inputs */
+[data-encore-id="chip"],
+.main-buttonTertiary-buttonTertiary {
+    border: 1px solid rgba(var(--spice-rgb-misc), 0.55) !important;
+}
+
+.main-contextMenu-menu {
+    background: var(--spice-main-elevated) !important;
+    border: 1px solid var(--spice-button) !important;
+}
+
+.Root__globalNav input {
+    background: var(--spice-main-elevated) !important;
+    border: 1px solid rgba(var(--spice-rgb-misc), 0.55) !important;
+    color: var(--spice-text) !important;
+}
+
+.Root__globalNav input:focus {
+    border-color: var(--spice-button) !important;
+}
+
+/* Progress / volume bars like btop meters */
+.progress-bar {
+    --fg-color: var(--spice-button) !important;
+    --bg-color: rgba(var(--spice-rgb-subtext), 0.25) !important;
+}
+
+.x-progressBar-fillColor {
+    background-color: var(--spice-button) !important;
+}

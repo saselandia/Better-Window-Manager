@@ -237,6 +237,15 @@ def build_session_env(base_env: dict[str, str]) -> dict[str, str]:
     host_config_dirs = ":".join([kdedefaults, *dirs])
 
     host_env = dict(session_env)
+    # KI18n selecciona el catálogo al arrancar. Las aplicaciones lanzadas desde el panel
+    # siguen heredando la sesión original capturada por native_launch.
+    common_scripts = str(SCRIPT_DIR.parents[2] / "scripts")
+    if common_scripts not in sys.path:
+        sys.path.insert(0, common_scripts)
+    from bwm_language import language_preference
+    language = language_preference(Path(xdg_config))
+    if language != "auto":
+        host_env["LANGUAGE"] = language
     host_env["QT_QPA_PLATFORM"] = "wayland"
     host_env["QT_QPA_PLATFORMTHEME"] = "kde"
     host_env["XDG_CONFIG_DIRS"] = host_config_dirs
@@ -302,7 +311,9 @@ def start_host(force: bool = False) -> int:
     _p("notify-qs")
 
     if str(SCRIPT_DIR.parents[2] / "scripts") not in sys.path:
-        sys.path.insert(0, str(SCRIPT_DIR.parents[2] / "scripts"))
+        common_scripts = str(SCRIPT_DIR.parents[2] / "scripts")
+    if common_scripts not in sys.path:
+        sys.path.insert(0, common_scripts)
     import bwm_session
     # A durable session process must belong to Hyprland's scope and inherit Hyprland's
     # live environment, never the stale/login-shell environment of whoever called `start`.

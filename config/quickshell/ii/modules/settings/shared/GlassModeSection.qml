@@ -6,7 +6,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 
 // Glass mode (glass.sh, port of Omarchy's glassy windows). default (end-4) shows it in General,
-// Retro and Breeze (Kde plasma) in their Style page.
+// Retro and Plasm in their Style page.
 ContentSection {
     id: section
     icon: "blur_on"

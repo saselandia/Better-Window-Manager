@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Breeze: edit the KWin tile tree or apply an exact drag-preview frame."""
+"""Plasm: edit the KWin tile tree or apply an exact drag-preview frame."""
 import argparse
 import importlib.util
 import json
@@ -75,7 +75,7 @@ def main(argv=None):
         data=kwin_tiles.inspect(bridge,mon,ws,args.output);data['monitors']=[m['description'] for m in monitors];print(json.dumps(data));return 0
     data=json.loads(args.payload)
     if args.operation=='save':
-        if not bridge.active():raise ValueError('El editor sólo guarda en Breeze')
+        if not bridge.active():raise ValueError('El editor sólo guarda en Plasm')
         with bridge.lock():kwin_tiles.save(bridge,data)
     else:
         path=data.get('selected',[])

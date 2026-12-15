@@ -18,11 +18,16 @@ Singleton {
             return SystemClock.Minutes;
         }
     }
-    property string time: Qt.locale().toString(clock.date, Config.options?.time.format ?? "hh:mm")
-    property string shortDate: Qt.locale().toString(clock.date, Config.options?.time.shortDateFormat ?? "dd/MM")
-    property string date: Qt.locale().toString(clock.date, Config.options?.time.dateWithYearFormat ?? "dd/MM/yyyy")
-    property string longDate: Qt.locale().toString(clock.date, Config.options?.time.dateFormat ?? "dddd, dd/MM")
-    property string collapsedCalendarFormat: Qt.locale().toString(clock.date, "dddd, MMMM dd")
+    readonly property var uiLocale: Qt.locale(Translation.languageCode || Qt.locale().name)
+    function capFirst(text) {
+        const s = String(text || "");
+        return s.length > 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+    }
+    property string time: uiLocale.toString(clock.date, Config.options?.time.format ?? "hh:mm")
+    property string shortDate: uiLocale.toString(clock.date, Config.options?.time.shortDateFormat ?? "dd/MM")
+    property string date: uiLocale.toString(clock.date, Config.options?.time.dateWithYearFormat ?? "dd/MM/yyyy")
+    property string longDate: capFirst(uiLocale.toString(clock.date, Config.options?.time.dateFormat ?? "dddd, dd/MM"))
+    property string collapsedCalendarFormat: capFirst(uiLocale.toString(clock.date, "dddd, MMMM dd"))
     property string uptime: "0h, 0m"
 
     Timer {

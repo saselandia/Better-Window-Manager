@@ -59,7 +59,7 @@ def value(field):
         except (OSError, ValueError):
             skin = 'retro'
         return {'retro': 'Retro (Omarchy)', 'default': 'default (end-4)',
-                'plasma': 'Breeze (Kde plasma)'}.get(skin, skin)
+                'plasma': 'Plasm'}.get(skin, skin)
     if field == 'theme':
         name = read(STATE / 'theme.name', 'dynamic')
         return 'Dynamic' if read(STATE / 'theme.mode') == 'dynamic' else name.replace('-', ' ').title()

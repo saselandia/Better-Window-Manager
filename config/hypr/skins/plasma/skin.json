@@ -1,7 +1,7 @@
 {
   "id": "plasma",
-  "name": "Breeze (Kde plasma)",
-  "imitates": "KDE Plasma 6 (Breeze)",
+  "name": "Plasm",
+  "imitates": "KDE Plasma 6",
   "upstream": "https://kde.org/plasma-desktop/",
   "description": "Panel flotante, Kickoff, applets de red/Bluetooth/audio/calendario/notificaciones, Alt+Tab de KWin, OSD Breeze y barras de título Breeze con snapping. Sigue el tema de Plasma activo.",
   "preview": "assets/skin-previews/kde-plasma-6.png",

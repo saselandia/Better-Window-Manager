@@ -28,7 +28,11 @@ class SkinSwitchTests(unittest.TestCase):
                 self.assertFalse(bwm_omarchy.restart_app(lambda _: True, ['firefox']))
                 bwm_omarchy.restart_firefox()
                 bwm_omarchy.restart_steam()
-                spotify.main()
+                # El hook sí actualiza el tema. Aislar el límite que toca Spicetify y sus archivos.
+                with patch.object(sys, 'argv', ['reload-spotify.py', '--skin', 'retro']), \
+                        patch.object(spotify.bwm_spotify, 'sync') as sync:
+                    self.assertEqual(spotify.main(), 0)
+                    sync.assert_called_once_with(skin='retro', force=False)
                 run.assert_not_called()
                 popen.assert_not_called()
                 kill.assert_not_called()
@@ -177,6 +181,7 @@ class LeaveTraditionalTests(unittest.TestCase):
             return R()
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.object(bwm_windows, 'traditional_cache', return_value=Path(tmp) / 'none.json'), \
+                patch.object(bwm_windows, 'hypr_json', return_value=[]), \
                 patch.object(manager.subprocess, 'run', side_effect=run):
             manager.sync_floating_windows('retro', 'plasma', clients)
         lua = next(c[2] for c in calls if c[:2] == ['hyprctl', 'dispatch'])

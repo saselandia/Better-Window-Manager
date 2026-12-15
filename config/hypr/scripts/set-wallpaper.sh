@@ -186,11 +186,12 @@ if retro_req_stale; then
 fi
 python3 "$HOME/.config/hypr/scripts/bwm_wallpaper.py" "$WALLPAPER" "$STILL" "$CURRENT_THEME"
 
-# 3. Generar la paleta de colores según el estilo
-if [[ "$CURRENT_THEME" == "plasma" ]]; then
-    echo "Estilo Breeze (Kde plasma) activo: los colores son los del esquema de Plasma (sin Matugen); el fondo no los cambia."
+# 3. Generar la paleta de colores según el estilo (o el motor declarado en skin.json)
+SKIN_PALETTE="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import bwm_skins; print(bwm_skins.skin(sys.argv[2]).get("palette", ""))' "$HOME/.config/hypr/scripts" "$CURRENT_THEME" 2>/dev/null || true)"
+if [[ "$CURRENT_THEME" == "plasma" || "$SKIN_PALETTE" == "breeze" ]]; then
+    echo "Estilo Plasm activo: los colores son los del esquema de Plasma (sin Matugen); el fondo no los cambia."
     python3 /home/sasel/.config/hypr/scripts/bwm-theme-manager.py apply-plasma-colors 2>/dev/null || true
-elif [[ "$CURRENT_THEME" == "retro" ]]; then
+elif [[ "$CURRENT_THEME" == "retro" || "$SKIN_PALETTE" == "omarchy" ]]; then
     if [[ "${BWM_SKIP_RETRO_PALETTE:-0}" == "1" ]]; then
         if retro_req_stale; then
             exit 0

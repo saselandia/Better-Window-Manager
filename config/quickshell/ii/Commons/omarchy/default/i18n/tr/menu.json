@@ -1,0 +1,513 @@
+{
+  "root": {
+    "label": "Git"
+  },
+  "apps": {
+    "label": "Uygulamalar"
+  },
+  "learn": {
+    "label": "Öğren"
+  },
+  "trigger": {
+    "label": "Eylemler"
+  },
+  "appearance": {
+    "label": "Stil"
+  },
+  "setup": {
+    "label": "Ayarlar"
+  },
+  "update": {
+    "label": "Güncelle"
+  },
+  "about": {
+    "label": "Hakkında"
+  },
+  "system": {
+    "label": "Sistem"
+  },
+  "learn.keybindings": {
+    "label": "Klavye kısayolları"
+  },
+  "learn.bwm": {
+    "label": "BWM"
+  },
+  "learn.omarchy": {
+    "label": "Omarchy"
+  },
+  "learn.hyprland": {
+    "label": "Hyprland"
+  },
+  "learn.quickshell": {
+    "label": "Quickshell"
+  },
+  "learn.gentoo": {
+    "label": "Gentoo"
+  },
+  "learn.arch": {
+    "label": "Arch"
+  },
+  "learn.neovim": {
+    "label": "Neovim"
+  },
+  "learn.bash": {
+    "label": "Bash"
+  },
+  "trigger.calculator": {
+    "label": "Hesap makinesi"
+  },
+  "trigger.reminder": {
+    "label": "Hatırlatıcı"
+  },
+  "trigger.reminder.set": {
+    "label": "Oluştur"
+  },
+  "trigger.reminder.show": {
+    "label": "Tümünü göster"
+  },
+  "trigger.reminder.clear": {
+    "label": "Tümünü temizle"
+  },
+  "trigger.capture": {
+    "label": "Yakalama"
+  },
+  "trigger.capture.screenshot": {
+    "label": "Ekran görüntüsü"
+  },
+  "trigger.capture.screenrecord.stop": {
+    "label": "Kaydı durdur"
+  },
+  "trigger.capture.screenrecord": {
+    "label": "Ekran kaydı"
+  },
+  "trigger.capture.text": {
+    "label": "Metin (OCR)"
+  },
+  "trigger.capture.qr": {
+    "label": "QR kodu"
+  },
+  "trigger.capture.color": {
+    "label": "Renk"
+  },
+  "trigger.capture.screenrecord.no-audio": {
+    "label": "Ses yok"
+  },
+  "trigger.capture.screenrecord.desktop-audio": {
+    "label": "Masaüstü sesi ile"
+  },
+  "trigger.capture.screenrecord.microphone": {
+    "label": "Masaüstü + mikrofon ile"
+  },
+  "trigger.capture.screenrecord.webcam": {
+    "label": "Masaüstü + mikrofon + web kamerası"
+  },
+  "trigger.clipboard-history": {
+    "label": "Pano geçmişi"
+  },
+  "trigger.emoji-picker": {
+    "label": "Emoji seçici"
+  },
+  "trigger.toggle": {
+    "label": "Anahtarlar"
+  },
+  "trigger.toggle.dnd": {
+    "label": "Rahatsız etme"
+  },
+  "trigger.toggle.stay-awake": {
+    "label": "Uyanık kal"
+  },
+  "trigger.toggle.nightlight": {
+    "label": "Gece ışığı"
+  },
+  "trigger.tests": {
+    "label": "Testler"
+  },
+  "trigger.tests.network": {
+    "label": "Ağ hızı"
+  },
+  "trigger.tests.disk": {
+    "label": "Disk hızı"
+  },
+  "trigger.share-wifi": {
+    "label": "Wi-Fi paylaş (QR)"
+  },
+  "trigger.console": {
+    "label": "Açılır konsol"
+  },
+  "trigger.transcode": {
+    "label": "Dönüştür"
+  },
+  "trigger.share": {
+    "label": "Paylaş"
+  },
+  "trigger.share.clipboard": {
+    "label": "Pano"
+  },
+  "trigger.share.file": {
+    "label": "Dosya"
+  },
+  "trigger.share.folder": {
+    "label": "Klasör"
+  },
+  "trigger.share.receive": {
+    "label": "Al"
+  },
+  "appearance.theme": {
+    "label": "Stil"
+  },
+  "appearance.theme.retro": {
+    "label": "Retro"
+  },
+  "appearance.theme.default": {
+    "label": "default (end-4)"
+  },
+  "appearance.theme.plasma": {
+    "label": "Plasm"
+  },
+  "appearance.retro-palette": {
+    "label": "Temalar"
+  },
+  "appearance.retro-palette.gallery": {
+    "label": "Tema seç"
+  },
+  "appearance.background": {
+    "label": "Arka plan"
+  },
+  "appearance.background-intros": {
+    "label": "Arka plan girişleri"
+  },
+  "appearance.font": {
+    "label": "Yazı tipi"
+  },
+  "appearance.top-bar": {
+    "label": "Çubuk"
+  },
+  "appearance.top-bar.hide": {
+    "label": "Çubuğu gizle"
+  },
+  "appearance.top-bar.show": {
+    "label": "Çubuğu göster"
+  },
+  "appearance.top-bar.position": {
+    "label": "Konum"
+  },
+  "appearance.top-bar.position.top": {
+    "label": "Üst çubuk"
+  },
+  "appearance.top-bar.position.bottom": {
+    "label": "Alt çubuk"
+  },
+  "appearance.top-bar.position.left": {
+    "label": "Sol çubuk"
+  },
+  "appearance.top-bar.position.right": {
+    "label": "Sağ çubuk"
+  },
+  "appearance.top-bar.background": {
+    "label": "Arka plan"
+  },
+  "appearance.top-bar.background.opaque": {
+    "label": "Opak çubuk"
+  },
+  "appearance.top-bar.background.glassy": {
+    "label": "Cam çubuk"
+  },
+  "appearance.top-bar.background.clear": {
+    "label": "Şeffaf çubuk"
+  },
+  "appearance.top-bar.indicators": {
+    "label": "Göstergeler"
+  },
+  "appearance.top-bar.indicators.battery-percentage-on": {
+    "label": "Pil % göster"
+  },
+  "appearance.top-bar.indicators.battery-percentage-off": {
+    "label": "Pil % gizle"
+  },
+  "appearance.top-bar.indicators.clock": {
+    "label": "Saat"
+  },
+  "appearance.top-bar.indicators.clock.sunday-24h": {
+    "label": "Pazar 14:30"
+  },
+  "appearance.top-bar.indicators.clock.sunday-12h": {
+    "label": "Pazar 2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-24h": {
+    "label": "Pazar 14:30:05"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-12h": {
+    "label": "Pazar 2:30:05 PM"
+  },
+  "appearance.top-bar.indicators.clock.time-24h": {
+    "label": "14:30"
+  },
+  "appearance.top-bar.indicators.clock.time-12h": {
+    "label": "2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.date-24h": {
+    "label": "Paz 3 May 14:30"
+  },
+  "appearance.top-bar.indicators.clock.date-12h": {
+    "label": "Paz 3 May 2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.week": {
+    "label": "3 May H18 2026"
+  },
+  "appearance.top-bar.indicators.clock.iso": {
+    "label": "2026-05-03 14:30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-24h": {
+    "label": "14 — 30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-12h": {
+    "label": "2 — 30 PM"
+  },
+  "appearance.top-bar.indicators.clock.stacked-date": {
+    "label": "03 May H18 '26"
+  },
+  "appearance.top-bar.indicators.clock.stacked-time": {
+    "label": "14 30"
+  },
+  "appearance.windows": {
+    "label": "Pencereler"
+  },
+  "appearance.windows.glass": {
+    "label": "Glass"
+  },
+  "appearance.windows.aspect": {
+    "label": "Kare tek pencere"
+  },
+  "appearance.windows.corners": {
+    "label": "Köşeler"
+  },
+  "appearance.windows.corners.theme": {
+    "label": "Tema köşeleri"
+  },
+  "appearance.windows.corners.sharp": {
+    "label": "Keskin köşeler"
+  },
+  "appearance.windows.corners.rounded": {
+    "label": "Yuvarlatılmış köşeler"
+  },
+  "appearance.windows.gaps": {
+    "label": "Boşluklar ve kenarlıklar"
+  },
+  "appearance.branding": {
+    "label": "Markalama"
+  },
+  "appearance.branding.about": {
+    "label": "Hakkında"
+  },
+  "appearance.branding.screensaver": {
+    "label": "Ekran koruyucu"
+  },
+  "appearance.branding.about.text": {
+    "label": "Metni düzenle"
+  },
+  "appearance.branding.about.image": {
+    "label": "Görselden"
+  },
+  "appearance.branding.about.default": {
+    "label": "Varsayılana sıfırla"
+  },
+  "appearance.branding.screensaver.text": {
+    "label": "Metni düzenle"
+  },
+  "appearance.branding.screensaver.image": {
+    "label": "Görselden"
+  },
+  "appearance.branding.screensaver.default": {
+    "label": "Varsayılana sıfırla"
+  },
+  "appearance.dock": {
+    "label": "Dock"
+  },
+  "appearance.dock.autohide": {
+    "label": "Otomatik gizle"
+  },
+  "appearance.dock.always-on": {
+    "label": "Her zaman göster"
+  },
+  "appearance.dock.position": {
+    "label": "Dock konumu"
+  },
+  "appearance.dock.position.top": {
+    "label": "Üst"
+  },
+  "appearance.dock.position.bottom": {
+    "label": "Alt"
+  },
+  "appearance.dock.position.left": {
+    "label": "Sol"
+  },
+  "appearance.dock.position.right": {
+    "label": "Sağ"
+  },
+  "appearance.workspace-layout": {
+    "label": "Çalışma alanı düzeni"
+  },
+  "appearance.workspace-layout.this": {
+    "label": "Bu çalışma alanı"
+  },
+  "appearance.workspace-layout.this.dwindle": {
+    "label": "Döşeme"
+  },
+  "appearance.workspace-layout.this.scrolling": {
+    "label": "Kaydırmalı"
+  },
+  "appearance.workspace-layout.this.floating": {
+    "label": "Yüzen"
+  },
+  "appearance.workspace-layout.default": {
+    "label": "Varsayılan",
+    "title": "Varsayılan çalışma alanı düzeni"
+  },
+  "appearance.workspace-layout.default.dwindle": {
+    "label": "Döşeme"
+  },
+  "appearance.workspace-layout.default.scrolling": {
+    "label": "Kaydırmalı"
+  },
+  "appearance.workspace-layout.default.floating": {
+    "label": "Yüzen"
+  },
+  "appearance.animations": {
+    "label": "Animasyonlar"
+  },
+  "appearance.top-bar.widgets": {
+    "label": "Araç takımları"
+  },
+  "appearance.retro-palette.catalog": {
+    "label": "Katalog"
+  },
+  "appearance.dock.enabled": {
+    "label": "Etkinleştir"
+  },
+  "setup.audio": {
+    "label": "Ses"
+  },
+  "setup.network": {
+    "label": "Ağ"
+  },
+  "setup.bluetooth": {
+    "label": "Bluetooth"
+  },
+  "setup.monitors": {
+    "label": "Ekranlar"
+  },
+  "setup.power": {
+    "label": "Güç"
+  },
+  "setup.default": {
+    "label": "Varsayılan uygulamalar"
+  },
+  "setup.keybindings": {
+    "label": "Klavye kısayolları"
+  },
+  "setup.autostart": {
+    "label": "Otomatik başlatma"
+  },
+  "setup.language": {
+    "label": "Dil"
+  },
+  "setup.plugin": {
+    "label": "Eklentiler"
+  },
+  "setup.plugin.catalog": {
+    "label": "Katalog"
+  },
+  "setup.plugin.clone": {
+    "label": "Eklenti klonla"
+  },
+  "setup.plugin.remove": {
+    "label": "Eklentiyi kaldır"
+  },
+  "setup.interface": {
+    "label": "Arayüz"
+  },
+  "setup.cursor": {
+    "label": "İmleç"
+  },
+  "setup.idle": {
+    "label": "Boşta"
+  },
+  "setup.general": {
+    "label": "Pil"
+  },
+  "setup.services": {
+    "label": "Hizmetler"
+  },
+  "setup.plugin.manage": {
+    "label": "Yüklü"
+  },
+  "setup.config": {
+    "label": "Yapılandırmayı düzenle"
+  },
+  "setup.config.hyprland": {
+    "label": "Hyprland"
+  },
+  "setup.config.shell": {
+    "label": "Kabuk"
+  },
+  "setup.config.omarchy": {
+    "label": "Paneller"
+  },
+  "setup.config.menu": {
+    "label": "Menü"
+  },
+  "update.system": {
+    "label": "Sistem (Portage)"
+  },
+  "update.pacman": {
+    "label": "Sistem (pacman)"
+  },
+  "update.flatpak": {
+    "label": "Flatpak"
+  },
+  "update.bwm": {
+    "label": "BWM"
+  },
+  "update.themes": {
+    "label": "Ek temalar"
+  },
+  "update.time": {
+    "label": "Saat"
+  },
+  "update.timezone": {
+    "label": "Saat dilimi"
+  },
+  "update.plugins": {
+    "label": "Çubuk eklentileri"
+  },
+  "update.process": {
+    "label": "Yeniden başlat"
+  },
+  "update.process.hyprland": {
+    "label": "Hyprland'i yeniden yükle"
+  },
+  "update.process.shell": {
+    "label": "Çubuğu yeniden başlat"
+  },
+  "system.screensaver": {
+    "label": "Ekran koruyucu"
+  },
+  "system.lock": {
+    "label": "Kilitle"
+  },
+  "system.suspend": {
+    "label": "Askıya al"
+  },
+  "system.hibernate": {
+    "label": "Hazırda beklet"
+  },
+  "system.logout": {
+    "label": "Oturumu kapat"
+  },
+  "system.reboot": {
+    "label": "Yeniden başlat"
+  },
+  "system.shutdown": {
+    "label": "Kapat"
+  }
+}

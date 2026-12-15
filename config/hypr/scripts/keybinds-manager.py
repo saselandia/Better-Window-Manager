@@ -163,7 +163,7 @@ DEFAULT_KEYBINDS: List[Dict[str, Any]] = [
         "options": {},
         "is_default": True,
         "enabled": True,
-        # Breeze: Alt+Enter maximiza como KWin (kwin-window.py, entrada propia con "skins")
+        # Plasm: Alt+Enter maximiza como KWin (kwin-window.py, entrada propia con "skins")
         "skins_except": ["plasma"]
     },
     {
@@ -406,7 +406,7 @@ DEFAULT_KEYBINDS: List[Dict[str, Any]] = [
         "options": {},
         "is_default": True,
         "enabled": True,
-        # Breeze: Print / Meta+Shift+S pertenecen a Spectacle vía bwm-kglobalaccel (kcm_keys)
+        # Plasm: Print / Meta+Shift+S pertenecen a Spectacle vía bwm-kglobalaccel (kcm_keys)
         "skins_except": ["plasma"]
     },
     {
@@ -613,7 +613,7 @@ for i in range(1, 11):
         "enabled": True
     })
 
-# Breeze desktop actions belong to this skin; the key reaches apps in other skins.
+# Plasm desktop actions belong to this skin; the key reaches apps in other skins.
 for action, key, description in (
     ("emoji", "period", "Selector de emojis de Plasma"),
     ("zoom in", "equal", "Ampliar pantalla"),
@@ -644,10 +644,10 @@ for action, key in (("in", "KP_Add"), ("out", "KP_Subtract")):
     DEFAULT_KEYBINDS.append(bind)
 
 for action, mods, key, description in (
-    ("overview", ["SUPER"], "W", "Vista general de Plasma (Breeze)"),
-    ("grid", ["SUPER"], "G", "Rejilla de escritorios de Plasma (Breeze)"),
-    ("windowview", ["CTRL"], "F9", "Ventanas expuestas del escritorio actual (Breeze)"),
-    ("windowview-all", ["CTRL"], "F10", "Ventanas expuestas de todos los escritorios (Breeze)"),
+    ("overview", ["SUPER"], "W", "Vista general de Plasma (Plasm)"),
+    ("grid", ["SUPER"], "G", "Rejilla de escritorios de Plasma (Plasm)"),
+    ("windowview", ["CTRL"], "F9", "Ventanas expuestas del escritorio actual (Plasm)"),
+    ("windowview-all", ["CTRL"], "F10", "Ventanas expuestas de todos los escritorios (Plasm)"),
 ):
     DEFAULT_KEYBINDS.append({
         "id": "plasma_" + action.replace("-", "_"),
@@ -883,12 +883,9 @@ def generate_lua(binds: List[Dict[str, Any]]) -> str:
 
     # Extra Alt+Tab helper releases and mouse binds
     lines.append("")
-    lines.append("-- BWMenu: dos teclas normales a la vez, independiente de Quickshell; cualquier orden")
-    for plus in ("plus", "KP_Add"):
-        for minus in ("minus", "KP_Subtract"):
-            # Hyprland Lua exige que la última tecla del combo se pulse la última.
-            for first, last in ((plus, minus), (minus, plus)):
-                lines.append(f'hl.bind("{first} + {last}", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), {{ ignore_mods = true, description = "General: BWMenu (+ y - a la vez)" }})')
+    lines.append("-- BWMenu: Ctrl + Super (Win) + Alt al soltar en cualquier orden, independiente de Quickshell")
+    for key in ("Control_L", "Control_R", "Super_L", "Super_R", "Alt_L", "Alt_R"):
+        lines.append(f'hl.bind("CTRL + SUPER + ALT + {key}", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), {{ release = true, description = "General: BWMenu (Ctrl+Super+Alt)" }})')
     lines.append("")
     lines.append("-- Helper binds: allow Super+Alt for corner snaps in Plasma as well")
     lines.append('if is_plasma then')
@@ -907,6 +904,27 @@ def generate_lua(binds: List[Dict[str, Any]]) -> str:
     lines.append('hl.bind("ALT + Escape", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab cancel"))')
     lines.append('hl.bind("ALT + grave", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab nextApp"), { description = "Ventanas: Alternar entre ventanas de la misma aplicación (Alt+`)", repeating = true })')
     lines.append('hl.bind("ALT + SHIFT + grave", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab prevApp"), { repeating = true })')
+    lines.append("")
+    lines.append("-- Alt+Tab active submap: omits ALT+mouse binds so clicks/wheel reach the switcher while holding Alt")
+    lines.append('hl.define_submap("bwm-alttab", function()')
+    lines.append('    local function release_alttab()')
+    lines.append('        hl.dispatch(hl.dsp.submap("reset"))')
+    lines.append('        hl.dispatch(hl.dsp.exec_cmd("quickshell -c ii ipc call altTab release"))')
+    lines.append('    end')
+    lines.append('    hl.bind("ALT + TAB", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab next"), { repeating = true })')
+    lines.append('    hl.bind("ALT + SHIFT + TAB", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab prev"), { repeating = true })')
+    lines.append('    hl.bind("ALT + grave", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab nextApp"), { repeating = true })')
+    lines.append('    hl.bind("ALT + SHIFT + grave", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab prevApp"), { repeating = true })')
+    lines.append('    hl.bind("ALT + Escape", function()')
+    lines.append('        hl.dispatch(hl.dsp.submap("reset"))')
+    lines.append('        hl.dispatch(hl.dsp.exec_cmd("quickshell -c ii ipc call altTab cancel"))')
+    lines.append('    end)')
+    lines.append('    hl.bind("Alt_L", release_alttab, { release = true })')
+    lines.append('    hl.bind("Alt_R", release_alttab, { release = true })')
+    lines.append('    hl.bind("ALT + Alt_L", release_alttab, { release = true })')
+    lines.append('    hl.bind("ALT + Alt_R", release_alttab, { release = true })')
+    lines.append('end)')
+    lines.append("")
     lines.append('hl.bind("SUPER + BACKSPACE", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/window-transparency.sh toggle-window"), { description = "Ventanas: Alternar transparencia de la ventana activa (Omarchy)" })')
     lines.append("")
     lines.append("-- Mouse Window Gestures")

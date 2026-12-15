@@ -8,20 +8,20 @@
   },
   "colors": {
     "color0": "{{colors.surface.default.hex}}",
-    "color1": "{{colors.error.default.hex}}",
-    "color2": "{{colors.tertiary.default.hex}}",
-    "color3": "{{colors.secondary.default.hex}}",
+    "color1": "{{colors.secondary.default.hex}}",
+    "color2": "{{colors.primary.default.hex}}",
+    "color3": "{{colors.primary.default.hex}}",
     "color4": "{{colors.primary.default.hex}}",
-    "color5": "{{colors.primary_container.default.hex}}",
-    "color6": "{{colors.tertiary_container.default.hex}}",
+    "color5": "{{colors.secondary.default.hex}}",
+    "color6": "{{colors.primary_container.default.hex}}",
     "color7": "{{colors.on_surface.default.hex}}",
     "color8": "{{colors.outline.default.hex}}",
-    "color9": "{{colors.error_container.default.hex}}",
-    "color10": "{{colors.tertiary.default.hex}}",
+    "color9": "{{colors.error.default.hex}}",
+    "color10": "{{colors.primary.default.hex}}",
     "color11": "{{colors.secondary_container.default.hex}}",
     "color12": "{{colors.primary.default.hex}}",
-    "color13": "{{colors.inverse_primary.default.hex}}",
-    "color14": "{{colors.on_tertiary_container.default.hex}}",
-    "color15": "{{colors.on_surface_variant.default.hex}}"
+    "color13": "{{colors.secondary.default.hex}}",
+    "color14": "{{colors.on_primary_container.default.hex}}",
+    "color15": "{{colors.on_surface.default.hex}}"
   }
 }

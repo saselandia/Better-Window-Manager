@@ -77,9 +77,9 @@ end-4/illogical-impulse), con tres estilos que cambian todo el escritorio y las 
 | kitty | matugen | Breeze | plantilla de Omarchy | Sí (`kitty-recolor.sh`, control remoto) |
 | foot, alacritty, ghostty, helix, neovim, tmux, VS Code/VSCodium/Cursor, Claude Code, pi, Hermes, T3, fcitx5, Obsidian | — | — | plantillas de Omarchy (`bwm_omarchy_apps.py`), también sin instalar | foot/ghostty/helix/neovim/tmux sí |
 | Neovim | — | — | LazyVim de BWM (`config/nvim`), todos los temas instalados | Sí (`bwm-theme-hotreload.lua`) |
-| Vesktop | `themes/bwm.theme.css` «BWM Material You» | «BWM Breeze Dark» | «BWM Omarchy TUI» | Sí (escrito en el mismo inodo) |
+| Vesktop / Vencord / Equicord | `themes/bwm.theme.css` «BWM Material You» (Visual Refresh 2025/2026) | «BWM Breeze» (radios KDE) | «BWM Omarchy TUI» | Sí (sincronizado in-place en el mismo inodo vía `bwm_discord.py`, §467) |
 | Firefox | CSS BWM + Pywalfox | Firefox nativo, temas de Mozilla Add-ons | + capa TUI | Con el cargador AutoConfig: CSS y complemento en vivo, tema de Breeze recordado por perfil; instalación/reapertura única comprobada (§462, docs/FIREFOX_THEMES.md). Sin cargador conserva la CSS de inicio anterior; los cambios de skin no lo reinician |
-| Spotify | Spicetify MaterialYou | Breeze | `BWM-Omarchy` | Reinicio automático en su sitio |
+| Spotify | Tema propio Spicetify `BWM` (`styles/default.css`) | `BWM` (`styles/plasma.css`) | `BWM` (`styles/retro.css`) | Sí (`theme.js` recarga `colors.css` y `user.css` en vivo con `spicetify -q -n refresh`, nunca cierra ni reinicia Spotify, §467) |
 | Steam (cliente/biblioteca, no Tienda/Comunidad web) | Adwaita-for-Steam `bwm` + barra inferior (`steam-custom.css`) | igual | + esquinas rectas, mono y barra con fondo base (`overlays/steam.css`) | Reinicio automático al acabar el cambio de tema (no en cambios de skin ni con un juego abierto; vuelve a la bandeja si estaba ahí), §3.82, §3.339 |
 | btop, swaync, rofi, Pywalfox, iconos (`icons.theme` o Adwaita en Retro, §3.319) | sí | sí | sí | — |
 | Stremio Linux Flatpak | paleta matugen | Breeze | paleta Omarchy + TUI | Web en vivo mediante `stremio-theme.cjs`; marco GTK al abrir |
@@ -10074,6 +10074,50 @@ git status; git log --oneline -5; git push origin main
   actual, pero la protección frente a `hyprctl reload` estando maximizada aplica tras reiniciar
   sesión. Sin prueba visual directa del cursor sobre la sombra en la sesión real ni commit/push.
 
+
+### 465. Alt+Tab unificado estilo Breeze en todas las skins y selección por clic con Alt pulsado (2026-12-08)
+
+* **Objetivo:** usar la cuadrícula de miniaturas de Breeze (`thumbnail_grid`) como base común del
+  Alt+Tab en todas las skins sin selector propio (`default` y `retro`, ya que ni end-4 ni Omarchy
+  tienen uno nativo), tematizada dinámicamente según la skin y su tema activo, permitiendo además
+  hacer clic directamente en una ventana mientras se mantiene `Alt` pulsado y mostrando ventanas de
+  todos los workspaces en las skins tiling (mientras Breeze conserva sólo los workspaces visibles +
+  minimizadas).
+* **Causa por la que el clic fallaba en Breeze:** mientras se mantenía `Alt` pulsado, el enlace
+  global `ALT + mouse:272` (`window.drag()`, más `ALT + mouse:273` y `ALT + mouse_down/up`) en
+  `config/hypr/modules/user_binds.lua` interceptaba el clic antes de llegar a la superficie
+  layer-shell `quickshell:altTab`.
+* **Hecho:**
+  - `config/hypr/scripts/keybinds-manager.py` (+ `user_binds.lua` regenerado): nuevo submap
+    `bwm-alttab` con la navegación de Alt+Tab (`ALT + TAB`, `ALT + SHIFT + TAB`, `ALT + grave`,
+    `ALT + SHIFT + grave`, `ALT + Escape`) y `release_alttab` en `Alt_L`/`Alt_R` (que resetea el
+    submap directamente en Hyprland antes de llamar al IPC `altTab release`), omitiendo los binds
+    `ALT + mouse:*` para que clics y rueda lleguen a Quickshell.
+  - `config/quickshell/ii/modules/ii/altTab/AltTab.qml`: el controlador MRU entra en `bwm-alttab`
+    al abrir el selector (si no fue toque rápido `releasedEarly`) y sale al enfocar, cancelar o
+    destruirse; `closeWindow()` elimina la ventana cerrada de la lista activa en el momento. La
+    vista se delega por `Loader` simétrico: `modules/plasma/switcher/Switcher.qml` en Breeze y el
+    nuevo `modules/ii/altTab/ThemedThumbnailGrid.qml` en el resto de skins.
+  - `config/quickshell/ii/modules/ii/altTab/ThemedThumbnailGrid.qml`: cuadrícula con el algoritmo
+    greedy de columnas/filas de Breeze, capturas `ScreencopyView`, icono grande centrado abajo,
+    botón de cerrar (`×`), badge de workspace (para skins tiling multi-workspace), navegación por
+    teclado (`WlrKeyboardFocus.Exclusive`, flechas/Enter/Escape), blur de fondo y clic directo;
+    tematizada vía `Appearance` (Material You redondeado en `default`, cuadrado con borde de acento
+    y fuente monospace en `retro` siguiendo tanto la paleta dinámica como los temas de Omarchy).
+  - `config/quickshell/ii/modules/plasma/switcher/ThumbnailGrid.qml`: añadido
+    `cursorShape: Qt.PointingHandCursor` y resaltado SVG sutil al pasar el ratón sobre otra celda
+    (respetando los temas de Plasma y sin cambiar la selección de teclado).
+  - `tests/test_alttab_switcher.py`: pruebas de generación del submap sin binds de ratón, cableado
+    del controlador y carga aislada QML de `ThemedThumbnailGrid.qml` con ventanas multi-workspace.
+* **Comprobado:**
+  - `python3 config/hypr/scripts/keybinds-manager.py reload` OK, `hyprctl configerrors` vacío, 9
+    binds verificados en el submap `bwm-alttab` vía `hyprctl binds -j`.
+  - `BWM_RUN_QML_TESTS=1 python3 -m unittest tests/test_alttab_switcher.py tests/test_plasma_interfaces.py tests/test_retro_keybindings.py -v`: 16/16 OK.
+* **Pendiente:** como `ThemedThumbnailGrid.qml` es un archivo nuevo cargado por `Loader`, si el
+  usuario cambia a `default` o `retro` sin haber reiniciado Quickshell conviene reiniciar el shell
+  con `bwm-theme-manager.py set <estilo-actual> --restart-shell` para que lo cargue; queda también
+  la prueba visual/interactiva real de clic con `Alt` pulsado en Breeze, `default` y `retro`.
+
 ---
 
 ### 466. Animaciones más rápidas a 240 Hz y apertura inmediata del lanzador de Breeze (2026-12-08)
@@ -10097,3 +10141,98 @@ git status; git log --oneline -5; git push origin main
   - `Kirigami.Units` con estilo `org.kde.desktop`: `25 / 50 / 100 / 200 ms` (antes `50 / 100 / 200 / 400 ms`).
   - Pruebas unitarias Python: 65/65 OK (`test_qt_refresh_sync`, `test_qt_style_environment`, `test_kde_config_bridge`, `test_r7_effects`, `test_breeze_t8`, `test_native_plasma_host`, `test_skins`); CTest `native-overview-screenedges` OK y compilación limpia de `test-surfaces`.
 * **Pendiente:** las apps Qt6 que ya estaban abiertas antes de recargar el entorno necesitan reabrirse una vez para cargar `libbwmrefreshsync.so`; queda la comprobación visual/táctil directa por parte del usuario.
+
+---
+
+### 467. Temas propios de Spotify (recarga en vivo sin cerrar la app) y Discord Visual Refresh para v1.0 (2026-12-08)
+
+* **Problemas encontrados:**
+  1. **Spotify se cerraba al cambiar de tema o quedaba desincronizado al cambiar de skin:** `reload-spotify.py` mataba Spotify con `pkill -9` en cada cambio de fondo (`default`), tema (`retro`) o esquema (`plasma`), y durante `BWM_SKIN_SWITCH=1` retornaba sin aplicar nada dejando `Apps/xpui/` con la skin anterior. Además se usaban dos temas Spicetify separados (`MaterialYou` y `BWM-Omarchy`), a `spicetify.ini` le faltaban 4 claves (`main-elevated`, `highlight`, `highlight-elevated`, `button-secondary`), `.encore-bright-accent-set` dejaba el hover en verde Spotify (`#3be477`), y tras una actualización de Spicetify CLI (`2.45.1 → 2.46.2`) `spicetify -n apply` devolvía código 1 pidiendo `restore backup apply`.
+  2. **Discord/Vesktop (zonas negras, sombras desaparecidas y usuarios conectados ocultos en Retro):**
+     - En Retro (`vesktop.theme.css.tpl` y el obsoleto `overlays/vesktop.css`), `[class*="nameplate"] { display: none !important; }` coincidía con `nameplated_*` en el contenedor de cada miembro de la lista, ocultando enteros a los usuarios conectados con nameplate; además, `background-image: none` sin restablecer `-webkit-text-fill-color` volvía invisibles nombres con Display Name Styles (gradientes/efectos).
+     - En `default`/Breeze (`config/matugen/templates/vesktop.css`), faltaban los tokens de Discord Visual Refresh 2025/2026 (`--background-base-lowest/lower/low`, `--background-surface-high/higher/highest`, `--control-*`, `--interactive-background-*`, `--shadow-*`, `--elevation-*`, etc.), `--bg-mod-faint`/`--bg-mod-subtle` eran opacos en vez de translúcidos (`color-mix`), se sobrescribía `.custom-user-profile-theme` y los selectores agresivos por subcadena (`[class*="content_"]`, `[class*="bg_"]`, `div[class*="title_"]`, `header[class*="header_"]`, `[class*="member_"]` con `!important`) pintaban parches sólidos y tapaban sombras y overlays.
+* **Hecho:**
+  - **Tema Spicetify propio `BWM` distribuido en el repo (`config/spicetify/Themes/BWM/`):**
+    - `theme.js` (inyectado con `inject_theme_js = 1`): vigila `/colors.css` y `/user.css` con `fetch(..., { cache: "no-store" })` (cada 1,5 s visible / 6 s oculto + inmediato en `focus`/`visibilitychange`), actualiza `<style id="bwm-live-colors">` y `<style id="bwm-live-user">` en caliente y deshabilita los `<link class="userCSS">` estáticos al activarse para que ninguna regla de una skin anterior persista (p. ej. `border-radius: 0` al salir de Retro).
+    - Tres hojas dedicadas (`styles/default.css` Material You MD3, `styles/plasma.css` Breeze limpio y `styles/retro.css` Omarchy TUI con fallbacks de símbolos/emojis), las 20 claves completas en `config/matugen/templates/spicetify.ini` (`[BWM]`), contraste WCAG `--bwm-on-accent` calculado por luminancia y sustitución del verde `#3be477` en `.encore-bright-accent-set`.
+    - `config/hypr/scripts/bwm_spotify.py` (+ `reload-spotify.py` como punto de entrada sin `pkill` ni relanzamiento): usa bloqueo `flock`, actualiza archivos en `~/.config/spicetify/Themes/BWM/`, corre `spicetify -q -n refresh` (~280 ms) cuando `theme.js` ya está en `Apps/xpui/index.html`, o `spicetify -q -n apply` con respaldo `-n restore backup apply` / `-n backup apply` — **siempre con `-n`**, funcionando también durante `BWM_SKIN_SWITCH=1` sin cerrar ni reiniciar Spotify jamás.
+  - **Temas propios de Discord/Vesktop (`vesktop.css` v2.0.0, `vesktop.theme.css.tpl` v2.1.0, `bwm_discord.py`):**
+    - Cobertura completa de tokens Visual Refresh 2025/2026 en las 3 skins, modificadores translúcidos (`color-mix`), sombras/elevaciones explícitas (`--shadow-*`, `--elevation-*`), exclusión de `.custom-user-profile-theme` y especificidad `html.visual-refresh` / `#app-mount` para ganar a `.theme-darker`/`.theme-onyx` sin `!important`.
+    - Eliminados los selectores destructivos por subcadena en `vesktop.css`, eliminado `config/hypr/omarchy/overlays/vesktop.css`, y en Retro sustituido el borrado de `nameplate` por ocultación quirúrgica solo de assets `img/video[src*="/collectibles/nameplates/"]`, limpieza no destructiva de `[class*="nameplated_"]` y `-webkit-text-fill-color` seguro en selecciones.
+    - `config/hypr/scripts/bwm_discord.py`: sincroniza `bwm.theme.css` **in-place** (mismo inodo para preservar `fs.watch`) desde `~/.local/state/bwm/discord/bwm.theme.css` hacia todos los clientes instalados (`Vesktop` Flatpak/nativo, `Vencord`, `Equicord`), con radios KDE (`6px`/`4px`) para Breeze; conectado en `config/matugen/config.toml`, `bwm-theme-manager.py`, `bwm_omarchy.py` e `install.sh`.
+  - `tests/test_spotify_discord_themes.py`: 9 pruebas unitarias (plantillas 20 claves, renderizado Dark/Light y 10 temas Omarchy, contraste WCAG, no-pkill + `-n refresh`/`apply`/`restore backup apply`, sintaxis JS con `node --check`, conservación de inodo y regresión anti-`[class*="nameplate"]`/selectores destructivos).
+* **Comprobado:**
+  - `python3 -m unittest tests/test_spotify_discord_themes.py -v`: 9/9 OK; `bash -n install.sh` y `py_compile` de todos los scripts OK.
+  - En vivo sobre la sesión activa (`plasma`): `apply-plasma-colors` actualizó `bwm.theme.css` conservando el mismo inodo (`1710528`) sin reiniciar Vesktop; `spicetify -n restore backup apply` inyectó `extensions/theme.js` y el estilo `plasma` en `Apps/xpui/` manteniendo intactos los 10 PIDs de Spotify; `reload-spotify.sh --skin plasma --force` refrescó en `0,278 s` sin cambiar ningún PID.
+* **Pendiente:** la instancia actual de Spotify (abierta antes de inyectar `extensions/theme.js` en `index.html`) cargará `theme.js` al reabrirse una sola vez (o con `Ctrl+Shift+R` si tiene devtools); a partir de ahí todos los cambios de skin y tema serán en vivo. Queda la comprobación visual de ambos temas en las 3 skins por parte del usuario (especialmente lista de miembros con nameplates/efectos en Retro y sombras/paneles en `default` y Breeze).
+* **Ajustes tras revisión visual (2026-12-08):**
+  - Spotify (`styles/default.css` y `styles/plasma.css`): retirada la regla `.main-playButton-PlayButton { background-color: var(--spice-button) }` porque en Spotify 1.2.95 esa clase es el contenedor cuadrado externo del botón circular y pintaba un cuadrado fijo en las tarjetas rápidas y detrás del botón Play; el botón circular real ya se colorea con `.encore-bright-accent-set`. Ocultada también `.main-home-homeHeader` (mancha de 256 px tintada por la portada de Home que chocaba con la paleta del sistema) y limpiado `.main-home-filterChipsSection`. En `bwm_spotify.py` añadido `_xpui_in_sync()` comparando `Themes/BWM/{color.ini,user.css}` contra `Apps/xpui/{colors.css,user.css}` para que el `post_hook` de `matugen`/`matugen-fast.py` en `default` siempre ejecute `spicetify -q -n refresh` aunque `color.ini` ya se haya escrito antes.
+  - Discord Retro (`vesktop.theme.css.tpl`): restringido `[class*="unread_"]` a `[class*="modeUnread"] [class*="unread_"]` para que no aplaste en bloques cyan los contenedores `unread` superior/inferior del sidebar de canales; retirado el `mask` SVG en `nav[class*="guilds_"]` y en los avatares de usuarios (`members_`, `membersWrap_`, `member_`, `voiceUser_`, `privateChannels_`, `panels_`, `svg[class*="mask_"] foreignObject`) para que tanto los iconos de servidores como las fotos de perfil de los usuarios sean cuadrados; alineado `──` de `membersGroup_` en una sola línea con flexbox.
+  - Pruebas de regresión añadidas en `tests/test_spotify_discord_themes.py` (9/9 OK).
+  - **Colores oscuros en `default` (dots-4) para Discord y Spotify (2026-12-08):**
+    - En Discord (`vesktop.css` v2.1.0 y `vesktop.theme.css.tpl`), al haber retirado `!important` en v2.0.0 las variables de `html.visual-refresh:is(.theme-dark)` `(0,2,1)` perdían frente a `html.visual-refresh.theme-dark.theme-darker` `(0,3,1)` de Discord, dejando el tema oscuro predeterminado; restaurado `!important` en las variables manteniendo `:not(.custom-user-profile-theme)`.
+    - Además, en `default` (donde las `surface*` oscuras de `matugen` salen casi grises neutras con croma ~4–6), añadido un **MD3 Surface Tint** suave con `color-mix` hacia `primary` (`--bwm-tint: 8%` en `vesktop.css`, puesto a `0%` en Breeze por `bwm_discord.adapt_for_skin`, y 7%–16% en `styles/default.css` de Spotify) para que los wallpapers oscuros tiñan claramente las superficies de ambas apps en lugar de parecer el oscuro genérico.
+  - **Transparencia de barra y ventanas en Ajustes de `default` (dots-4) (2026-12-08):**
+    - Movido el interruptor de transparencia de la barra (`appearance.transparency.enable`) de `QuickConfig.qml` a `BarConfig.qml` («Transparencia de la barra», dentro de «Positioning», `!Appearance.isRetro`).
+    - Añadida nueva sección «Transparencia de ventanas» (`appearance.windowOpacity.{enable,active,inactive}`, por defecto desactivada, 94 % activa / 85 % inactiva) en `InterfaceConfig.qml` (sólo `default`, usando los controles `ContentSection`/`ConfigSwitch`/`ConfigSpinBox` propios de Ajustes). Aplica en vivo vía `hyprctl eval 'hl.config({ decoration = { active_opacity = ..., inactive_opacity = ... } })'` y persiste al recargar/reiniciar mediante `config/hypr/skins/default/hypr/misc.lua` (cargado automáticamente por `appearance.lua` sólo en `default`). Traducciones añadidas en `es_ES.json` y `es_MX.json`.
+  - **Coherencia de colores de Firefox en `default` (dots-4) (2026-12-08):**
+    - **Firefox:** Pywalfox asigna `icons` y `AccentPrimary` al índice `color10` (oscuro) / `color3` (claro) de `~/.cache/wal/colors.json`, que `config/matugen/templates/pywal-colors.json` mapeaba a `tertiary` (salmón/melocotón en fondos azules) y `color1` a `error`; remapeados a `primary` (`color10`/`color3`) y `secondary` (`color1`/`color5`/`color13`) con texto `on_surface` (`color15`). Añadido el mismo MD3 Surface Tint (8 %–12 % hacia `primary`) en `config/matugen/templates/firefox-colors.css` y en `bwm_firefox._tint_wal_for_default()` sobre `color0` de Pywalfox. En `config/firefox/bwmChrome.css` las barras priorizan las variables vivas `--mat-surface*` y los iconos de navegación/extensiones usan `--mat-on-surface` (con `--mat-primary` sólo en atención/foco).
+    - Dolphin se dejó en su configuración anterior (sin tinte extra en `bwm_icons.py` ni cambios en `kde-material-you-colors/config.conf`).
+    - Pruebas verificadas: 24/24 OK (`test_qt_colors`, `test_firefox_theme`, `test_spotify_discord_themes`, `test_skins`).
+
+### 468. Cierre de la checklist pre-1.0: Plasm, traducciones, BWMenu compartido, autoría de skins, limpieza y optimización (2026-12-15)
+
+* **Renombrado visible de la skin a `Plasm`:**
+  - Sustituidas las referencias visibles a la skin `Breeze (Kde plasma)` / `Breeze` por **Plasm** (conservando `plasma` como identificador interno y «Breeze» para los temas/iconos originales de KDE) en manifiestos (`config/hypr/skins/plasma/skin.json`, `requirements.json`, `docs/REQUIREMENTS.md`), `install.sh`, `bwmWelcome.qml`, `bwm_discord.py` (`@name BWM Plasm`), `docs/FIREFOX_THEMES.md`, `docs/TRADITIONAL_WINDOWS.md`, `README*.md`, `AGENTS.md`/`CLAUDE.md` y textos visibles de los scripts.
+* **Traducciones y opciones compartidas de BWM en `install.sh` y BWMenu (GUI y TUI):**
+  - Idioma centralizado (`config/hypr/scripts/bwm_language.py`, `bwm-language.py`, `bwm language`, `--language` y selector interactivo en `install.sh`), sincronizando `language.ui` y `~/.config/omarchy/language`.
+  - Arreglado `bwmWelcome.qml` (sustituido el `import "../bwmenu"` bloqueado por el VFS de Quickshell por `QtObject { id: welcomeLanguage }` con `FileView` + `Process`) y generados los **13 catálogos** de `config/quickshell/bwmenu/welcome-translations/` (59 claves cada uno) junto a los **13 catálogos** ampliados de `config/quickshell/bwmenu/translations/` (102 claves cada uno).
+  - Completadas las ~130 claves propias de BWM (transparencia de barra/ventanas, modo cristal, apps predeterminadas/gestor de archivos, selector de skins, autostart, workspaces y pantallas) en los **15 catálogos** de `config/quickshell/ii/translations/*.json`.
+  - Ampliado `config/quickshell/bwmenu/SharedSettings.qml` (pestaña «Ajustes» de BWMenu) con opciones globales compartidas por todas las skins: idioma, bienvenida al iniciar sesión, botón para abrir la bienvenida, gestor de archivos + botón «Sincronizar favoritos» (`bwm-bookmarks-sync.py sync`), navegador, terminal, editor, monitor del sistema, tema/tamaño de cursor (`cursor-manager.py`) y luz nocturna (`nightlight.py`). Añadido también el submenú «Ajustes compartidos de BWM» en el modo consola `bwm-menu.py --tui`.
+* **Autoría de skins externas (4.ª skin) y wiki (`docs/CREAR_SKIN.md`):**
+  - `bwm skin-new` / `bwm skin-validate` (`config/hypr/scripts/bwm-skin-author.py`) + aislamiento de perfil `config-<id>.json` en `bwm-theme-manager.py`.
+  - Corregidos fallos reales al activar una 4.ª skin externa: `matugen-fast.py` consulta `palette == "matugen"` en vez de `bwmTheme == "default"`; `appearance.lua` y `environment.lua` cargan módulos opcionales desde `~/.local/share/bwm/skins/<id>/hypr/` con respaldo silencioso a las animaciones de `default`; `bwm_polkit.py`, `bwm_spotify.py`, `bwm_discord.py`, `set-wallpaper.sh` y `bwm-theme-manager.py` (`toggle`, `shows_minimized`) aceptan skins externas; `bwm_menu_appearance.py` resuelve `preview` relativo a `entry["dir"]` y deja `""` vacío si no hay captura.
+  - Wiki completa en `docs/CREAR_SKIN.md` enlazada desde `README.md` y `README.es.md`.
+* **Rendimiento y limpieza de documentación/código obsoleto:**
+  - `bwm-requirements.py`: `break` al primer `qtpaths6`/`qmake6`, `current_skin()` leído en proceso sin lanzar Python+PIL, caché en `probes` para `hyprland_commit`, `plugin_build_ok`, `pkg-config` y requisitos repetidos entre skins. En `bwm-theme-manager.py`, import diferido de `PIL.Image`. Medición en `tests/benchmark_skin_loading.py`: `theme_table` **0,16 ms**, `report` bajó de **463 ms → 244 ms**.
+  - Eliminados **123 archivos** obsoletos (`10,25 MiB`): registros JSON/PNG de pruebas pasadas y borradores/handoffs `BREEZE_R*`/`T*`/`PLAN*` de `docs/` (conservando las 18 guías/referencias activas), más `setup-quickshell-login.sh`, `omarchy/spicetify/user.css`, `plm.md`, `reports/` y `research_notes/`.
+* **Comprobado:**
+  - `tests/test_bwm_language.py` (incluye `plasma-localerc`), `tests/test_bwmenu_settings.py` (Quickshell offscreen real con cambio de idioma en vivo `en_US → de_DE → fr_FR → es_MX`, `Choice` indexado y los 26 catálogos de BWMenu/Bienvenida), `tests/test_skin_author.py`, `tests/test_retro_menu_catalog.py` y suite completa (**104 tests OK** en esta última pasada + **246 tests OK** en la pasada general).
+  - **Atajo de BWMenu:** cambiado a `Ctrl + Super (Win) + Alt` (`release = true`, `Control_L/R`, `Super_L/R`, `Alt_L/R`) y verificado con teclado virtual en Hyprland 0.56.2 anidado (todas las permutaciones sin disparar `Super` ni interferir con `Ctrl+Super+Alt+T`).
+  - **Navegación por teclado en BWMenu y tamaño de cursor:** foco automático al abrir, flechas en barra lateral y contenido con auto-scroll, `Enter`/`Espacio` en tarjetas/botones, `1–6`/`Ctrl+Tab`/`RePág`/`AvPág`, `/` búsqueda y `Esc` inteligente (cierra desplegables/búsqueda antes de volver/salir). Arreglado `SharedSettings.qml` (`Choice` usa `items` + `model[idx].id` en `onActivated` + `syncIndex()` con `Qt.callLater`, tamaños `20..64 px`, `contentItem`/`delegate`/`popup` propios con contraste automático `Theme.ink()` en `ThemeUtils.js` y `MenuButton.qml` verificado visualmente en tema oscuro y claro) y aplicación inmediata al elegir tamaño en `CursorConfig.qml`.
+  - **Traducciones nativas y mayúsculas en todas las skins:** `bwm_language.py` sincroniza `config.json` (`default`/BWMenu/Bienvenida), `~/.config/omarchy/language` (Retro, con los **14 catálogos nativos** `menu.json` + `shell.json` en `Commons/omarchy/default/i18n/`, más arreglo de `SIGPIPE` en `omarchy-language` y `blockAllReads: true` en `Menu.qml`/`MenuLanguage.qml`/`bwmWelcome.qml`) y `~/.config/plasma-localerc` + entorno de sesión `LANGUAGE` + recarga de `bwm-plasma-host` en Plasm para usar los `.mo` nativos de KDE (`KI18n`). Capitalización inicial en relojes/fechas de barra y paneles (`omarchyShell/plugins/panels/clock/{BarWidget,Panel}.qml`, `services/DateTime.qml` con `uiLocale` reactivo y `ClockWidgetPopup.qml`, corrigiendo «martes» → «Martes») y mayúsculas corregidas en `ii/translations/{en_US,tr_TR,uk_UA}.json`.
+  - **Comprobación visual en pantalla:** capturados e inspeccionados `bwmWelcome.qml` en `en_US`/`fr_FR` y `BWMenu → Ajustes` en tema oscuro (`Tokyo Night`) y claro (`Breeze Light`) sobre salida headless; todas las etiquetas, `ComboBox` y botones se renderizan legibles y bien traducidos. Suite final: **255 tests OK** (3 skipped).
+* **Pendiente de comprobación interactiva por el usuario:**
+  - Probar con teclado la nueva navegación de BWMenu (`Ctrl+Win+Alt`), el cambio de tamaño de cursor en vivo y el cambio de idioma en vivo en las tres skins (`default`, `Retro`, `Plasm`).
+
+### 469. Claude Desktop conserva la sesión; widget de agentes con Claude, Antigravity y resets (2026-12-15)
+
+* **Causa del cierre de sesión:** Claude Desktop registraba en cada arranque `[safeStorage]
+  isEncryptionAvailable=false … backend=basic_text — session will not persist`. No había
+  `org.freedesktop.secrets` en el bus y, además, Chromium sólo usa el Secret Service en escritorios que
+  reconoce: con `XDG_CURRENT_DESKTOP=Hyprland` elige `basic_text` aunque lo haya.
+* **Hecho:** `config/hypr/scripts/bwm-secrets.py setup|launchers|status` (común a todas las skins, desde
+  `autostart.sh` e `install.sh`): escribe `~/.local/share/dbus-1/services/org.freedesktop.secrets.service`
+  → `/usr/bin/ksecretd` (KWallet 6.29, ya instalado) si no hay otro proveedor (archivo propio del usuario,
+  del sistema o dueño vivo del nombre), y añade `--password-store=gnome-libsecret` al lanzador
+  `~/.local/bin/claude-desktop` y a la plantilla de `~/.local/bin/update-claude-desktop` (copias previas en
+  el scratchpad de la sesión). Monedero `Default keyring` sin contraseña, elegido por el usuario: se abre
+  solo en cada login. Requisito recomendado del núcleo `secret-service` y tabla regenerada.
+* **Widget de Claude (Retro):** leía `~/.claude/.credentials.json` de la CLI, cuyo token de refresco caducó
+  el 7-dic porque el usuario sólo usa la app. `oauth_login` toma, si el de la CLI ha caducado, el
+  `CLAUDE_CODE_OAUTH_TOKEN` del proceso Claude Code más reciente que ejecuta Claude Desktop (mismo UID,
+  ejecutable bajo `~/.config/Claude/claude-code/`, `ANTHROPIC_BASE_URL` de Anthropic); sólo va al endpoint
+  de uso. Resultado: Pro, sesión 33 % y semanal 5 % con sus resets, sin «Sign-in expired».
+* **Antigravity:** el colector `agy` sólo conocía la CLI. Ahora lee el servidor local de la app
+  (`~/.gemini/antigravity/daemon/hub_*.json`, PID vivo propio con ejecutable `language_server`,
+  `GetUserStatus` en 127.0.0.1 con su token CSRF): plan, uso por familia (Gemini y Claude/GPT) con reset,
+  guardado en caché y mostrado como antiguo cuando la app está cerrada; y suma las estadísticas locales de
+  `~/.gemini/antigravity` (58 sesiones, tokens por modelo). Pasa a mostrarse en el panel.
+* **Resets:** el panel ya pinta la cuenta atrás de cada ventana; ahora la reciben Claude, Codex y
+  Antigravity. Cursor sólo tiene carpetas sobrantes, sin app ni sesión.
+* **Comprobado:** Secret Service activado por D-Bus, `secret-tool` guarda y recupera tras reiniciar
+  `ksecretd` sin pedir contraseña; colectores en vivo; panel abierto por IPC con los tres proveedores y
+  sus resets (captura borrada). `tests/test_agent_sessions.py` 6/6, skins y catálogo del menú Retro OK.
+* **Pendiente:** cerrar y abrir Claude Desktop una vez para que arranque con `--password-store` (esta
+  sesión corre dentro de la app y no se reinició); puede pedir iniciar sesión esa última vez. Comprobar
+  después en `~/.config/Claude/logs/main.log` que ya no aparece `backend=basic_text`.

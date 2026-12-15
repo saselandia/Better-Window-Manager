@@ -1,0 +1,152 @@
+/* ==============================================================================
+ * BWM Spotify Theme — Breeze (KDE Plasma)
+ * Follows the active KDE Plasma color scheme (dark or light, Breeze or custom).
+ * Distributed by BWM; live-reloaded by theme.js without restarting Spotify.
+ * ============================================================================== */
+
+:root,
+.encore-dark-theme,
+.encore-dark-theme .encore-base-set {
+    --background-base: var(--spice-main) !important;
+    --background-highlight: var(--spice-highlight) !important;
+    --background-press: var(--spice-selected-row) !important;
+    --background-elevated-base: var(--spice-main-elevated) !important;
+    --background-elevated-highlight: var(--spice-highlight-elevated) !important;
+    --background-elevated-press: var(--spice-selected-row) !important;
+    --background-tinted-base: rgba(var(--spice-rgb-text), 0.05) !important;
+    --background-tinted-highlight: rgba(var(--spice-rgb-text), 0.10) !important;
+    --background-tinted-press: rgba(var(--spice-rgb-text), 0.16) !important;
+    --text-base: var(--spice-text) !important;
+    --text-subdued: var(--spice-subtext) !important;
+    --text-bright-accent: var(--spice-button) !important;
+    --text-positive: var(--spice-button) !important;
+    --text-negative: var(--spice-notification-error) !important;
+    --essential-base: var(--spice-text) !important;
+    --essential-subdued: var(--spice-subtext) !important;
+    --essential-bright-accent: var(--spice-button) !important;
+    --essential-positive: var(--spice-button) !important;
+    --essential-negative: var(--spice-notification-error) !important;
+    --decorative-base: var(--spice-text) !important;
+    --decorative-subdued: rgba(var(--spice-rgb-text), 0.14) !important;
+}
+
+/* Replace Spotify's hardcoded #3be477 / #1abc54 accent buttons */
+.encore-dark-theme .encore-bright-accent-set,
+.encore-bright-accent-set {
+    --background-base: var(--spice-button) !important;
+    --background-highlight: color-mix(in srgb, var(--spice-button) 88%, var(--spice-text)) !important;
+    --background-press: color-mix(in srgb, var(--spice-button) 78%, var(--spice-main)) !important;
+    --background-elevated-base: var(--spice-button) !important;
+    --background-elevated-highlight: color-mix(in srgb, var(--spice-button) 88%, var(--spice-text)) !important;
+    --background-elevated-press: color-mix(in srgb, var(--spice-button) 78%, var(--spice-main)) !important;
+    --background-tinted-base: var(--spice-button) !important;
+    --background-tinted-highlight: color-mix(in srgb, var(--spice-button) 88%, var(--spice-text)) !important;
+    --text-base: var(--bwm-on-accent, var(--spice-main)) !important;
+    --essential-base: var(--bwm-on-accent, var(--spice-main)) !important;
+    --decorative-base: var(--bwm-on-accent, var(--spice-main)) !important;
+    color: var(--bwm-on-accent, var(--spice-main)) !important;
+}
+
+.Root__top-container,
+.Root__globalNav {
+    background-color: var(--spice-player) !important;
+}
+
+/* Clean flat KDE Breeze surfaces with hairline 1px frames */
+.Root__main-view {
+    background-color: var(--spice-main) !important;
+    border: 1px solid rgba(var(--spice-rgb-text), 0.10) !important;
+    border-radius: 6px !important;
+}
+
+/* Remove Spotify's album-tinted 256px Home header wash */
+.main-home-homeHeader {
+    display: none !important;
+    background: none !important;
+}
+
+.main-home-filterChipsSection {
+    background-color: var(--spice-main) !important;
+}
+
+.main-home-filterChipsSection::after {
+    display: none !important;
+}
+
+.main-view-container__scroll-node-child {
+    background: transparent !important;
+}
+
+.Root__nav-bar,
+.main-yourLibraryX-entryPoints,
+.main-yourLibraryX-libraryContainer {
+    background-color: var(--spice-sidebar) !important;
+    border-radius: 6px !important;
+}
+
+.Root__right-sidebar,
+.main-nowPlayingView-section {
+    background-color: var(--spice-sidebar) !important;
+    border: 1px solid rgba(var(--spice-rgb-text), 0.10) !important;
+    border-radius: 6px !important;
+}
+
+.Root__now-playing-bar,
+.main-nowPlayingBar-container {
+    background-color: var(--spice-player) !important;
+    border-top: 1px solid rgba(var(--spice-rgb-text), 0.12) !important;
+}
+
+/* Breeze cards */
+.main-card-card {
+    background-color: var(--spice-card) !important;
+    border-radius: 6px !important;
+    border: 1px solid rgba(var(--spice-rgb-text), 0.08) !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease !important;
+}
+
+.main-card-card:hover {
+    background-color: var(--spice-highlight-elevated) !important;
+    border-color: var(--spice-button) !important;
+}
+
+/* Progress bar (play buttons are coloured via .encore-bright-accent-set so their circular
+   shape and hover visibility stay intact; .main-playButton-PlayButton is only a square wrapper) */
+.x-progressBar-fillColor,
+.progress-bar {
+    --fg-color: var(--spice-button) !important;
+    --bg-color: var(--spice-button-disabled) !important;
+}
+
+.x-progressBar-fillColor {
+    background-color: var(--spice-button) !important;
+}
+
+/* Track list */
+.main-trackList-trackListHeaderRow {
+    border-bottom: 1px solid rgba(var(--spice-rgb-text), 0.12) !important;
+}
+
+.main-trackList-active,
+.main-trackList-selected {
+    background-color: rgba(var(--spice-rgb-button), 0.18) !important;
+    border-radius: 4px !important;
+}
+
+/* Context menus and search input */
+.main-contextMenu-menu {
+    background-color: var(--spice-main-elevated) !important;
+    border: 1px solid rgba(var(--spice-rgb-text), 0.16) !important;
+    border-radius: 6px !important;
+    box-shadow: 0 6px 20px rgba(var(--spice-rgb-shadow), 0.35) !important;
+}
+
+.Root__globalNav input {
+    background-color: var(--spice-main) !important;
+    border: 1px solid rgba(var(--spice-rgb-text), 0.14) !important;
+    color: var(--spice-text) !important;
+}
+
+.Root__globalNav input:focus {
+    border-color: var(--spice-button) !important;
+}

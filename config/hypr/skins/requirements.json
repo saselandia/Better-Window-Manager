@@ -21,10 +21,16 @@
     "recommends": [
       "xdg-desktop-portal-hyprland", "xdg-desktop-portal-gtk", "playerctl", "networkmanager",
       "bluez", "qt6ct", "socat", "procps", "git", "dolphin", "firefox", "flatpak",
-      "ffmpeg", "xdg-user-dirs"
+      "ffmpeg", "xdg-user-dirs", "secret-service"
     ]
   },
   "catalog": {
+    "secret-service": {
+      "label": "Llavero (KWallet ksecretd + secret-tool)",
+      "why": "Secret Service para todas las skins: Claude Desktop y otras apps Electron conservan su sesión; los colectores de agentes leen los tokens guardados",
+      "check": {"type": "cmd", "all": ["ksecretd", "secret-tool"]},
+      "packages": {"gentoo": "kde-frameworks/kwallet-runtime app-crypt/libsecret", "arch": "kwallet libsecret", "fedora": "kf6-kwallet libsecret", "opensuse": "kf6-kwallet-tools libsecret-tools", "debian": "kwalletmanager libsecret-tools"}
+    },
     "omacalc": {
       "label": "Omacalc (calculadora de Omarchy)",
       "referenceVersion": "1",
@@ -61,7 +67,7 @@
     "plasma-integration": {
       "label": "Plugin de plataforma de KDE para Qt",
       "referenceVersion": "6.7.5",
-      "why": "Proveedor Qt del shell para conservar iconos/paleta KDE al cambiar de skin; integración Qt de Breeze y default (end-4)",
+      "why": "Proveedor Qt del shell para conservar iconos/paleta KDE al cambiar de skin; integración Qt de Plasm y default (end-4)",
       "check": {"type": "qtplugin", "path": "platformthemes/KDEPlasmaPlatformTheme6.so"},
       "packages": {"gentoo": "kde-plasma/plasma-integration", "arch": "plasma-integration", "fedora": "plasma-integration", "opensuse": "plasma6-integration-plugin", "debian": "plasma-integration"}
     },
@@ -75,13 +81,13 @@
     },
     "plasma-splash": {
       "label": "KSplash QML",
-      "why": "Pantalla de bienvenida del tema global de Plasma al iniciar Breeze",
+      "why": "Pantalla de bienvenida del tema global de Plasma al iniciar Plasm",
       "check": {"type": "cmd", "any": ["ksplashqml"]},
       "packages": {"gentoo": "kde-plasma/plasma-workspace", "arch": "plasma-workspace", "fedora": "plasma-workspace", "opensuse": "plasma6-workspace", "debian": "plasma-workspace"}
     },
     "qt-multimedia-qml": {
       "label": "Qt Multimedia (QML)",
-      "why": "Fondos de vídeo dentro del escritorio nativo de Breeze, sin otro reproductor debajo",
+      "why": "Fondos de vídeo dentro del escritorio nativo de Plasm, sin otro reproductor debajo",
       "check": {"type": "qml", "module": "QtMultimedia"},
       "packages": {"gentoo": "dev-qt/qtmultimedia[qml,ffmpeg]", "arch": "qt6-multimedia qt6-multimedia-ffmpeg", "fedora": "qt6-qtmultimedia", "opensuse": "qt6-multimedia-imports", "debian": "qml6-module-qtmultimedia qt6-multimedia-plugins"}
     },
@@ -392,7 +398,7 @@
     "breeze-icons": {
       "label": "Iconos Breeze",
       "referenceVersion": "6.29.0",
-      "why": "Iconos breeze-dark de las apps y applets de la skin Plasma",
+      "why": "Iconos breeze-dark de las apps y applets de la skin Plasm",
       "check": {"type": "path", "any": ["/usr/share/icons/breeze-dark/index.theme"]},
       "packages": {"gentoo": "kde-frameworks/breeze-icons", "arch": "breeze-icons", "fedora": "breeze-icon-theme", "opensuse": "breeze6-icons", "debian": "breeze-icon-theme"}
     },
@@ -402,7 +408,7 @@
       "check": {"type": "hyprland-plugin", "path": "config/hypr/plugins/breezebars.so", "source": "src/breezebars"},
       "provider": "build",
       "build": "cd {repo}/src/breezebars && make clean && make && make install",
-      "notes": {"all": "Se carga al iniciar sesión en Breeze. Nunca copies el .so a mano ni lo descargues ni lo recargues en caliente."}
+      "notes": {"all": "Se carga al iniciar sesión en Plasm. Nunca copies el .so a mano ni lo descargues ni lo recargues en caliente."}
     },
     "omarchy-titlebars": {
       "label": "Barras de título de Omarchy (omarchy-hyprland-titlebars)",
@@ -478,7 +484,7 @@
     "mpvpaper": {
       "label": "mpvpaper",
       "referenceVersion": "1.8",
-      "why": "Fondos de vídeo en default (end-4) y Breeze (Kde plasma), como switchwall.sh de end-4; sin él se queda el primer fotograma",
+      "why": "Fondos de vídeo en default (end-4) y Plasm, como switchwall.sh de end-4; sin él se queda el primer fotograma",
       "check": {"type": "cmd", "any": ["mpvpaper"]},
       "packages": {"gentoo": "guru:gui-apps/mpvpaper", "arch": "aur:mpvpaper", "fedora": null, "opensuse": null, "debian": null}
     },
@@ -570,7 +576,7 @@
     "dolphin": {
       "label": "Dolphin",
       "referenceVersion": "26.04.3",
-      "why": "Gestor de archivos predeterminado en default (end-4) y Breeze (Kde plasma) (Alt+E), con favoritos sincronizados con Nautilus",
+      "why": "Gestor de archivos predeterminado en default (end-4) y Plasm (Alt+E), con favoritos sincronizados con Nautilus",
       "check": {"type": "cmd", "any": ["dolphin"]},
       "packages": {"gentoo": "kde-apps/dolphin", "arch": "dolphin", "fedora": "dolphin", "opensuse": "dolphin", "debian": "dolphin"}
     },
@@ -646,14 +652,14 @@
     "ksvg": {
       "label": "KSvg (SVG de temas de Plasma)",
       "referenceVersion": "6.29.0",
-      "why": "Pinta el panel, los popups y los controles de Breeze con el estilo de Plasma activo (desktoptheme)",
+      "why": "Pinta el panel, los popups y los controles de Plasm con el estilo de Plasma activo (desktoptheme)",
       "check": {"type": "qml", "module": "org/kde/ksvg"},
       "packages": {"gentoo": "kde-frameworks/ksvg", "arch": "ksvg", "fedora": "kf6-ksvg", "opensuse": null, "debian": null}
     },
     "libplasma": {
       "label": "libplasma (PlasmaComponents 3)",
       "referenceVersion": "6.7.5",
-      "why": "Controles de Plasma (botones, menús, deslizadores) con el tema de Plasma en el shell de Breeze",
+      "why": "Controles de Plasma (botones, menús, deslizadores) con el tema de Plasma en el shell de Plasm",
       "check": {"type": "qml", "module": "org/kde/plasma/components"},
       "packages": {"gentoo": "kde-plasma/libplasma", "arch": "libplasma", "fedora": "libplasma", "opensuse": null, "debian": null},
       "notes": {"gentoo": "Necesita kde-frameworks/kconfig con USE=qml (y prison/qtmultimedia con qml para plasma-workspace)."}
@@ -697,7 +703,7 @@
     "kcmshell6": {
       "label": "Anfitrión de módulos de configuración KDE 6",
       "referenceVersion": "6.29.0",
-      "why": "Abrir el editor original de reglas de KWin desde los menús de Breeze",
+      "why": "Abrir el editor original de reglas de KWin desde los menús de Plasm",
       "check": {"type": "cmd", "all": ["kcmshell6"]},
       "packages": {"gentoo": "kde-frameworks/kcmutils", "arch": "kcmutils", "fedora": "kf6-kcmutils", "opensuse": "kf6-kcmutils", "debian": "libkf6kcmutils-bin"}
     },
@@ -712,19 +718,19 @@
     "systemsettings": {
       "label": "Preferencias del sistema de KDE",
       "referenceVersion": "6.7.5",
-      "why": "Base de las Preferencias del sistema de Breeze (KCMs con kcmshell6)",
+      "why": "Base de las Preferencias del sistema de Plasm (KCMs con kcmshell6)",
       "check": {"type": "cmd", "any": ["systemsettings"]},
       "packages": {"gentoo": "kde-plasma/systemsettings", "arch": "systemsettings", "fedora": "plasma-systemsettings", "opensuse": null, "debian": "systemsettings"}
     },
     "gio": {
       "label": "gio (GLib)",
-      "why": "Abrir un archivo reciente con su aplicación desde el menú del gestor de tareas de Breeze",
+      "why": "Abrir un archivo reciente con su aplicación desde el menú del gestor de tareas de Plasm",
       "check": {"type": "cmd", "any": ["gio"]},
       "packages": {"gentoo": "dev-libs/glib", "arch": "glib2", "fedora": "glib2", "opensuse": "glib2-tools", "debian": "libglib2.0-bin"}
     },
     "xdg-open": {
       "label": "xdg-open (xdg-utils)",
-      "why": "Abrir la imagen de fondo desde el menú del escritorio de Breeze",
+      "why": "Abrir la imagen de fondo desde el menú del escritorio de Plasm",
       "check": {"type": "cmd", "any": ["xdg-open"]},
       "packages": {"gentoo": "x11-misc/xdg-utils", "arch": "xdg-utils", "fedora": "xdg-utils", "opensuse": "xdg-utils", "debian": "xdg-utils"}
     },
@@ -780,14 +786,14 @@
     "prison-qml": {
       "label": "Códigos QR de KDE (Prison)",
       "referenceVersion": "6.29.0",
-      "why": "Página «Mostrar código QR» del portapapeles de Breeze (BarcodePage de Klipper)",
+      "why": "Página «Mostrar código QR» del portapapeles de Plasm (BarcodePage de Klipper)",
       "check": {"type": "qml", "module": "org/kde/prison"},
       "packages": {"gentoo": "kde-frameworks/prison[qml]", "arch": "prison", "fedora": "kf6-prison", "opensuse": "kf6-prison-imports", "debian": "qml6-module-org-kde-prison"}
     },
     "kquickcontrolsaddons": {
       "label": "Complementos QML de KDE",
       "referenceVersion": "6.29.0",
-      "why": "Copiar la imagen del código QR del portapapeles de Breeze",
+      "why": "Copiar la imagen del código QR del portapapeles de Plasm",
       "check": {"type": "qml", "module": "org/kde/kquickcontrolsaddons"},
       "packages": {"gentoo": "kde-frameworks/kdeclarative", "arch": "kdeclarative", "fedora": "kf6-kdeclarative", "opensuse": "kf6-kdeclarative-imports", "debian": "qml6-module-org-kde-kquickcontrolsaddons"}
     },
@@ -801,14 +807,14 @@
     "kactivitymanagerd": {
       "label": "Gestor de actividades de KDE",
       "referenceVersion": "6.7.5",
-      "why": "Favoritos y recientes del Kickoff de Breeze (KActivities, el formato de Plasma)",
+      "why": "Favoritos y recientes del Kickoff de Plasm (KActivities, el formato de Plasma)",
       "check": {"type": "path", "any": ["/usr/libexec/kactivitymanagerd", "/usr/lib/kactivitymanagerd", "/usr/lib/x86_64-linux-gnu/libexec/kactivitymanagerd"]},
       "packages": {"gentoo": "kde-plasma/kactivitymanagerd", "arch": "kactivitymanagerd", "fedora": "kactivitymanagerd", "opensuse": null, "debian": "kactivitymanagerd"}
     },
     "plasma-mpris": {
       "label": "Modelo MPRIS de Plasma",
       "referenceVersion": "6.7.5",
-      "why": "Interfaz de los applets portados de Breeze, sin arrancar plasmashell ni sus servidores",
+      "why": "Interfaz de los applets portados de Plasm, sin arrancar plasmashell ni sus servidores",
       "check": {
         "type": "qml",
         "module": "org/kde/plasma/private/mpris"
@@ -824,7 +830,7 @@
     "plasma-calendar": {
       "label": "Calendario de Plasma",
       "referenceVersion": "6.7.5",
-      "why": "Interfaz de los applets portados de Breeze, sin arrancar plasmashell ni sus servidores",
+      "why": "Interfaz de los applets portados de Plasm, sin arrancar plasmashell ni sus servidores",
       "check": {
         "type": "qml",
         "module": "org/kde/plasma/workspace/calendar"
@@ -840,7 +846,7 @@
     "kde-notificationmanager": {
       "label": "Componentes de notificaciones KDE (sin servidor)",
       "referenceVersion": "6.7.5",
-      "why": "Interfaz de los applets portados de Breeze, sin arrancar plasmashell ni sus servidores",
+      "why": "Interfaz de los applets portados de Plasm, sin arrancar plasmashell ni sus servidores",
       "check": {
         "type": "qml",
         "module": "org/kde/notificationmanager"
@@ -855,7 +861,7 @@
     },
     "bwm-decorator": {
       "label": "Auxiliar de decoraciones de BWM (bwm-decorator)",
-      "why": "Dibuja las decoraciones reales de KDE (Breeze, Aurorae, de terceros) para las barras de título de Breeze",
+      "why": "Dibuja las decoraciones reales de KDE (Breeze, Aurorae, de terceros) para las barras de título de Plasm",
       "check": {"type": "path", "any": ["~/.local/share/bwm/bin/bwm-decorator"]},
       "provider": "build",
       "build": "make -C {repo}/src/bwm-decorator install",
@@ -863,7 +869,7 @@
     },
     "bwm-kglobalaccel": {
       "label": "Atajos globales de KDE (bwm-kglobalaccel)",
-      "why": "Servicio org.kde.kglobalaccel de Breeze: atajos de widgets y apps KDE como binds de Hyprland, sin pisar los de BWM",
+      "why": "Servicio org.kde.kglobalaccel de Plasm: atajos de widgets y apps KDE como binds de Hyprland, sin pisar los de BWM",
       "check": {
         "type": "path",
         "any": [
@@ -878,7 +884,7 @@
     },
     "bwm-kglobalaccel-build": {
       "label": "Compilación de bwm-kglobalaccel",
-      "why": "Construye el servicio de atajos globales de KDE de Breeze",
+      "why": "Construye el servicio de atajos globales de KDE de Plasm",
       "check": {
         "type": "path",
         "any": [
@@ -899,7 +905,7 @@
     },
     "spectacle": {
       "label": "Spectacle (capturas de pantalla de KDE Plasma)",
-      "why": "Herramienta nativa de capturas de pantalla de Breeze (PrtSc, región multi-monitor, ventana, retardo, anotaciones y atajos en kcm_keys)",
+      "why": "Herramienta nativa de capturas de pantalla de Plasm (PrtSc, región multi-monitor, ventana, retardo, anotaciones y atajos en kcm_keys)",
       "check": {
         "type": "cmd",
         "any": [
@@ -915,8 +921,8 @@
       }
     },
     "bwm-screenshot": {
-      "label": "Servicio ScreenShot2 de Breeze (bwm-screenshot)",
-      "why": "Servicio D-Bus org.kde.KWin.ScreenShot2 v5 sobre protocolos Wayland de Hyprland para que Spectacle funcione en Breeze",
+      "label": "Servicio ScreenShot2 de Plasm (bwm-screenshot)",
+      "why": "Servicio D-Bus org.kde.KWin.ScreenShot2 v5 sobre protocolos Wayland de Hyprland para que Spectacle funcione en Plasm",
       "check": {
         "type": "path",
         "any": [
@@ -931,7 +937,7 @@
     },
     "bwm-screenshot-build": {
       "label": "Compilación de bwm-screenshot",
-      "why": "Construye el servicio ScreenShot2 de Breeze para Spectacle",
+      "why": "Construye el servicio ScreenShot2 de Plasm para Spectacle",
       "check": {
         "type": "path",
         "any": [
@@ -973,7 +979,7 @@
         "debian": "qt6-base-dev libkf6kcmutils-dev libkf6i18n-dev libkf6coreaddons-dev cmake"
       },
       "notes": {
-        "all": "Qt Widgets y CMake comprobados por pkg-config/comandos; la configuración CMake valida además las cabeceras KF6. CMake valida también KDecoration3 y KF6 Config, ya requeridos por Breeze. Qt Test sólo es necesario para make test."
+        "all": "Qt Widgets y CMake comprobados por pkg-config/comandos; la configuración CMake valida además las cabeceras KF6. CMake valida también KDecoration3 y KF6 Config, ya requeridos por Plasm. Qt Test sólo es necesario para make test."
       }
     },
     "bwm-systemsettings": {
@@ -988,12 +994,12 @@
       "provider": "build",
       "build": "make -C {repo}/src/bwm-systemsettings install",
       "notes": {
-        "all": "Integrado en Breeze vía settings-native.sh y systemsettings-desktop.sh. Necesita CMake, Qt 6 Widgets, KF6 KCMUtils, CoreAddons, Config, I18n y KDecoration3; Qt Test sólo para pruebas. El lanzador inyecta QT_PLUGIN_PATH y el perfil KAuthorized sólo en Breeze, según src/bwm-systemsettings/README.md."
+        "all": "Integrado en Plasm vía settings-native.sh y systemsettings-desktop.sh. Necesita CMake, Qt 6 Widgets, KF6 KCMUtils, CoreAddons, Config, I18n y KDecoration3; Qt Test sólo para pruebas. El lanzador inyecta QT_PLUGIN_PATH y el perfil KAuthorized sólo en Plasm, según src/bwm-systemsettings/README.md."
       }
     },
     "bwm-kcmhost": {
       "label": "Módulo QML org.bwm.kcm (bwm-kcmhost)",
-      "why": "Incrusta los KCM reales de Plasma (colores, estilo, decoraciones, tema global, iconos, fuentes…) en las Preferencias del sistema de Breeze",
+      "why": "Incrusta los KCM reales de Plasma (colores, estilo, decoraciones, tema global, iconos, fuentes…) en las Preferencias del sistema de Plasm",
       "referenceVersion": "3",
       "check": {"type": "version", "cmd": ["python3", "-c", "import os;from pathlib import Path;p=Path(os.environ.get('XDG_DATA_HOME',str(Path.home()/'.local/share')))/'bwm/qml/org/bwm/kcm';print((p/'api-version').read_text().strip() if (p/'libbwmkcmplugin.so').is_file() and (p/'api-version').is_file() else '')"], "regex": "([0-9]+)", "min": "3"},
       "provider": "build",
@@ -1006,17 +1012,17 @@
       "check": {"type": "path", "any": ["~/.local/share/bwm/plugins/generic/libbwmstylesync.so"]},
       "provider": "build",
       "build": "make -C {repo}/src/bwm-qt-style-sync install",
-      "notes": {"all": "Sólo Breeze; usa el proveedor KDE y conserva los estilos explícitos de las aplicaciones. Los procesos anteriores a su instalación deben abrirse de nuevo una vez."}
+      "notes": {"all": "Sólo Plasm; usa el proveedor KDE y conserva los estilos explícitos de las aplicaciones. Los procesos anteriores a su instalación deben abrirse de nuevo una vez."}
     },
     "bwm-qt-style-sync-build": {
-      "label": "Compilar la recarga de estilos Qt de Breeze",
+      "label": "Compilar la recarga de estilos Qt de Plasm",
       "why": "Plugin genérico de Qt con Widgets, D-Bus y KConfig; no modifica KDE ni Kvantum",
       "check": {"type": "pkgconfig", "modules": ["Qt6Widgets", "Qt6DBus"], "cmds": ["cmake", "make", "c++"]},
       "packages": {"gentoo": "dev-qt/qtbase kde-frameworks/kconfig dev-build/cmake", "arch": "qt6-base kconfig cmake", "fedora": "qt6-qtbase-devel kf6-kconfig-devel cmake gcc-c++ make", "opensuse": "qt6-widgets-devel qt6-dbus-devel kf6-kconfig-devel cmake gcc-c++ make", "debian": "qt6-base-dev libkf6config-dev cmake build-essential"}
     },
     "polkit-kde-agent": {
       "label": "Agente polkit de KDE",
-      "why": "Un único diálogo de autenticación nativo de KDE en Breeze",
+      "why": "Un único diálogo de autenticación nativo de KDE en Plasm",
       "referenceVersion": "6.7.5",
       "check": {
         "type": "cmd",
@@ -1055,7 +1061,7 @@
     },
     "milou": {
       "label": "Resultados de KRunner",
-      "why": "Interfaz nativa de Plasma en Breeze (F12)",
+      "why": "Interfaz nativa de Plasma en Plasm (F12)",
       "referenceVersion": "6.7.5",
       "check": {
         "type": "qml",
@@ -1070,8 +1076,8 @@
       }
     },
     "breeze-components": {
-      "label": "Componentes de sesión de Breeze",
-      "why": "Interfaz nativa de Plasma en Breeze (F12)",
+      "label": "Componentes de sesión de Plasm",
+      "why": "Interfaz nativa de Plasma en Plasm (F12)",
       "referenceVersion": "6.7.5",
       "check": {
         "type": "qml",
@@ -1137,7 +1143,7 @@
         "debian": null
       },
       "notes": {
-        "all": "Opcional, sólo arneses store-compat.py/prepare-store-fixtures.py con BUILD_TESTING=ON. Qt Test, libplasma y el resto del host se declaran en bwm-plasma-host-build. Pillow y grim son requisitos comunes. No es requisito para aplicar temas ni para ejecutar Breeze."
+        "all": "Opcional, sólo arneses store-compat.py/prepare-store-fixtures.py con BUILD_TESTING=ON. Qt Test, libplasma y el resto del host se declaran en bwm-plasma-host-build. Pillow y grim son requisitos comunes. No es requisito para aplicar temas ni para ejecutar Plasm."
       }
     },
     "bwm-plasma-host-build": {
@@ -1238,13 +1244,13 @@
     },
     "busctl": {
       "label": "busctl (D-Bus de systemd)",
-      "why": "Preparar los sensores nativos de KSystemStats antes de abrir el Monitor del sistema de Breeze",
+      "why": "Preparar los sensores nativos de KSystemStats antes de abrir el Monitor del sistema de Plasm",
       "check": {"type": "cmd", "any": ["busctl"]},
       "packages": {"gentoo": "sys-apps/systemd", "arch": "systemd", "fedora": "systemd", "opensuse": "systemd", "debian": "systemd"}
     },
     "plasma-systemmonitor": {
       "label": "Monitor del sistema de Plasma",
-      "why": "Monitor original de KDE: aplicaciones, procesos, CPU, memoria e historial; sólo en Breeze",
+      "why": "Monitor original de KDE: aplicaciones, procesos, CPU, memoria e historial; sólo en Plasm",
       "check": {"type": "cmd", "any": ["plasma-systemmonitor", "~/.local/share/bwm/plasma-systemmonitor/bin/plasma-systemmonitor"]},
       "packages": {"gentoo": "kde-plasma/plasma-systemmonitor", "arch": "plasma-systemmonitor", "fedora": "plasma-systemmonitor", "opensuse": "plasma6-systemmonitor", "debian": "plasma-systemmonitor"},
       "notes": {"all": "Se prefiere el paquete de la distribución. Alternativa sin sudo con las dependencias de desarrollo instaladas: bash ~/.config/hypr/skins/plasma/scripts/install-system-monitor.sh (KDE 6.7.5 original, prefijo privado de BWM)."}
@@ -1284,7 +1290,7 @@
     },
     "plasma-emojier": {
       "label": "Emoji Selector de Plasma",
-      "why": "Super+. abre el selector nativo en Breeze",
+      "why": "Super+. abre el selector nativo en Plasm",
       "check": {
         "type": "cmd",
         "any": [
@@ -1301,7 +1307,7 @@
     },
     "portal-kde": {
       "label": "Portal de archivos KDE",
-      "why": "Diálogo de abrir/guardar de KDE en Breeze; las demás skins usan GTK",
+      "why": "Diálogo de abrir/guardar de KDE en Plasm; las demás skins usan GTK",
       "check": {
         "type": "path",
         "any": [

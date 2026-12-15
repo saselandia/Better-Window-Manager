@@ -17,7 +17,7 @@ ContentPage {
         command: [Directories.aiTranslationScriptPath, translationProc.locale]
     }
 
-    // default (end-4): glass mode lives here (Retro and Breeze (Kde plasma): Style page)
+    // default (end-4): glass mode lives here (Retro and Plasm: Style page)
     GlassModeSection {
         visible: !Appearance.isRetro && !Appearance.isPlasma
     }
@@ -124,7 +124,7 @@ ContentPage {
                 }
 
                 onActivated: index => {
-                    Config.options.language.ui = model[index].value;
+                    Translation.setLanguage(model[index].value);
                 }
             }
         }

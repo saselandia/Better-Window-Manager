@@ -137,7 +137,7 @@ class NativeTaskTest(unittest.TestCase):
                 with self.assertRaises(ValueError):m.action(dict(req,action='exec'))
                 run.assert_not_called()
                 (config/'config.json').write_text('{"appearance":{"bwmTheme":"retro"}}')
-                with self.assertRaisesRegex(ValueError,'Breeze'):m.action(req)
+                with self.assertRaisesRegex(ValueError,'Plasm'):m.action(req)
                 run.assert_not_called()
 
     def test_spectacle_region_editor_is_excluded_but_viewer_is_kept(self):

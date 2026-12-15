@@ -88,7 +88,7 @@ def page(category):
     if category in ('windows', 'effects'):
         b = bridge()
         if not b.active():
-            raise ValueError('El comportamiento propio de Breeze sólo se edita con Breeze activo')
+            raise ValueError('El comportamiento propio de Plasm sólo se edita con Plasm activo')
         version = b.run(['hyprctl', '-j', 'version'])
         if version.returncode:
             raise ValueError('No hay acceso al compositor; no se ofrecen controles de ventanas sin aplicación')
@@ -265,7 +265,7 @@ def apply(category, request):
                 if b.atomic(path, b.patch_ini(text, updates), text):
                     b.notify(file, updates)
         if not b.reconcile():
-            raise ValueError('Breeze dejó de estar activo; los cambios guardados no se han aplicado')
+            raise ValueError('Plasm dejó de estar activo; los cambios guardados no se han aplicado')
     elif category == 'cursor' and changes:
         values = {k: f['value'] for k, f in specs.items()} | changes
         command('cursor-manager.py', 'apply', values['theme'], values['size'])

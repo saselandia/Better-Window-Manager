@@ -66,5 +66,28 @@ class FirefoxThemeTests(unittest.TestCase):
         self.assertIn('/* personal */', (root / 'modified-bwm/chrome/userChrome.css').read_text())
         self.assertEqual(ff.prepare_profiles(root), 0)
 
+    def test_pywal_template_uses_primary_for_pywalfox_icons_and_tints_default_bg(self):
+        tpl = json.loads((Path(__file__).resolve().parents[1] / 'config/matugen/templates/pywal-colors.json').read_text())
+        # Pywalfox maps color10 (dark) and color3 (light) to AccentPrimary / toolbar icons:
+        # never map them to tertiary/error (which turned Firefox icons salmon on blue wallpapers).
+        self.assertEqual(tpl['colors']['color10'], '{{colors.primary.default.hex}}')
+        self.assertEqual(tpl['colors']['color3'], '{{colors.primary.default.hex}}')
+        self.assertEqual(tpl['colors']['color15'], '{{colors.on_surface.default.hex}}')
+
+        wal = self.home / 'colors.json'
+        wal.write_text(json.dumps({
+            'special': {'background': '#0f1416', 'foreground': '#dee3e6', 'cursor': '#56d9f9'},
+            'colors': {'color0': '#0f1416', 'color4': '#56d9f9', 'color10': '#56d9f9'},
+        }))
+        ff._tint_wal_for_default(wal)
+        out = json.loads(wal.read_text())
+        self.assertTrue(out['_bwm_tinted'])
+        self.assertNotEqual(out['colors']['color0'], '#0f1416')
+        self.assertEqual(out['colors']['color0'], out['special']['background'])
+        # Idempotent: calling twice does not double-tint
+        first = out['colors']['color0']
+        ff._tint_wal_for_default(wal)
+        self.assertEqual(json.loads(wal.read_text())['colors']['color0'], first)
+
 
 if __name__ == '__main__': unittest.main()

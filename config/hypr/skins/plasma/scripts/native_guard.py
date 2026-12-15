@@ -45,4 +45,4 @@ def action_lock(timeout=1.0):
 def require_breeze():
     config=Path(os.environ.get('XDG_CONFIG_HOME',Path.home()/'.config'))/'illogical-impulse/config.json'
     if json.loads(config.read_text()).get('appearance',{}).get('bwmTheme')!='plasma':
-        raise ValueError('Breeze no longer active')
+        raise ValueError('Plasm no longer active')

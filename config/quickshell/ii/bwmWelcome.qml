@@ -24,13 +24,89 @@ import qs.modules.common.functions
 
 ApplicationWindow {
     id: root
+    QtObject {
+        id: welcomeLanguage
+        property string code: Qt.locale().name
+        property int revision: 0
+        readonly property bool spanish: code.split("_")[0] === "es"
+        readonly property string bwmenuDir: FileUtils.trimFileProtocol(Quickshell.shellPath("../bwmenu"))
+        function readCatalog(file) {
+            try { return JSON.parse(file.text() || "{}"); } catch (e) { return {}; }
+        }
+        readonly property var english: { void revision; return readCatalog(welcomeEnglishFile); }
+        readonly property var catalog: { void revision; return spanish || code === "en_US" ? ({}) : readCatalog(welcomeLocalFile); }
+        readonly property var menuEnglish: { void revision; return readCatalog(menuEnglishFile); }
+        readonly property var menuCatalog: { void revision; return spanish || code === "en_US" ? ({}) : readCatalog(menuLocalFile); }
+        function tr(source) {
+            if (!source) return "";
+            if (spanish) return source;
+            return catalog[source] || menuCatalog[source] || english[source] || menuEnglish[source] || source;
+        }
+        onCodeChanged: {
+            welcomeLocalFile.reload();
+            menuLocalFile.reload();
+            revision += 1;
+        }
+    }
+    Process {
+        id: welcomeLangReader
+        running: true
+        command: ["python3", root.scriptsDir + "/bwm-language.py", "get"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const value = text.trim();
+                if (/^[A-Za-z0-9_@-]+$/.test(value)) {
+                    if (welcomeLanguage.code !== value) welcomeLanguage.code = value;
+                    else welcomeLanguage.revision += 1;
+                }
+            }
+        }
+    }
+    FileView {
+        path: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/illogical-impulse/config.json"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: if (!welcomeLangReader.running) welcomeLangReader.running = true
+    }
+    FileView {
+        id: welcomeEnglishFile
+        path: welcomeLanguage.bwmenuDir + "/welcome-translations/en_US.json"
+        printErrors: false
+        preload: false
+        blockAllReads: true
+        onFileChanged: { reload(); welcomeLanguage.revision += 1; }
+    }
+    FileView {
+        id: welcomeLocalFile
+        path: welcomeLanguage.spanish || welcomeLanguage.code === "en_US" ? "" : welcomeLanguage.bwmenuDir + "/welcome-translations/" + welcomeLanguage.code + ".json"
+        printErrors: false
+        preload: false
+        blockAllReads: true
+        onFileChanged: { reload(); welcomeLanguage.revision += 1; }
+    }
+    FileView {
+        id: menuEnglishFile
+        path: welcomeLanguage.bwmenuDir + "/translations/en_US.json"
+        printErrors: false
+        preload: false
+        blockAllReads: true
+        onFileChanged: { reload(); welcomeLanguage.revision += 1; }
+    }
+    FileView {
+        id: menuLocalFile
+        path: welcomeLanguage.spanish || welcomeLanguage.code === "en_US" ? "" : welcomeLanguage.bwmenuDir + "/translations/" + welcomeLanguage.code + ".json"
+        printErrors: false
+        preload: false
+        blockAllReads: true
+        onFileChanged: { reload(); welcomeLanguage.revision += 1; }
+    }
     readonly property string scriptsDir: FileUtils.trimFileProtocol(Quickshell.shellPath("../../hypr/scripts"))
     readonly property color colReady: "#3fb950"
     readonly property var steps: [
-        { name: "Bienvenida", icon: "waving_hand" },
-        { name: "Skins", icon: "palette" },
-        { name: "Añadir skins", icon: "add_circle" },
-        { name: "Listo", icon: "check_circle" }
+        { name: welcomeLanguage.tr("Bienvenida"), icon: "waving_hand" },
+        { name: welcomeLanguage.tr("Skins"), icon: "palette" },
+        { name: welcomeLanguage.tr("Añadir skins"), icon: "add_circle" },
+        { name: welcomeLanguage.tr("Listo"), icon: "check_circle" }
     ]
     property int page: 0
     property var report: null
@@ -52,7 +128,7 @@ ApplicationWindow {
     }
     function hyprlandVersion() {
         const req = (root.report?.core.requires ?? []).find(r => r.id === "hyprland");
-        return req ? req.detail : "";
+        return req ? req.detail.replace(/\s*\(en ejecución\)\s*$/, "") : "";
     }
     function planText(plan) {
         if (!plan) return "";
@@ -68,7 +144,7 @@ ApplicationWindow {
     }
 
     visible: true
-    title: "Bienvenido a BWM"
+    title: welcomeLanguage.tr("Bienvenido a BWM")
     onClosing: Qt.quit()
     minimumWidth: 860
     minimumHeight: 560
@@ -91,7 +167,7 @@ ApplicationWindow {
                     root.report = JSON.parse(this.text);
                     root.loadError = "";
                 } catch (e) {
-                    root.loadError = "No se pudieron leer los requisitos (bwm-requirements.py).";
+                    root.loadError = welcomeLanguage.tr("No se pudieron leer los requisitos (bwm-requirements.py).");
                 }
                 root.loading = false;
             }
@@ -193,7 +269,7 @@ ApplicationWindow {
             }
             DialogButton {
                 Layout.alignment: Qt.AlignTop
-                buttonText: "Copiar"
+                buttonText: welcomeLanguage.tr("Copiar")
                 onClicked: root.copy(box.text)
             }
         }
@@ -286,14 +362,14 @@ ApplicationWindow {
                                 font.weight: Font.DemiBold
                             }
                         }
-                        Subtle { text: "Imita: " + card.modelData.imitates }
+                        Subtle { text: welcomeLanguage.tr("Imita: ") + card.modelData.imitates }
                         Subtle {
-                            text: "Ventanas: " + (card.modelData.windows === "traditional"
-                                ? "WM tradicional (flotantes, con barra de título)" : "mosaico (tiling)")
+                            text: welcomeLanguage.tr("Ventanas: ") + (card.modelData.windows === "traditional"
+                                ? welcomeLanguage.tr("WM tradicional (flotantes, con barra de título)") : welcomeLanguage.tr("mosaico (tiling)"))
                         }
                         Subtle {
-                            text: "Tema por defecto: " + card.modelData.defaultTheme.name + " · "
-                                + (card.modelData.defaultTheme.mode === "dynamic" ? "dinámico (cambia con el fondo)" : "estático")
+                            text: welcomeLanguage.tr("Tema por defecto: ") + card.modelData.defaultTheme.name + " · "
+                                + (card.modelData.defaultTheme.mode === "dynamic" ? welcomeLanguage.tr("dinámico (cambia con el fondo)") : welcomeLanguage.tr("estático"))
                         }
                     }
                     ColumnLayout {
@@ -301,12 +377,12 @@ ApplicationWindow {
                         Pill {
                             Layout.alignment: Qt.AlignRight
                             tint: card.modelData.ready ? root.colReady : Appearance.colors.colError
-                            text: card.modelData.ready ? "Instalada · requisitos completos" : "Faltan requisitos"
+                            text: card.modelData.ready ? welcomeLanguage.tr("Instalada · requisitos completos") : welcomeLanguage.tr("Faltan requisitos")
                         }
                         Pill {
                             Layout.alignment: Qt.AlignRight
                             visible: card.active || root.switching === card.modelData.id
-                            text: root.switching === card.modelData.id ? "Activando…" : "Activa"
+                            text: root.switching === card.modelData.id ? welcomeLanguage.tr("Activando…") : welcomeLanguage.tr("Activa")
                         }
                     }
                     MaterialSymbol {
@@ -328,12 +404,12 @@ ApplicationWindow {
 
                 Paragraph { text: card.modelData.description }
                 Subtle { text: card.modelData.defaultTheme.description }
-                Subtle { text: "Temas: " + card.modelData.themes.builtIn }
-                Subtle { text: "Compatibilidad: " + card.modelData.themes.compatibility }
+                Subtle { text: welcomeLanguage.tr("Temas: ") + card.modelData.themes.builtIn }
+                Subtle { text: welcomeLanguage.tr("Compatibilidad: ") + card.modelData.themes.compatibility }
 
                 StyledText {
                     Layout.topMargin: 6
-                    text: "Requisitos de la skin"
+                    text: welcomeLanguage.tr("Requisitos de la skin")
                     color: Appearance.colors.colOnLayer1
                     font.pixelSize: Appearance.font.pixelSize.normal
                     font.weight: Font.DemiBold
@@ -344,12 +420,12 @@ ApplicationWindow {
                 }
                 Subtle {
                     visible: card.missingRecommends.length > 0
-                    text: "Recomendado (opcional): " + card.missingRecommends.map(r => r.label).join(", ")
+                    text: welcomeLanguage.tr("Recomendado (opcional): ") + card.missingRecommends.map(r => r.label).join(", ")
                 }
                 Subtle {
                     visible: !root.report?.core.ok
                     color: Appearance.colors.colError
-                    text: "También faltan requisitos del núcleo: míralos arriba."
+                    text: welcomeLanguage.tr("También faltan requisitos del núcleo: míralos arriba.")
                 }
                 CommandBox { text: root.planText(card.modelData.plan) }
                 CommandBox {
@@ -362,23 +438,23 @@ ApplicationWindow {
                     spacing: 8
                     PrimaryButton {
                         visible: card.modelData.ready && !card.active
-                        buttonText: "Activar esta skin"
+                        buttonText: welcomeLanguage.tr("Activar esta skin")
                         enabled: root.switching === ""
                         onClicked: root.activate(card.modelData.id)
                     }
                     Subtle {
                         visible: !card.modelData.ready
                         Layout.fillWidth: false
-                        text: "Instala lo que falta para poder activarla."
+                        text: welcomeLanguage.tr("Instala lo que falta para poder activarla.")
                     }
                     DialogButton {
                         visible: !!card.modelData.upstream
-                        buttonText: "Original"
+                        buttonText: welcomeLanguage.tr("Original")
                         onClicked: Qt.openUrlExternally(card.modelData.upstream)
                     }
                     Subtle {
                         visible: root.switching === card.modelData.id
-                        text: "Cambiando de skin: las barras parpadean unos segundos."
+                        text: welcomeLanguage.tr("Cambiando de skin: las barras parpadean unos segundos.")
                     }
                 }
             }
@@ -484,15 +560,12 @@ ApplicationWindow {
                         width: parent.width - 72
                         spacing: 16
 
-                        PageTitle { text: "¡Gracias por instalar BWM!" }
+                        PageTitle { text: welcomeLanguage.tr("¡Gracias por instalar BWM!") }
                         Paragraph {
-                            text: "BWM es un gestor de ventanas que reúne a los demás como skins. Cada skin reproduce otro escritorio "
-                                + "—su barra, sus menús, sus atajos y sus temas— y las aplicaciones cambian con ella. Puedes pasar "
-                                + "de una a otra cuando quieras sin cerrar nada."
+                            text: welcomeLanguage.tr("BWM es un gestor de ventanas que reúne a los demás como skins. Cada skin reproduce otro escritorio —su barra, sus menús, sus atajos y sus temas— y las aplicaciones cambian con ella. Puedes pasar de una a otra cuando quieras sin cerrar nada.")
                         }
                         Paragraph {
-                            text: "La meta es la compatibilidad: si en la skin Breeze (Kde plasma) pones un tema de Plasma descargado de "
-                                + "internet, o en Retro uno de Omarchy, debe aplicarse y funcionar igual que en el original."
+                            text: welcomeLanguage.tr("La meta es la compatibilidad: si en la skin Plasm pones un tema de Plasma descargado de internet, o en Retro uno de Omarchy, debe aplicarse y funcionar igual que en el original.")
                         }
 
                         GridLayout {
@@ -503,9 +576,9 @@ ApplicationWindow {
                             rowSpacing: 12
                             Repeater {
                                 model: [
-                                    { label: "Sistema", value: root.report?.distro.name ?? "…" },
+                                    { label: welcomeLanguage.tr("Sistema"), value: root.report?.distro.name ?? "…" },
                                     { label: "Hyprland", value: root.hyprlandVersion() || "…" },
-                                    { label: "Skin activa", value: root.report ? root.skinName(root.report.current) : "…" }
+                                    { label: welcomeLanguage.tr("Skin activa"), value: root.report ? root.skinName(root.report.current) : "…" }
                                 ]
                                 delegate: Rectangle {
                                     required property var modelData
@@ -533,7 +606,7 @@ ApplicationWindow {
 
                         StyledText {
                             Layout.topMargin: 8
-                            text: "Para empezar"
+                            text: welcomeLanguage.tr("Para empezar")
                             color: Appearance.colors.colOnLayer0
                             font.pixelSize: Appearance.font.pixelSize.larger
                             font.weight: Font.DemiBold
@@ -545,12 +618,12 @@ ApplicationWindow {
                             rowSpacing: 8
                             Repeater {
                                 model: [
-                                    ["Alt + T", "Cambiar de skin"],
-                                    ["Alt + R", "Temas de la skin Retro"],
-                                    ["Alt + W", "Fondo de pantalla (la skin default (end-4) toma sus colores)"],
-                                    ["Super + I", "Ajustes"],
-                                    ["bwm", "Abre esta ventana desde la terminal"],
-                                    ["bwm check", "Requisitos y comandos para instalarlos"]
+                                    ["Alt + T", welcomeLanguage.tr("Cambiar de skin")],
+                                    ["Alt + R", welcomeLanguage.tr("Temas de la skin Retro")],
+                                    ["Alt + W", welcomeLanguage.tr("Fondo de pantalla (la skin default (end-4) toma sus colores)")],
+                                    ["Super + I", welcomeLanguage.tr("Ajustes")],
+                                    ["bwm", welcomeLanguage.tr("Abre esta ventana desde la terminal")],
+                                    ["bwm check", welcomeLanguage.tr("Requisitos y comandos para instalarlos")]
                                 ]
                                 delegate: RowLayout {
                                     required property var modelData
@@ -594,21 +667,20 @@ ApplicationWindow {
                         width: parent.width - 72
                         spacing: 14
 
-                        PageTitle { text: "Skins instaladas" }
+                        PageTitle { text: welcomeLanguage.tr("Skins instaladas") }
                         Paragraph {
-                            text: "BWM trae tres. En verde las que tienen todos sus requisitos; despliega una para ver qué "
-                                + "usa, su tema por defecto y activarla."
+                            text: welcomeLanguage.tr("BWM trae tres. En verde las que tienen todos sus requisitos; despliega una para ver qué usa, su tema por defecto y activarla.")
                         }
                         RowLayout {
                             visible: root.loading
                             spacing: 10
                             MaterialLoadingIndicator { loading: root.loading; implicitSize: 28 }
-                            Subtle { text: "Comprobando el sistema…" }
+                            Subtle { text: welcomeLanguage.tr("Comprobando el sistema…") }
                         }
                         RowLayout {
                             visible: root.loadError.length > 0 && !root.loading
                             Subtle { text: root.loadError; color: Appearance.colors.colError }
-                            DialogButton { buttonText: "Reintentar"; onClicked: root.refresh() }
+                            DialogButton { buttonText: welcomeLanguage.tr("Reintentar"); onClicked: root.refresh() }
                         }
 
                         Rectangle { // núcleo incompleto: afecta a todas
@@ -624,7 +696,7 @@ ApplicationWindow {
                                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
                                 spacing: 8
                                 StyledText {
-                                    text: "Faltan requisitos del núcleo (los usan todas las skins)"
+                                    text: welcomeLanguage.tr("Faltan requisitos del núcleo (los usan todas las skins)")
                                     color: Appearance.colors.colError
                                     font.pixelSize: Appearance.font.pixelSize.normal
                                     font.weight: Font.DemiBold
@@ -645,8 +717,8 @@ ApplicationWindow {
                         RowLayout {
                             visible: !root.loading
                             spacing: 8
-                            DialogButton { buttonText: "Volver a comprobar"; onClicked: root.refresh() }
-                            DialogButton { buttonText: "Añadir skins"; onClicked: root.page = 2 }
+                            DialogButton { buttonText: welcomeLanguage.tr("Volver a comprobar"); onClicked: root.refresh() }
+                            DialogButton { buttonText: welcomeLanguage.tr("Añadir skins"); onClicked: root.page = 2 }
                         }
                     }
                 }
@@ -662,10 +734,9 @@ ApplicationWindow {
                         width: parent.width - 72
                         spacing: 16
 
-                        PageTitle { text: "Añadir skins" }
+                        PageTitle { text: welcomeLanguage.tr("Añadir skins") }
                         Paragraph {
-                            text: "Cada skin nueva es otro gestor de ventanas o escritorio reproducido dentro de BWM, con sus temas "
-                                + "y sus requisitos. Todavía no hay skins de la comunidad: cuando las haya aparecerán aquí para activarlas."
+                            text: welcomeLanguage.tr("Cada skin nueva es otro gestor de ventanas o escritorio reproducido dentro de BWM, con sus temas y sus requisitos. Las skins de la comunidad instaladas aparecen aquí para activarlas.")
                         }
                         Repeater {
                             model: root.communitySkins
@@ -690,23 +761,23 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     spacing: 2
                                     StyledText {
-                                        text: "Sin skins de la comunidad por ahora"
+                                        text: welcomeLanguage.tr("Sin skins de la comunidad por ahora")
                                         color: Appearance.colors.colOnLayer1
                                         font.pixelSize: Appearance.font.pixelSize.large
                                         font.weight: Font.DemiBold
                                     }
-                                    Subtle { text: "La wiki explica qué es una skin, qué debe declarar y cómo se propone una." }
+                                    Subtle { text: welcomeLanguage.tr("La wiki explica qué es una skin, qué debe declarar y cómo se propone una.") }
                                 }
                             }
                         }
                         RowLayout {
                             spacing: 8
                             PrimaryButton {
-                                buttonText: "Abrir la wiki"
+                                buttonText: welcomeLanguage.tr("Abrir la wiki")
                                 onClicked: Qt.openUrlExternally(root.report?.links.wiki ?? "")
                             }
                             DialogButton {
-                                buttonText: "Guía de requisitos"
+                                buttonText: welcomeLanguage.tr("Guía de requisitos")
                                 onClicked: Qt.openUrlExternally(root.report?.links.requirements ?? "")
                             }
                         }
@@ -724,26 +795,24 @@ ApplicationWindow {
                         width: parent.width - 72
                         spacing: 16
 
-                        PageTitle { text: "Todo listo" }
+                        PageTitle { text: welcomeLanguage.tr("Todo listo") }
                         Paragraph {
                             text: root.report
-                                ? `${root.readySkins.length} de ${root.report.skins.length} skins tienen todos sus requisitos. `
-                                    + `Estás en ${root.skinName(root.report.current)}.`
-                                : "Comprobando el sistema…"
+                                ? welcomeLanguage.tr("%1 de %2 skins tienen todos sus requisitos. Estás en %3.").arg(root.readySkins.length).arg(root.report.skins.length).arg(root.skinName(root.report.current))
+                                : welcomeLanguage.tr("Comprobando el sistema…")
                         }
                         Paragraph {
-                            text: "Esta ventana se abre cada vez que inicias sesión. Si no quieres verla más, apaga "
-                                + "«Mostrar al iniciar sesión» abajo; podrás abrirla cuando quieras escribiendo bwm en la terminal."
+                            text: welcomeLanguage.tr("Esta ventana se abre cada vez que inicias sesión. Si no quieres verla más, apaga «Mostrar al iniciar sesión» abajo; podrás abrirla cuando quieras escribiendo bwm en la terminal.")
                         }
                         RowLayout {
                             spacing: 8
                             PrimaryButton {
-                                buttonText: "Abrir Ajustes"
+                                buttonText: welcomeLanguage.tr("Abrir Ajustes")
                                 onClicked: Quickshell.execDetached(["python3", root.scriptsDir + "/bwm-launch-app.py",
                                     JSON.stringify({command: [root.scriptsDir + "/open-settings.sh"]})])
                             }
                             DialogButton {
-                                buttonText: "Ver las skins"
+                                buttonText: welcomeLanguage.tr("Ver las skins")
                                 onClicked: root.page = 1
                             }
                         }
@@ -771,18 +840,18 @@ ApplicationWindow {
                     }
                 }
                 StyledText {
-                    text: "Mostrar al iniciar sesión"
+                    text: welcomeLanguage.tr("Mostrar al iniciar sesión")
                     color: Appearance.colors.colOnLayer0
                     font.pixelSize: Appearance.font.pixelSize.small
                 }
                 Item { Layout.fillWidth: true }
                 DialogButton {
-                    buttonText: "Atrás"
+                    buttonText: welcomeLanguage.tr("Atrás")
                     enabled: root.page > 0
                     onClicked: root.page -= 1
                 }
                 PrimaryButton {
-                    buttonText: root.page < root.steps.length - 1 ? "Siguiente" : "Cerrar"
+                    buttonText: root.page < root.steps.length - 1 ? welcomeLanguage.tr("Siguiente") : welcomeLanguage.tr("Cerrar")
                     onClicked: {
                         if (root.page < root.steps.length - 1)
                             root.page += 1;

@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import sys
 import tempfile
 import time
@@ -42,7 +41,7 @@ def validate(data):
         if not isinstance(entry, dict):
             raise ValueError("Entrada de catálogo no válida")
         sid = entry.get("id")
-        if not isinstance(sid, str) or not re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", sid) or sid in ids:
+        if not bwm_skins.valid_id(sid) or sid in ids:
             raise ValueError("Id de skin inválido o duplicado")
         if sid in bwm_skins.ORDER:
             raise ValueError("Las tres skins incluidas en BWM no forman parte del catálogo externo")

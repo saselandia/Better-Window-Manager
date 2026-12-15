@@ -1,0 +1,513 @@
+{
+  "root": {
+    "label": "Buka"
+  },
+  "apps": {
+    "label": "Aplikasi"
+  },
+  "learn": {
+    "label": "Pelajari"
+  },
+  "trigger": {
+    "label": "Tindakan"
+  },
+  "appearance": {
+    "label": "Gaya"
+  },
+  "setup": {
+    "label": "Pengaturan"
+  },
+  "update": {
+    "label": "Pembaruan"
+  },
+  "about": {
+    "label": "Tentang"
+  },
+  "system": {
+    "label": "Sistem"
+  },
+  "learn.keybindings": {
+    "label": "Pintasan papan ketik"
+  },
+  "learn.bwm": {
+    "label": "BWM"
+  },
+  "learn.omarchy": {
+    "label": "Omarchy"
+  },
+  "learn.hyprland": {
+    "label": "Hyprland"
+  },
+  "learn.quickshell": {
+    "label": "Quickshell"
+  },
+  "learn.gentoo": {
+    "label": "Gentoo"
+  },
+  "learn.arch": {
+    "label": "Arch"
+  },
+  "learn.neovim": {
+    "label": "Neovim"
+  },
+  "learn.bash": {
+    "label": "Bash"
+  },
+  "trigger.calculator": {
+    "label": "Kalkulator"
+  },
+  "trigger.reminder": {
+    "label": "Pengingat"
+  },
+  "trigger.reminder.set": {
+    "label": "Buat"
+  },
+  "trigger.reminder.show": {
+    "label": "Tampilkan semua"
+  },
+  "trigger.reminder.clear": {
+    "label": "Hapus semua"
+  },
+  "trigger.capture": {
+    "label": "Tangkapan"
+  },
+  "trigger.capture.screenshot": {
+    "label": "Tangkapan layar"
+  },
+  "trigger.capture.screenrecord.stop": {
+    "label": "Hentikan rekaman"
+  },
+  "trigger.capture.screenrecord": {
+    "label": "Rekam layar"
+  },
+  "trigger.capture.text": {
+    "label": "Teks (OCR)"
+  },
+  "trigger.capture.qr": {
+    "label": "Kode QR"
+  },
+  "trigger.capture.color": {
+    "label": "Warna"
+  },
+  "trigger.capture.screenrecord.no-audio": {
+    "label": "Tanpa audio"
+  },
+  "trigger.capture.screenrecord.desktop-audio": {
+    "label": "Dengan audio desktop"
+  },
+  "trigger.capture.screenrecord.microphone": {
+    "label": "Dengan desktop + mikrofon"
+  },
+  "trigger.capture.screenrecord.webcam": {
+    "label": "Dengan desktop + mikrofon + kamera web"
+  },
+  "trigger.clipboard-history": {
+    "label": "Riwayat papan klip"
+  },
+  "trigger.emoji-picker": {
+    "label": "Pemilih emoji"
+  },
+  "trigger.toggle": {
+    "label": "Sakelar"
+  },
+  "trigger.toggle.dnd": {
+    "label": "Jangan ganggu"
+  },
+  "trigger.toggle.stay-awake": {
+    "label": "Tetap terjaga"
+  },
+  "trigger.toggle.nightlight": {
+    "label": "Cahaya malam"
+  },
+  "trigger.tests": {
+    "label": "Pengujian"
+  },
+  "trigger.tests.network": {
+    "label": "Kecepatan jaringan"
+  },
+  "trigger.tests.disk": {
+    "label": "Kecepatan disk"
+  },
+  "trigger.share-wifi": {
+    "label": "Bagikan Wi-Fi (QR)"
+  },
+  "trigger.console": {
+    "label": "Konsol tarik-turun"
+  },
+  "trigger.transcode": {
+    "label": "Transkode"
+  },
+  "trigger.share": {
+    "label": "Bagikan"
+  },
+  "trigger.share.clipboard": {
+    "label": "Papan klip"
+  },
+  "trigger.share.file": {
+    "label": "Berkas"
+  },
+  "trigger.share.folder": {
+    "label": "Folder"
+  },
+  "trigger.share.receive": {
+    "label": "Terima"
+  },
+  "appearance.theme": {
+    "label": "Gaya"
+  },
+  "appearance.theme.retro": {
+    "label": "Retro"
+  },
+  "appearance.theme.default": {
+    "label": "default (end-4)"
+  },
+  "appearance.theme.plasma": {
+    "label": "Plasm"
+  },
+  "appearance.retro-palette": {
+    "label": "Tema"
+  },
+  "appearance.retro-palette.gallery": {
+    "label": "Pilih tema"
+  },
+  "appearance.background": {
+    "label": "Latar belakang"
+  },
+  "appearance.background-intros": {
+    "label": "Intro latar belakang"
+  },
+  "appearance.font": {
+    "label": "Fon"
+  },
+  "appearance.top-bar": {
+    "label": "Bilah"
+  },
+  "appearance.top-bar.hide": {
+    "label": "Sembunyikan bilah"
+  },
+  "appearance.top-bar.show": {
+    "label": "Tampilkan bilah"
+  },
+  "appearance.top-bar.position": {
+    "label": "Posisi"
+  },
+  "appearance.top-bar.position.top": {
+    "label": "Bilah atas"
+  },
+  "appearance.top-bar.position.bottom": {
+    "label": "Bilah bawah"
+  },
+  "appearance.top-bar.position.left": {
+    "label": "Bilah kiri"
+  },
+  "appearance.top-bar.position.right": {
+    "label": "Bilah kanan"
+  },
+  "appearance.top-bar.background": {
+    "label": "Latar belakang"
+  },
+  "appearance.top-bar.background.opaque": {
+    "label": "Bilah buram"
+  },
+  "appearance.top-bar.background.glassy": {
+    "label": "Bilah kaca"
+  },
+  "appearance.top-bar.background.clear": {
+    "label": "Bilah transparan"
+  },
+  "appearance.top-bar.indicators": {
+    "label": "Indikator"
+  },
+  "appearance.top-bar.indicators.battery-percentage-on": {
+    "label": "Tampilkan % baterai"
+  },
+  "appearance.top-bar.indicators.battery-percentage-off": {
+    "label": "Sembunyikan % baterai"
+  },
+  "appearance.top-bar.indicators.clock": {
+    "label": "Jam"
+  },
+  "appearance.top-bar.indicators.clock.sunday-24h": {
+    "label": "Minggu 14:30"
+  },
+  "appearance.top-bar.indicators.clock.sunday-12h": {
+    "label": "Minggu 2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-24h": {
+    "label": "Minggu 14:30:05"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-12h": {
+    "label": "Minggu 2:30:05 PM"
+  },
+  "appearance.top-bar.indicators.clock.time-24h": {
+    "label": "14:30"
+  },
+  "appearance.top-bar.indicators.clock.time-12h": {
+    "label": "2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.date-24h": {
+    "label": "Min 3 Mei 14:30"
+  },
+  "appearance.top-bar.indicators.clock.date-12h": {
+    "label": "Min 3 Mei 2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.week": {
+    "label": "3 Mei M18 2026"
+  },
+  "appearance.top-bar.indicators.clock.iso": {
+    "label": "2026-05-03 14:30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-24h": {
+    "label": "14 — 30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-12h": {
+    "label": "2 — 30 PM"
+  },
+  "appearance.top-bar.indicators.clock.stacked-date": {
+    "label": "03 Mei M18 '26"
+  },
+  "appearance.top-bar.indicators.clock.stacked-time": {
+    "label": "14 30"
+  },
+  "appearance.windows": {
+    "label": "Jendela"
+  },
+  "appearance.windows.glass": {
+    "label": "Glass"
+  },
+  "appearance.windows.aspect": {
+    "label": "Jendela tunggal persegi"
+  },
+  "appearance.windows.corners": {
+    "label": "Sudut"
+  },
+  "appearance.windows.corners.theme": {
+    "label": "Sudut tema"
+  },
+  "appearance.windows.corners.sharp": {
+    "label": "Sudut tajam"
+  },
+  "appearance.windows.corners.rounded": {
+    "label": "Sudut membulat"
+  },
+  "appearance.windows.gaps": {
+    "label": "Jarak dan bingkai"
+  },
+  "appearance.branding": {
+    "label": "Identitas merek"
+  },
+  "appearance.branding.about": {
+    "label": "Tentang"
+  },
+  "appearance.branding.screensaver": {
+    "label": "Pengaman layar"
+  },
+  "appearance.branding.about.text": {
+    "label": "Edit teks"
+  },
+  "appearance.branding.about.image": {
+    "label": "Dari gambar"
+  },
+  "appearance.branding.about.default": {
+    "label": "Atur ulang ke bawaan"
+  },
+  "appearance.branding.screensaver.text": {
+    "label": "Edit teks"
+  },
+  "appearance.branding.screensaver.image": {
+    "label": "Dari gambar"
+  },
+  "appearance.branding.screensaver.default": {
+    "label": "Atur ulang ke bawaan"
+  },
+  "appearance.dock": {
+    "label": "Dock"
+  },
+  "appearance.dock.autohide": {
+    "label": "Sembunyikan otomatis"
+  },
+  "appearance.dock.always-on": {
+    "label": "Selalu tampilkan"
+  },
+  "appearance.dock.position": {
+    "label": "Posisi dock"
+  },
+  "appearance.dock.position.top": {
+    "label": "Atas"
+  },
+  "appearance.dock.position.bottom": {
+    "label": "Bawah"
+  },
+  "appearance.dock.position.left": {
+    "label": "Kiri"
+  },
+  "appearance.dock.position.right": {
+    "label": "Kanan"
+  },
+  "appearance.workspace-layout": {
+    "label": "Tata letak ruang kerja"
+  },
+  "appearance.workspace-layout.this": {
+    "label": "Ruang kerja ini"
+  },
+  "appearance.workspace-layout.this.dwindle": {
+    "label": "Ubin"
+  },
+  "appearance.workspace-layout.this.scrolling": {
+    "label": "Menggulir"
+  },
+  "appearance.workspace-layout.this.floating": {
+    "label": "Mengambang"
+  },
+  "appearance.workspace-layout.default": {
+    "label": "Bawaan",
+    "title": "Tata letak ruang kerja bawaan"
+  },
+  "appearance.workspace-layout.default.dwindle": {
+    "label": "Ubin"
+  },
+  "appearance.workspace-layout.default.scrolling": {
+    "label": "Menggulir"
+  },
+  "appearance.workspace-layout.default.floating": {
+    "label": "Mengambang"
+  },
+  "appearance.animations": {
+    "label": "Animasi"
+  },
+  "appearance.top-bar.widgets": {
+    "label": "Widget"
+  },
+  "appearance.retro-palette.catalog": {
+    "label": "Katalog"
+  },
+  "appearance.dock.enabled": {
+    "label": "Aktifkan"
+  },
+  "setup.audio": {
+    "label": "Audio"
+  },
+  "setup.network": {
+    "label": "Jaringan"
+  },
+  "setup.bluetooth": {
+    "label": "Bluetooth"
+  },
+  "setup.monitors": {
+    "label": "Layar"
+  },
+  "setup.power": {
+    "label": "Daya"
+  },
+  "setup.default": {
+    "label": "Aplikasi bawaan"
+  },
+  "setup.keybindings": {
+    "label": "Pintasan papan ketik"
+  },
+  "setup.autostart": {
+    "label": "Mulai otomatis"
+  },
+  "setup.language": {
+    "label": "Bahasa"
+  },
+  "setup.plugin": {
+    "label": "Plugin"
+  },
+  "setup.plugin.catalog": {
+    "label": "Katalog"
+  },
+  "setup.plugin.clone": {
+    "label": "Kloning plugin"
+  },
+  "setup.plugin.remove": {
+    "label": "Hapus plugin"
+  },
+  "setup.interface": {
+    "label": "Antarmuka"
+  },
+  "setup.cursor": {
+    "label": "Kursor"
+  },
+  "setup.idle": {
+    "label": "Diam"
+  },
+  "setup.general": {
+    "label": "Baterai"
+  },
+  "setup.services": {
+    "label": "Layanan"
+  },
+  "setup.plugin.manage": {
+    "label": "Terpasang"
+  },
+  "setup.config": {
+    "label": "Edit konfigurasi"
+  },
+  "setup.config.hyprland": {
+    "label": "Hyprland"
+  },
+  "setup.config.shell": {
+    "label": "Shell"
+  },
+  "setup.config.omarchy": {
+    "label": "Panel"
+  },
+  "setup.config.menu": {
+    "label": "Menu"
+  },
+  "update.system": {
+    "label": "Sistem (Portage)"
+  },
+  "update.pacman": {
+    "label": "Sistem (pacman)"
+  },
+  "update.flatpak": {
+    "label": "Flatpak"
+  },
+  "update.bwm": {
+    "label": "BWM"
+  },
+  "update.themes": {
+    "label": "Tema tambahan"
+  },
+  "update.time": {
+    "label": "Waktu"
+  },
+  "update.timezone": {
+    "label": "Zona waktu"
+  },
+  "update.plugins": {
+    "label": "Plugin bilah"
+  },
+  "update.process": {
+    "label": "Mulai ulang"
+  },
+  "update.process.hyprland": {
+    "label": "Muat ulang Hyprland"
+  },
+  "update.process.shell": {
+    "label": "Mulai ulang bilah"
+  },
+  "system.screensaver": {
+    "label": "Pengaman layar"
+  },
+  "system.lock": {
+    "label": "Kunci"
+  },
+  "system.suspend": {
+    "label": "Tidur"
+  },
+  "system.hibernate": {
+    "label": "Hibernasi"
+  },
+  "system.logout": {
+    "label": "Keluar"
+  },
+  "system.reboot": {
+    "label": "Mulai ulang"
+  },
+  "system.shutdown": {
+    "label": "Matikan"
+  }
+}

@@ -7,7 +7,7 @@ BWMenu → **Skins → Añadir skins** consulta un repositorio independiente:
 - Índice: `catalog/skins.json`, rama `main` en ambos.
 - Checkout local: `/mnt/HDD1TB/Projects/bwm-skins`.
 
-BWM incluye sólo default (end-4), Retro y Breeze (Kde plasma). Las demás skins se
+BWM incluye sólo default (end-4), Retro y Plasm. Las demás skins se
 publican en `bwm-skins`, con sus propias versiones y descargas. No hace falta añadirlas
 a cada build de BWM. El catálogo comienza vacío hasta publicar la primera skin adicional.
 

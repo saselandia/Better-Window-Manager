@@ -1,6 +1,6 @@
 # Geometría de ventanas tradicionales
 
-Breeze utiliza `config/hypr/windowing/traditional.lua`, un módulo común reutilizable por otras
+Plasm utiliza `config/hypr/windowing/traditional.lua`, un módulo común reutilizable por otras
 skins tradicionales. `skins/plasma/hypr/placement.lua` conserva la colocación Smart y las
 preferencias de `kwinrc`; `breezebars` aporta el marco y los datos nativos del cliente.
 No cambia las skins en mosaico ni el modo flotante de Omarchy.
@@ -22,7 +22,7 @@ en la primera versión (§403 del contexto).
 ## Política aplicada
 
 - Área útil en unidades lógicas: resolución, escala, giro, reservas reales del panel y cuatro
-  bordes reales de la decoración. Margen de Breeze: 10 px.
+  bordes reales de la decoración. Margen de Plasm: 10 px.
 - **Una regla general de apertura para toda ventana normal redimensionable**, según el tipo,
   parentesco y límites de protocolo. Sin distinguir nombres, clases o etiquetas de navegador.
   Marco máximo inicial: 85 % de cada dimensión útil. Mínimo inicial de contenido: 800×500,
@@ -99,7 +99,7 @@ no acredita por sí solo el resultado visual.
 
 La corrección durante el gesto amplía el plugin C++ y **requiere el próximo inicio de sesión**;
 `hyprctl reload` no sustituye un plugin ya cargado. API: `drag_fit({enabled=true,margin=10})`,
-configurada por el adaptador de Breeze antes del Lua del usuario, y `geometry.liveFit`. El permiso
+configurada por el adaptador de Plasm antes del Lua del usuario, y `geometry.liveFit`. El permiso
 por ventana es la etiqueta gestionada `bwm-fit-drag`, concedida sólo a ventanas elegibles; se
 retira y recalcula al recargar. El ajuste se deshabilita antes de cada reload hasta que la skin
 lo habilite de nuevo. Con el plugin anterior se conserva el ajuste al soltar de §405.

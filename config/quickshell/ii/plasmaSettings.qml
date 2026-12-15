@@ -2,7 +2,7 @@
 //@ pragma Env QS_NO_RELOAD_POPUP=1
 //@ pragma Env QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
 
-// Breeze (Kde plasma) «System Settings» (fase 11 de docs/BREEZE_PLAN.md). Sidebar ported from
+// Plasm «System Settings» (fase 11 de docs/BREEZE_PLAN.md). Sidebar ported from
 // systemsettings 6.7.5 (modules/plasma/settings: categories, search, «Highlight Changed
 // Settings»), real Plasma KCMs embedded with org.bwm.kcm (src/bwm-kcmhost) and BWM's common pages
 // for what every skin shares. Its own process: open-settings.sh sets QML_IMPORT_PATH and the

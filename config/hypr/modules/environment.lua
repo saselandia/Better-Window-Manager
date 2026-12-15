@@ -42,12 +42,21 @@ do
         QT_PLUGIN_PATH = original.QT_PLUGIN_PATH,
         QT_QPA_GENERIC_PLUGINS = original.QT_QPA_GENERIC_PLUGINS,
     }
+    local data_home = os.getenv("XDG_DATA_HOME") or (os.getenv("HOME") .. "/.local/share")
+    local ext_env = data_home .. "/bwm/skins/" .. skin .. "/hypr/environment.lua"
     if package.searchpath(module, package.path) then
         local skin_values = require(module)(original)
         for name, value in pairs(skin_values) do values[name] = value end
+    elseif exists(ext_env) then
+        local ok_ext, fn = pcall(dofile, ext_env)
+        if ok_ext and type(fn) == "function" then
+            local skin_values = fn(original)
+            if type(skin_values) == "table" then
+                for name, value in pairs(skin_values) do values[name] = value end
+            end
+        end
     end
     -- Sincronización de frecuencia de animaciones Qt (240 Hz, etc.): común a todas las skins.
-    local data_home = os.getenv("XDG_DATA_HOME") or (os.getenv("HOME") .. "/.local/share")
     local plugin_root = data_home .. "/bwm/plugins"
     if exists(plugin_root .. "/generic/libbwmrefreshsync.so") then
         local function append_unique(value, addition, sep)
@@ -86,7 +95,7 @@ local function end4_qt()
     return qt_plugin("platformthemes/KDEPlasmaPlatformTheme6.so")
 end
 
--- Breeze (Kde plasma): como en Plasma, el plugin de KDE lee el esquema de color, los iconos y el
+-- Plasm: como en Plasma, el plugin de KDE lee el esquema de color, los iconos y el
 -- estilo de kdeglobals (skins/plasma/scripts/plasma-theme.py) y repinta las apps en vivo
 local breeze_qt = skin == "plasma" and qt_plugin("platformthemes/KDEPlasmaPlatformTheme6.so")
 

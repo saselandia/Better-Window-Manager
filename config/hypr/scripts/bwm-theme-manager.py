@@ -6,7 +6,7 @@ Manages and switches skins ("estilos"; the themes inside a skin, like Retro's Om
 themes, are "temas") between:
   1. default (end-4)
   2. Retro (Omarchy)
-  3. Breeze (Kde plasma)
+  3. Plasm
 Provides complete settings isolation (config-default.json, config-retro.json, config-plasma.json),
 dynamic wallpaper color adaptation (omitted in Plasma: Breeze follows the Plasma colour scheme),
 and Hyprland / Quickshell synchronization.
@@ -20,15 +20,12 @@ import subprocess
 import shutil
 import colorsys
 from pathlib import Path
-from PIL import Image
 from collections import defaultdict
 
 CONFIG_DIR = Path.home() / ".config"
 HYPR_THEME_LUA = CONFIG_DIR / "hypr" / "modules" / "theme.lua"
 II_CONFIG_JSON = CONFIG_DIR / "illogical-impulse" / "config.json"
 CONFIG_DEFAULT_JSON = CONFIG_DIR / "illogical-impulse" / "config-default.json"
-CONFIG_RETRO_JSON = CONFIG_DIR / "illogical-impulse" / "config-retro.json"
-CONFIG_PLASMA_JSON = CONFIG_DIR / "illogical-impulse" / "config-plasma.json"
 BTOP_CONF = CONFIG_DIR / "btop" / "btop.conf"
 KITTY_COLORS_CONF = CONFIG_DIR / "kitty" / "kitty-colors.conf"
 RETRO_COLORS_JSON = Path.home() / ".local" / "state" / "quickshell" / "user" / "generated" / "retro-colors.json"
@@ -38,9 +35,6 @@ HYPR_PLASMA_COLORS_LUA = CONFIG_DIR / "hypr" / "modules" / "plasma_colors.lua"
 REPO_DIR = Path("/mnt/HDD1TB/Projects/hyprland-de")
 REPO_HYPR_THEME_LUA = REPO_DIR / "config" / "hypr" / "modules" / "theme.lua"
 REPO_II_CONFIG_JSON = REPO_DIR / "config" / "illogical-impulse" / "config.json"
-REPO_CONFIG_DEFAULT_JSON = REPO_DIR / "config" / "illogical-impulse" / "config-default.json"
-REPO_CONFIG_RETRO_JSON = REPO_DIR / "config" / "illogical-impulse" / "config-retro.json"
-REPO_CONFIG_PLASMA_JSON = REPO_DIR / "config" / "illogical-impulse" / "config-plasma.json"
 REPO_BTOP_CONF = REPO_DIR / "config" / "btop" / "btop.conf"
 REPO_KITTY_COLORS_CONF = REPO_DIR / "config" / "kitty" / "kitty-colors.conf"
 REPO_HYPR_RETRO_COLORS_LUA = REPO_DIR / "config" / "hypr" / "modules" / "retro_colors.lua"
@@ -77,6 +71,12 @@ def get_current_theme() -> str:
             pass
     return "default"
 
+def profile_path(skin_id: str) -> Path:
+    if not bwm_skins.valid_id(skin_id):
+        raise ValueError(f"Id de skin no válido: {skin_id}")
+    return II_CONFIG_JSON.with_name(f"config-{skin_id}.json")
+
+
 def get_theme_wallpaper(theme_name: str) -> str:
     """Returns the persistent wallpaper for the given theme, falling back to theme default."""
     # 1. Comprobar archivo de caché específico del tema
@@ -91,12 +91,7 @@ def get_theme_wallpaper(theme_name: str) -> str:
             pass
 
     # 2. Comprobar perfil JSON del tema
-    if theme_name == "plasma":
-        profile = CONFIG_PLASMA_JSON
-    elif theme_name == "retro":
-        profile = CONFIG_RETRO_JSON
-    else:
-        profile = CONFIG_DEFAULT_JSON
+    profile = profile_path(theme_name)
 
     if profile.exists():
         try:
@@ -146,20 +141,13 @@ def save_current_theme_config(theme_name: str):
             except Exception:
                 pass
 
-        if theme_name == "plasma":
-            target = CONFIG_PLASMA_JSON
-            repo_target = REPO_CONFIG_PLASMA_JSON
-        elif theme_name == "retro":
-            target = CONFIG_RETRO_JSON
-            repo_target = REPO_CONFIG_RETRO_JSON
-        else:
-            target = CONFIG_DEFAULT_JSON
-            repo_target = REPO_CONFIG_DEFAULT_JSON
+        target = profile_path(theme_name)
+        repo_target = REPO_II_CONFIG_JSON.with_name(target.name)
 
         with open(target, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
 
-        if repo_target.parent.exists():
+        if theme_name in bwm_skins.ORDER and repo_target.parent.exists() and repo_target.resolve() != target.resolve():
             try:
                 with open(repo_target, "w", encoding="utf-8") as f:
                     json.dump(data, f, indent=2, ensure_ascii=False)
@@ -253,12 +241,7 @@ def load_theme_config(target_theme: str, cfg: dict):
     Restores the isolated config for the target theme, ensuring settings
     between Default, Retro, and Plasma remain completely isolated and persistent.
     """
-    if target_theme == "plasma":
-        profile = CONFIG_PLASMA_JSON
-    elif target_theme == "retro":
-        profile = CONFIG_RETRO_JSON
-    else:
-        profile = CONFIG_DEFAULT_JSON
+    profile = profile_path(target_theme)
 
     data = None
     if profile.exists():
@@ -268,7 +251,7 @@ def load_theme_config(target_theme: str, cfg: dict):
         except Exception:
             data = None
 
-    if not data and II_CONFIG_JSON.exists():
+    if not data and target_theme in bwm_skins.ORDER and II_CONFIG_JSON.exists():
         try:
             with open(II_CONFIG_JSON, "r", encoding="utf-8") as f:
                 data = json.load(f)
@@ -408,6 +391,7 @@ def extract_vivid_palette(img_path: str):
     if not os.path.exists(img_path):
         return None
     try:
+        from PIL import Image
         img = Image.open(img_path).convert("RGB").resize((120, 120))
         colors = img.getcolors(15000)
         
@@ -608,7 +592,7 @@ GTK_RELAUNCH_APPS = ("pavucontrol",)
 
 def apply_plasma_app_themes(m3: dict | None = None, dark: bool = True):
     """Renders the matugen templates with the Plasma colour scheme's palette (no wallpaper colours)
-    and sets GTK light/dark like the scheme, so GTK, Qt and the themed apps look the same in Breeze."""
+    and sets GTK light/dark like the scheme, so GTK, Qt and the themed apps look the same in Plasm."""
     if m3 is None:
         plasma_palette, scheme = _plasma_palette()
         m3, dark = plasma_palette.m3(scheme), scheme.dark
@@ -654,21 +638,36 @@ def apply_plasma_app_themes(m3: dict | None = None, dark: bool = True):
         try:
             rendered = re.sub(r"\{\{([^}]*)\}\}", fill, src.read_text(encoding="utf-8"))
             if name.startswith("vesktop"):
-                rendered = rendered.replace("@name BWM Material You", "@name BWM Breeze")
+                import bwm_discord
+                rendered = bwm_discord.adapt_for_skin(rendered, "plasma")
+                if bwm_discord.write_theme(rendered):
+                    changed.add(name)
+                # Keep staged copy updated too so external syncs match Breeze
+                if not (dst.is_file() and dst.read_text(encoding="utf-8") == rendered):
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    dst.write_text(rendered, encoding="utf-8")
+                continue
             # The palette is static: skip unchanged files so their reload hooks (Spotify
-            # relaunch, Nautilus reload...) don't run on every wallpaper change
+            # refresh, Nautilus reload...) don't run on every wallpaper change
             if dst.is_file() and dst.read_text(encoding="utf-8") == rendered:
                 if name == "stremio" and tpl.get("post_hook"):
                     hooks.append(tpl["post_hook"])
+                elif name == "spicetify":
+                    import bwm_spotify
+                    if not bwm_spotify.user_css_matches_skin("plasma") or not bwm_spotify._config_ready() or not bwm_spotify._xpui_has_theme_js():
+                        hooks.append("~/.config/hypr/scripts/reload-spotify.sh --skin plasma --force")
                 continue
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_text(rendered, encoding="utf-8")
             changed.add(name)
         except Exception as e:
-            print(f"[Warning] Error aplicando Breeze a {dst}: {e}", file=sys.stderr)
+            print(f"[Warning] Error aplicando Plasm a {dst}: {e}", file=sys.stderr)
             continue
         if tpl.get("post_hook"):
-            hooks.append(tpl["post_hook"])
+            if name == "spicetify":
+                hooks.append("~/.config/hypr/scripts/reload-spotify.sh --skin plasma")
+            else:
+                hooks.append(tpl["post_hook"])
 
     # Light or dark like the scheme: GTK 3 through BWM's live-reloading theme (gtk-theme.py),
     # libadwaita and Qt through color-scheme (the portal)
@@ -825,19 +824,20 @@ def sync_floating_windows(skin: str, previous_skin=None, original_clients=None):
 def shows_minimized(skin: str) -> bool:
     """¿Tiene la skin algo visible que devuelva las ventanas minimizadas?
 
-    Breeze: la barra de tareas del panel. default: el dock de end-4, si está activado en su perfil.
+    Plasm: la barra de tareas del panel. default: el dock de end-4, si está activado en su perfil.
     Retro: el dock de Omarchy sólo aparece en workspaces flotantes, así que una minimizada de un
     workspace en mosaico quedaría sin salida; no cuenta.
     """
-    if skin == "plasma":
+    if skin == "plasma" or bwm_skins.is_traditional(skin):
         return True
-    if skin == "default":
-        try:
-            with open(CONFIG_DEFAULT_JSON, "r", encoding="utf-8") as f:
-                return bool(json.load(f).get("dock", {}).get("enable"))
-        except Exception:
-            return False
-    return False
+    if skin == "retro":
+        return False
+    cfg_path = skin_config_path(skin) if skin != "default" else CONFIG_DEFAULT_JSON
+    try:
+        with open(cfg_path, "r", encoding="utf-8") as f:
+            return bool(json.load(f).get("dock", {}).get("enable"))
+    except Exception:
+        return False
 
 def apply_theme(theme_name: str, restart_shell: bool = False):
     """Applies theme across all subsystems, with complete isolation."""
@@ -882,7 +882,7 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
         import bwm_session  # demonios como hijos de Hyprland, no de quien llama al gestor
         focus = bwm_windows.snapshot_focus()
         # Las minimizadas viven en special:minimized en todas las skins. Si la skin destino no
-        # tiene nada visible que las devuelva (Breeze: el panel; default: su dock si está activo),
+        # tiene nada visible que las devuelva (Plasm: el panel; default: su dock si está activo),
         # vuelven a su workspace de origen antes de capturar las ventanas, para que la skin las
         # coloque (mosaico o flotante) como a las demás. Sin foco ni cambios de workspace.
         if theme_name != curr_theme and not shows_minimized(theme_name):
@@ -895,7 +895,7 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
             bwm_windows.remember_tiling(original_clients)
         _mark("snapshot")
 
-        # Determinar desde el principio si Breeze usará el anfitrión nativo y si Quickshell
+        # Determinar desde el principio si Plasm usará el anfitrión nativo y si Quickshell
         # debe reiniciarse (sólo cuando posee org.freedesktop.Notifications y el nuevo dueño
         # es externo: swaync o bwm-plasma-host).
         plasma_native_host = False
@@ -905,8 +905,9 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
                 if override is not None:
                     native_enabled = override == "1"
                 else:
-                    profile_path = CONFIG_PLASMA_JSON if CONFIG_PLASMA_JSON.is_file() else CONFIG_JSON
-                    native_enabled = bool(json.loads(profile_path.read_text(encoding="utf-8")).get("bar", {}).get("plasma", {}).get("nativeHost", True))
+                    saved_profile = profile_path(theme_name)
+                    source = saved_profile if saved_profile.is_file() else II_CONFIG_JSON
+                    native_enabled = bool(json.loads(source.read_text(encoding="utf-8")).get("bar", {}).get("plasma", {}).get("nativeHost", True))
                 host_bin = Path.home() / ".local" / "share" / "bwm" / "bin" / "bwm-plasma-host"
                 plasma_native_host = bool(native_enabled and host_bin.is_file() and os.access(host_bin, os.X_OK))
             except Exception:
@@ -945,8 +946,8 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
         plasma_stop_future = None
         prepared_shell = False
 
-        # Al entrar en Breeze desde otra skin con anfitrión nativo, pre-pintar el wallpaper real
-        # de Breeze en swww desde t=0 (si swww-daemon ya corre) para eliminar cualquier flash negro
+        # Al entrar en Plasm desde otra skin con anfitrión nativo, pre-pintar el wallpaper real
+        # de Plasm en swww desde t=0 (si swww-daemon ya corre) para eliminar cualquier flash negro
         # mientras bwm-plasma-host arranca.
         if plasma_native_host and curr_theme != "plasma":
             try:
@@ -987,9 +988,9 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
             shell_stop_future = shell_pool.submit(_stop_shell_instances)
         else:
             if plasma_native_host:
-                # En Breeze nativo no llamamos bwmSkin.prepare() antes de arrancar el host:
+                # En Plasm nativo no llamamos bwmSkin.prepare() antes de arrancar el host:
                 # al cambiar config.json, IllogicalImpulseFamily desmonta la barra/fondo viejos
-                # revelando el wallpaper de Breeze ya pintado en swww y carga los overlays de
+                # revelando el wallpaper de Plasm ya pintado en swww y carga los overlays de
                 # Plasma en paralelo con bwm-plasma-host (evitando pantalla negra y +600 ms al final).
                 try:
                     subprocess.run(
@@ -1020,8 +1021,8 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
         # 1. Guardar la configuración del tema actual antes de cambiar
         save_current_theme_config(curr_theme)
 
-        # kdeglobals es de Plasma en Breeze (esquema, iconos, fuentes de KDE) y de BWM en las demás
-        # skins (bwm_icons.write_kdeglobals): se guarda al salir de Breeze y se devuelve al entrar
+        # kdeglobals es de Plasma en Plasm (esquema, iconos, fuentes de KDE) y de BWM en las demás
+        # skins (bwm_icons.write_kdeglobals): se guarda al salir de Plasm y se devuelve al entrar
         plasma_theme = [sys.executable, str(PLASMA_SCRIPTS / "plasma-theme.py")]
         if leaving_plasma:
             subprocess.run(plasma_theme + ["save"], check=False)
@@ -1044,7 +1045,7 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
         # 2. Cargar el perfil de configuración aislado del tema seleccionado
         load_theme_config(theme_name, cfg)
 
-        # Sólo al entrar desde otra skin: estando ya en Breeze (reinicio de mantenimiento, volver a
+        # Sólo al entrar desde otra skin: estando ya en Plasm (reinicio de mantenimiento, volver a
         # elegirla) el kdeglobals actual es el bueno y la copia guardada al salir sería vieja.
         if cfg.get("is_plasma") and curr_theme != "plasma":
             subprocess.run(plasma_theme + ["restore"], check=False)
@@ -1096,8 +1097,8 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
             bwm_session.start_shell()
             shell_started_early = True
 
-        # 4–5. Ejecutar en paralelo paleta/fondo, iconos, polkit y demonios de Breeze.
-        # En Breeze, Hyprland se recarga antes para que bwm-plasma-host/decorator/kglobalaccel
+        # 4–5. Ejecutar en paralelo paleta/fondo, iconos, polkit y demonios de Plasm.
+        # En Plasm, Hyprland se recarga antes para que bwm-plasma-host/decorator/kglobalaccel
         # arranquen de inmediato en paralelo con la paleta y las ventanas.
         # En default/Retro, la paleta actualiza colors.lua/retro_colors.lua antes de hyprctl reload.
         def _apply_palette_and_icons() -> None:
@@ -1242,7 +1243,7 @@ def apply_theme(theme_name: str, restart_shell: bool = False):
         _mark("shell-show")
 
         # Arrancar el dueño de notificaciones de la skin destino (swaync en default,
-        # omarchyNotificationsHost en Retro; en Breeze lo lleva bwm-plasma-host).
+        # omarchyNotificationsHost en Retro; en Plasm lo lleva bwm-plasma-host).
         if retro_notif_stop_future is not None:
             retro_notif_stop_future.result()
             retro_notif_stop_future = None
@@ -1285,7 +1286,7 @@ def main():
 
     subparsers.add_parser("get", help="Obtener el estilo (skin) actual")
     subparsers.add_parser("list", help="Listar estilos disponibles")
-    subparsers.add_parser("toggle", help="Alternar entre estilos (default (end-4) -> Retro -> Breeze (Kde plasma))")
+    subparsers.add_parser("toggle", help="Alternar entre estilos (default (end-4) -> Retro -> Plasm)")
 
     set_parser = subparsers.add_parser("set", help="Activar un estilo")
     set_parser.add_argument("theme", choices=list(THEMES.keys()), help="Nombre del estilo")
@@ -1295,7 +1296,7 @@ def main():
     col_parser = subparsers.add_parser("apply-wallpaper-colors", help="Aplicar colores vivos a partir del wallpaper (Retro)")
     col_parser.add_argument("wallpaper", help="Ruta al wallpaper")
 
-    subparsers.add_parser("apply-plasma-colors", help="Aplicar a las apps el esquema de color de Plasma activo (Breeze)")
+    subparsers.add_parser("apply-plasma-colors", help="Aplicar a las apps el esquema de color de Plasma activo (Plasm)")
     subparsers.add_parser("apply-user", help="Aplicar tus opciones en texto (~/.config/bwm/user/shell.jsonc)")
 
     retro_parser = subparsers.add_parser("retro-theme", help="Temas del estilo Retro: biblioteca de temas estáticos de Omarchy")
@@ -1311,12 +1312,12 @@ def main():
             print(f"{k}: {v['title']} - {v['description']}")
     elif args.action == "toggle":
         curr = get_current_theme()
-        cycle = ["default", "retro", "plasma"]
+        cycle = list(THEMES.keys()) or ["default", "retro", "plasma"]
         try:
             idx = cycle.index(curr)
             nxt = cycle[(idx + 1) % len(cycle)]
         except ValueError:
-            nxt = "default"
+            nxt = cycle[0]
         apply_theme(nxt)
     elif args.action == "set":
         apply_theme(args.theme, restart_shell=args.restart_shell)

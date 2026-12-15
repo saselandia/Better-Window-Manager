@@ -82,7 +82,7 @@ console.log("launch-payload-passed");Qt.quit();
     def test_activation_export_uses_hyprland_and_never_the_stale_caller_fallback(self):
         with mock.patch.object(session.subprocess,'run',return_value=mock.Mock(returncode=0,stdout='ok\n')) as run:
             self.assertTrue(session.sync_activation_environment())
-        self.assertIn('dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME XDG_CONFIG_DIRS',run.call_args.args[0][2])
+        self.assertIn('dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME QT_PLUGIN_PATH QT_QPA_GENERIC_PLUGINS XDG_CONFIG_DIRS',run.call_args.args[0][2])
         with mock.patch.object(session.subprocess,'run',return_value=mock.Mock(returncode=1,stdout='')), mock.patch.object(session.subprocess,'Popen') as popen:
             self.assertFalse(session.sync_activation_environment())
             popen.assert_not_called()

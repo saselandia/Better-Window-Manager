@@ -105,7 +105,7 @@ hl.bind("ALT + SHIFT + 0", hl.dsp.window.move({ workspace = 10 }), { description
 -- [Lanzadores]
 hl.bind("ALT + T", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/theme-picker.sh"), { description = "Lanzadores: Selector de estilos (BWM)" })
 if active_skin == "retro" then hl.bind("ALT + R", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/omarchy-shims/omarchy-theme-switcher"), { description = "Lanzadores: Galería 3D de temas Retro (Omarchy)" }) end
-if active_skin == "plasma" then hl.bind("ALT + R", hl.dsp.exec_cmd("/usr/bin/qs -c ii ipc call plasmaGlobalThemePicker toggle"), { description = "Lanzadores: Selector de tema global de KDE Plasma (Breeze)" }) end
+if active_skin == "plasma" then hl.bind("ALT + R", hl.dsp.exec_cmd("/usr/bin/qs -c ii ipc call plasmaGlobalThemePicker toggle"), { description = "Lanzadores: Selector de tema global de KDE Plasma (Plasm)" }) end
 -- [Ventanas]
 hl.bind((is_plasma and "CTRL + left" or "SUPER + left"), hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/quick-tile.py left"), { description = "Ventanas: Ajustar ventana a la izquierda (Quick Tile Left)" })
 hl.bind((is_plasma and "CTRL + right" or "SUPER + right"), hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/quick-tile.py right"), { description = "Ventanas: Ajustar ventana a la derecha (Quick Tile Right)" })
@@ -128,7 +128,7 @@ if active_skin == "default" then hl.bind("SUPER + G", hl.dsp.exec_cmd("quickshel
 if active_skin == "default" then hl.bind("CTRL + SUPER + T", hl.dsp.exec_cmd("quickshell -c ii ipc call wallpaperSelector toggle"), { description = "General: Cambiar fondo (end-4)" }) end
 if active_skin == "default" then hl.bind("CTRL + SUPER + ALT + T", hl.dsp.exec_cmd("quickshell -c ii ipc call wallpaperSelector random"), { description = "General: Fondo aleatorio de la carpeta (end-4)" }) end
 -- [Lanzadores]
-if active_skin == "plasma" then hl.bind("ALT + F1", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/app-launcher.sh"), { description = "Lanzadores: Lanzador de aplicaciones (Kickoff de Breeze)" }) end
+if active_skin == "plasma" then hl.bind("ALT + F1", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/app-launcher.sh"), { description = "Lanzadores: Lanzador de aplicaciones (Kickoff de Plasm)" }) end
 -- [Ventanas]
 if active_skin == "plasma" then hl.bind("ALT + RETURN", hl.dsp.exec_cmd("python3 /home/sasel/.config/hypr/skins/plasma/scripts/kwin-window.py alt-enter"), { description = "Ventanas: Maximizar o restaurar (KDE; en juegos, pantalla completa)" }) end
 if active_skin == "plasma" then hl.bind("SUPER + Prior", hl.dsp.exec_cmd("python3 /home/sasel/.config/hypr/skins/plasma/scripts/kwin-window.py maximize --mode full"), { description = "Ventanas: Maximizar ventana (KDE: Meta+RePág)" }) end
@@ -136,9 +136,9 @@ if active_skin == "plasma" then hl.bind("SUPER + Next", hl.dsp.exec_cmd("python3
 if active_skin == "plasma" then hl.bind("SUPER + D", hl.dsp.exec_cmd("python3 /home/sasel/.config/hypr/skins/plasma/scripts/kwin-window.py show-desktop"), { description = "Ventanas: Echar un vistazo al escritorio (KDE: Meta+D)" }) end
 if active_skin == "plasma" then hl.bind("ALT + F4", hl.dsp.window.close(), { description = "Ventanas: Cerrar ventana (KDE: Alt+F4)" }) end
 if active_skin == "plasma" then hl.bind("ALT + F3", hl.dsp.exec_cmd("python3 /home/sasel/.config/hypr/skins/plasma/scripts/kwin-window.py menu"), { description = "Ventanas: Menú de la ventana (KDE: Alt+F3)" }) end
-if active_skin == "plasma" then hl.bind("SUPER + T", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/kwin-tiles.py open"), { description = "Ventanas: Editor de mosaico (Breeze)" }) end
+if active_skin == "plasma" then hl.bind("SUPER + T", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/kwin-tiles.py open"), { description = "Ventanas: Editor de mosaico (Plasm)" }) end
 -- [Lanzadores]
-if active_skin == "plasma" then hl.bind("ALT + SPACE", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/krunner.sh"), { description = "Lanzadores: KRunner (Breeze)" }) end
+if active_skin == "plasma" then hl.bind("ALT + SPACE", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/krunner.sh"), { description = "Lanzadores: KRunner (Plasm)" }) end
 if active_skin == "plasma" then hl.bind("SUPER + period", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/desktop-actions.py emoji"), { description = "Lanzadores: Selector de emojis de Plasma" }) end
 -- [Accesibilidad]
 if active_skin == "plasma" then hl.bind("SUPER + equal", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/desktop-actions.py zoom in"), { description = "Accesibilidad: Ampliar pantalla" }) end
@@ -150,20 +150,18 @@ if active_skin == "plasma" then hl.bind("SUPER + SHIFT + 0", hl.dsp.exec_cmd("/h
 if active_skin == "plasma" then hl.bind("SUPER + KP_Add", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/desktop-actions.py zoom in"), { description = "Accesibilidad: Ampliar pantalla" }) end
 if active_skin == "plasma" then hl.bind("SUPER + KP_Subtract", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/desktop-actions.py zoom out"), { description = "Accesibilidad: Reducir ampliación de pantalla" }) end
 -- [Ventanas]
-if active_skin == "plasma" then hl.bind("SUPER + W", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/desktop-actions.py overview"), { description = "Ventanas: Vista general de Plasma (Breeze)" }) end
-if active_skin == "plasma" then hl.bind("SUPER + G", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/desktop-actions.py grid"), { description = "Ventanas: Rejilla de escritorios de Plasma (Breeze)" }) end
-if active_skin == "plasma" then hl.bind("CTRL + F9", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/desktop-actions.py windowview"), { description = "Ventanas: Ventanas expuestas del escritorio actual (Breeze)" }) end
-if active_skin == "plasma" then hl.bind("CTRL + F10", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/desktop-actions.py windowview-all"), { description = "Ventanas: Ventanas expuestas de todos los escritorios (Breeze)" }) end
+if active_skin == "plasma" then hl.bind("SUPER + W", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/desktop-actions.py overview"), { description = "Ventanas: Vista general de Plasma (Plasm)" }) end
+if active_skin == "plasma" then hl.bind("SUPER + G", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/desktop-actions.py grid"), { description = "Ventanas: Rejilla de escritorios de Plasma (Plasm)" }) end
+if active_skin == "plasma" then hl.bind("CTRL + F9", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/desktop-actions.py windowview"), { description = "Ventanas: Ventanas expuestas del escritorio actual (Plasm)" }) end
+if active_skin == "plasma" then hl.bind("CTRL + F10", hl.dsp.exec_cmd("/home/sasel/.config/hypr/skins/plasma/scripts/desktop-actions.py windowview-all"), { description = "Ventanas: Ventanas expuestas de todos los escritorios (Plasm)" }) end
 
--- BWMenu: dos teclas normales a la vez, independiente de Quickshell; cualquier orden
-hl.bind("plus + minus", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), { ignore_mods = true, description = "General: BWMenu (+ y - a la vez)" })
-hl.bind("minus + plus", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), { ignore_mods = true, description = "General: BWMenu (+ y - a la vez)" })
-hl.bind("plus + KP_Subtract", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), { ignore_mods = true, description = "General: BWMenu (+ y - a la vez)" })
-hl.bind("KP_Subtract + plus", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), { ignore_mods = true, description = "General: BWMenu (+ y - a la vez)" })
-hl.bind("KP_Add + minus", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), { ignore_mods = true, description = "General: BWMenu (+ y - a la vez)" })
-hl.bind("minus + KP_Add", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), { ignore_mods = true, description = "General: BWMenu (+ y - a la vez)" })
-hl.bind("KP_Add + KP_Subtract", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), { ignore_mods = true, description = "General: BWMenu (+ y - a la vez)" })
-hl.bind("KP_Subtract + KP_Add", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), { ignore_mods = true, description = "General: BWMenu (+ y - a la vez)" })
+-- BWMenu: Ctrl + Super (Win) + Alt al soltar en cualquier orden, independiente de Quickshell
+hl.bind("CTRL + SUPER + ALT + Control_L", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), { release = true, description = "General: BWMenu (Ctrl+Super+Alt)" })
+hl.bind("CTRL + SUPER + ALT + Control_R", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), { release = true, description = "General: BWMenu (Ctrl+Super+Alt)" })
+hl.bind("CTRL + SUPER + ALT + Super_L", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), { release = true, description = "General: BWMenu (Ctrl+Super+Alt)" })
+hl.bind("CTRL + SUPER + ALT + Super_R", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), { release = true, description = "General: BWMenu (Ctrl+Super+Alt)" })
+hl.bind("CTRL + SUPER + ALT + Alt_L", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), { release = true, description = "General: BWMenu (Ctrl+Super+Alt)" })
+hl.bind("CTRL + SUPER + ALT + Alt_R", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/bwm menu --open"), { release = true, description = "General: BWMenu (Ctrl+Super+Alt)" })
 
 -- Helper binds: allow Super+Alt for corner snaps in Plasma as well
 if is_plasma then
@@ -182,6 +180,27 @@ hl.bind("ALT + Alt_R", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab release
 hl.bind("ALT + Escape", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab cancel"))
 hl.bind("ALT + grave", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab nextApp"), { description = "Ventanas: Alternar entre ventanas de la misma aplicación (Alt+`)", repeating = true })
 hl.bind("ALT + SHIFT + grave", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab prevApp"), { repeating = true })
+
+-- Alt+Tab active submap: omits ALT+mouse binds so clicks/wheel reach the switcher while holding Alt
+hl.define_submap("bwm-alttab", function()
+    local function release_alttab()
+        hl.dispatch(hl.dsp.submap("reset"))
+        hl.dispatch(hl.dsp.exec_cmd("quickshell -c ii ipc call altTab release"))
+    end
+    hl.bind("ALT + TAB", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab next"), { repeating = true })
+    hl.bind("ALT + SHIFT + TAB", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab prev"), { repeating = true })
+    hl.bind("ALT + grave", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab nextApp"), { repeating = true })
+    hl.bind("ALT + SHIFT + grave", hl.dsp.exec_cmd("quickshell -c ii ipc call altTab prevApp"), { repeating = true })
+    hl.bind("ALT + Escape", function()
+        hl.dispatch(hl.dsp.submap("reset"))
+        hl.dispatch(hl.dsp.exec_cmd("quickshell -c ii ipc call altTab cancel"))
+    end)
+    hl.bind("Alt_L", release_alttab, { release = true })
+    hl.bind("Alt_R", release_alttab, { release = true })
+    hl.bind("ALT + Alt_L", release_alttab, { release = true })
+    hl.bind("ALT + Alt_R", release_alttab, { release = true })
+end)
+
 hl.bind("SUPER + BACKSPACE", hl.dsp.exec_cmd("/home/sasel/.config/hypr/scripts/window-transparency.sh toggle-window"), { description = "Ventanas: Alternar transparencia de la ventana activa (Omarchy)" })
 
 -- Mouse Window Gestures

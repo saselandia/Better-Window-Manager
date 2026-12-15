@@ -131,6 +131,11 @@ Singleton {
                     property real backgroundTransparency: 0.11
                     property real contentTransparency: 0.57
                 }
+                property JsonObject windowOpacity: JsonObject {
+                    property bool enable: false
+                    property real active: 0.94
+                    property real inactive: 0.85
+                }
                 property JsonObject wallpaperTheming: JsonObject {
                     property bool enableQtApps: true
                     property JsonObject terminalGenerationProps: JsonObject {

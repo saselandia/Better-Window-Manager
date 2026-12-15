@@ -13,6 +13,7 @@ y config/hypr/skins/_template/skin.json.
 """
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -22,12 +23,16 @@ ORDER = ["default", "retro", "plasma"]
 WINDOWS = ("tiling", "traditional")
 
 
+def valid_id(value) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", value) is not None
+
+
 def _read(path: Path):
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return data if isinstance(data, dict) and data.get("id") else None
+    return data if isinstance(data, dict) and valid_id(data.get("id")) else None
 
 
 def all_skins() -> list:
@@ -40,6 +45,11 @@ def all_skins() -> list:
                 continue
             skin = _read(path)
             if skin and skin["id"] not in found:
+                preview = skin.get("preview")
+                if not builtin and isinstance(preview, str) and preview:
+                    local = path.parent / preview
+                    if local.is_file():
+                        skin["preview"] = str(local.absolute())
                 found[skin["id"]] = {**skin, "builtin": builtin, "dir": str(path.parent)}
     return sorted(found.values(), key=lambda s: (ORDER.index(s["id"]) if s["id"] in ORDER else 99, s["id"]))
 
@@ -50,7 +60,11 @@ def skin(skin_id: str) -> dict:
 
 def windows(skin_id: str) -> str:
     """"tiling" (mosaico) o "traditional" (WM tradicional: ventanas flotantes)."""
-    value = skin(skin_id).get("windows", "tiling")
+    return _windows(skin(skin_id))
+
+
+def _windows(manifest: dict) -> str:
+    value = manifest.get("windows", "tiling")
     return value if value in WINDOWS else "tiling"
 
 
@@ -68,7 +82,11 @@ DEFAULT_FILE_MANAGER = "org.kde.dolphin.desktop"
 
 def file_manager(skin_id: str) -> str:
     """Archivo .desktop del gestor de archivos nativo de la skin."""
-    value = skin(skin_id).get("fileManager", DEFAULT_FILE_MANAGER)
+    return _file_manager(skin(skin_id))
+
+
+def _file_manager(manifest: dict) -> str:
+    value = manifest.get("fileManager", DEFAULT_FILE_MANAGER)
     return value if isinstance(value, str) and value.strip() else DEFAULT_FILE_MANAGER
 
 
@@ -101,8 +119,8 @@ def theme_table(wallpapers_dir: Path) -> dict:
             "always_show_numbers": bar.get("alwaysShowNumbers", True),
             "fonts": s.get("fonts", {}),
             "palette": palette,
-            "windows": windows(s["id"]),
-            "file_manager": file_manager(s["id"]),
+            "windows": _windows(s),
+            "file_manager": _file_manager(s),
             # Motores de color de cada skin: Omarchy (Retro) y Breeze estático (Plasma)
             "is_retro": palette == "omarchy",
             "is_plasma": palette == "breeze",

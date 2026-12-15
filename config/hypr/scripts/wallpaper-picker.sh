@@ -25,7 +25,7 @@ if [[ "$CURRENT_THEME" == "default" ]]; then
     fi
 fi
 
-# Breeze (KDE Plasma): selector rápido nativo estilo Plasma 6 (KSvg/Kirigami/PC3);
+# Plasm: selector rápido nativo estilo Plasma 6 (KSvg/Kirigami/PC3);
 # rofi queda sólo de respaldo si Quickshell no responde
 if [[ "$CURRENT_THEME" == "plasma" ]]; then
     if out="$(qs -c ii ipc call plasmaWallpaperPicker toggle 2>&1)" && [[ -z "$out" ]]; then

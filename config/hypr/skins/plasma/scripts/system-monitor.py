@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Original KDE System Monitor, exposed only by Breeze. No process management fork.
+"""Original KDE System Monitor, exposed only by Plasm. No process management fork.
 
 sync updates the native desktop entry; launch checks the current skin again so a
-cached menu/shortcut cannot launch it after leaving Breeze. Existing windows survive
+cached menu/shortcut cannot launch it after leaving Plasm. Existing windows survive
 skin changes, like other applications. A distro installation takes precedence over
 the optional private installation made by install-system-monitor.sh.
 """
@@ -61,7 +61,7 @@ def render_desktop(text, visible):
     text = re.sub(r"^Exec=plasma-systemmonitor(?=\s|$)",
                   lambda _: "Exec=" + '"' + str(HERE / "system-monitor.py").replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`") + '" launch',
                   text, flags=re.MULTILINE)
-    # Hidden is a tombstone: it also masks a system installation outside Breeze.
+    # Hidden is a tombstone: it also masks a system installation outside Plasm.
     lines = text.splitlines()
     end = next((i for i in range(1, len(lines)) if lines[i].startswith("[")), len(lines))
     lines[1:end] = [line for line in lines[1:end] if not line.startswith(("Hidden=", "NoDisplay="))]
@@ -145,7 +145,7 @@ def prepare_sensors():
         remaining = deadline - time.monotonic()
         if remaining > 0:
             time.sleep(min(0.1, remaining))
-    print("Breeze: KSystemStats aún no publica todos los sensores de red; se abre el monitor con su diagnóstico nativo.", file=sys.stderr)
+    print("Plasm: KSystemStats aún no publica todos los sensores de red; se abre el monitor con su diagnóstico nativo.", file=sys.stderr)
 
 
 def launch(args):
@@ -153,7 +153,7 @@ def launch(args):
         return 1
     installed = installation()
     if not installed:
-        print("Breeze: falta plasma-systemmonitor; instala el paquete o ejecuta install-system-monitor.sh", file=sys.stderr)
+        print("Plasm: falta plasma-systemmonitor; instala el paquete o ejecuta install-system-monitor.sh", file=sys.stderr)
         return 1
     prepare_sensors()
     if current_skin() != "plasma":
@@ -209,5 +209,5 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main(sys.argv[1:]))
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        print(f"Breeze: {error}", file=sys.stderr)
+        print(f"Plasm: {error}", file=sys.stderr)
         raise SystemExit(1)

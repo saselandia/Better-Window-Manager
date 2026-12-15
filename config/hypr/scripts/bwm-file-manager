@@ -5,7 +5,7 @@ bwm-file-manager [--skin <id>] [--print] [--] [path...]
 
 Opens the active file manager according to Settings → Default applications
 (~/.config/bwm/default-apps.json):
-  - per-skin (default): Dolphin in default (end-4) and Breeze (Kde plasma),
+  - per-skin (default): Dolphin in default (end-4) and Plasm,
     Nautilus in Retro (Omarchy), following each skin's skin.json fileManager.
   - fixed: always opens the single file manager chosen by the user.
 

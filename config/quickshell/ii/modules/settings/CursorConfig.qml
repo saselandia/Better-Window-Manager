@@ -538,6 +538,7 @@ ContentPage {
                 onActivated: function(index) {
                     if (model && model[index]) {
                         root.selectedSize = model[index].value;
+                        root.applyConfiguration();
                     }
                 }
             }

@@ -3,7 +3,7 @@
 <div align="center">
 
 **Un gestor de ventanas que reúne a todos los demás como _skins_.**
-default (end-4), Retro (Omarchy) y Breeze (Kde plasma) sobre Hyprland y Quickshell: cambia de uno a otro sin cerrar nada y las aplicaciones cambian con él.
+default (end-4), Retro (Omarchy) y Plasm sobre Hyprland y Quickshell: cambia de uno a otro sin cerrar nada y las aplicaciones cambian con él.
 
 <p align="center">
   <a href="README.md">English</a> • <b>Español</b>
@@ -23,7 +23,7 @@ default (end-4), Retro (Omarchy) y Breeze (Kde plasma) sobre Hyprland y Quickshe
 
 **BWM (Better Window Manager) es un gestor de ventanas que trata de encapsular todos los gestores de ventanas y escritorios que existen como _skins_.** Cada skin reproduce otro escritorio —su barra, sus menús, sus paneles, sus atajos y sus temas— sobre el mismo compositor (Hyprland) y el mismo shell (Quickshell), y todo el sistema le sigue: GTK, Qt, terminales, Firefox, Vesktop, Spotify, Steam, la pantalla de bloqueo y la de inicio de sesión. Se cambia de skin en caliente con **`Alt + T`**.
 
-**La meta es la compatibilidad.** Cada skin debe aceptar los temas y mejoras de aspecto de su escritorio original: si estás en la skin Breeze (Kde plasma) y te bajas un tema de Plasma de internet, debe aplicarse y funcionar; si estás en Retro y añades un tema o un plugin de Omarchy, igual. BWM tiene pocas interfaces propias; casi todo es la interfaz de cada escritorio original.
+**La meta es la compatibilidad.** Cada skin debe aceptar los temas y mejoras de aspecto de su escritorio original: si estás en la skin Plasm y te bajas un tema de Plasma de internet, debe aplicarse y funcionar; si estás en Retro y añades un tema o un plugin de Omarchy, igual. BWM tiene pocas interfaces propias; casi todo es la interfaz de cada escritorio original.
 
 > ### 🟩 Diseñado con tarjetas NVIDIA en mente
 > BWM se desarrolla y se prueba sobre una **GPU NVIDIA** (con Wayland, Hyprland y el driver oficial de NVIDIA), y sus decisiones —arranque, monitores, capturas, juegos— están pensadas para ese hardware.
@@ -35,7 +35,7 @@ default (end-4), Retro (Omarchy) y Breeze (Kde plasma) sobre Hyprland y Quickshe
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **default (end-4)** | [end-4 / illogical-impulse](https://github.com/end-4/dots-hyprland) (Material You) | Mosaico | **Dinámico**: matugen saca la paleta del fondo cada vez que lo cambias | — (claro u oscuro según el fondo) | Plantillas y fondos de matugen / end-4 |
 | **Retro** | [Omarchy 4](https://github.com/basecamp/omarchy) (rama `quattro`) | Mosaico | **Dinámico**: paleta con el formato de Omarchy sacada del fondo | 23 temas estáticos de Omarchy (Tokyo Night, Catppuccin, Nord, Gruvbox…) con `Alt + R`; al fijar uno, el fondo ya no cambia los colores | Temas y plugins de la comunidad de Omarchy (Ajustes → Temas / Plugins) |
-| **Breeze (Kde plasma)** | KDE Plasma 6 | WM tradicional (flotantes) | **Estático**: esquema de Plasma activo, independiente del fondo | Esquemas, estilos de Plasma, iconos y temas globales | Formatos de Plasma de la KDE Store; panel con SVG del estilo activo |
+| **Plasm** | KDE Plasma 6 | WM tradicional (flotantes) | **Estático**: esquema de Plasma activo, independiente del fondo | Esquemas, estilos de Plasma, iconos y temas globales | Formatos de Plasma de la KDE Store; panel con SVG del estilo activo |
 
 ### Pocas skins, lo esencial y lo mismo en todas
 
@@ -51,7 +51,7 @@ Es la finalidad del proyecto, así que la medimos. Son estimaciones del porcenta
 | :--- | :---: | :---: | :--- |
 | **Retro** (Omarchy) | **~90 %** | **~80 %** | Temas: se aplican `colors.toml`, fondos y los archivos de apps (Neovim, VS Code, btop…); no `hyprland.lua` del tema, `icons.theme` (Retro usa Papirus con el acento) ni el tema de Chromium (necesita root). Plugins: los de barra y servicios funcionan sin cambios; no los que sustituyen la barra, el bloqueo, overlays o paneles |
 | **default (end-4)** | **~90 %** | — | Cualquier fondo genera su paleta (100 %); plantillas de matugen de terceros se añaden a `matugen/config.toml`. end-4 no tiene catálogo de plugins |
-| **Breeze (Kde plasma)** | **75 %** (12/16; 16/16 con diferencias) | **50 %** (1/2) | **Medido el 2026-11-27** sobre una muestra de 18 paquetes más descargados de la KDE Store (XDG aislado + Hyprland anidado): 12/16 temas/recursos funcionan sin cambios y 4/16 con diferencias (temas globales sin efectos KWin, decoraciones C++ que requieren compilación); 1/2 plasmoides funciona (`Andromeda Launcher`), `KDE Control Station` falla por módulo privado ausente de PowerDevil. No certifica toda la tienda. [Tabla medida](docs/BREEZE_STORE_COMPAT.md) · [Resultados T7](docs/BREEZE_T7_RESULTS.md). |
+| **Plasm** | **75 %** (12/16; 16/16 con diferencias) | **50 %** (1/2) | **Medido el 2026-11-27** sobre una muestra de 18 paquetes más descargados de la KDE Store (XDG aislado + Hyprland anidado): 12/16 temas/recursos funcionan sin cambios y 4/16 con diferencias (temas globales sin efectos KWin, decoraciones C++ que requieren compilación); 1/2 plasmoides funciona (`Andromeda Launcher`), `KDE Control Station` falla por módulo privado ausente de PowerDevil. No certifica toda la tienda. [Tabla medida](docs/BREEZE_STORE_COMPAT.md) · [Resultados T7](docs/BREEZE_T7_RESULTS.md). |
 
 ### Hacia un único compositor: Hyprland
 
@@ -59,7 +59,7 @@ Uno de los proyectos más ambiciosos de BWM es **portar a Hyprland escritorios q
 
 Al cambiar de skin se conservan los workspaces de cada pantalla y las aplicaciones abiertas, incluido el vídeo en reproducción. Se genera una sola paleta y se reconstruyen los paneles sin reiniciar Quickshell. Entre mosaico y ventanas apiladas se conserva la colocación; las ventanas a pantalla completa, minimizadas y especiales quedan fuera de esa recolocación. Los estilos que una app sólo lee al arrancar quedan preparados para su siguiente inicio; Spotify puede requerir aplicar Spicetify manualmente. El cambio de skin no cierra apps para forzar sus colores.
 
-Más skins: cada skin es una carpeta con un `skin.json` (variable de ventanas `"windows": "tiling"` o `"traditional"`, aspecto, colores y requisitos). [config/hypr/skins/README.md](config/hypr/skins/README.md) explica cómo crear una a partir de la plantilla, y [docs/SKINS.md](docs/SKINS.md) qué es una skin y qué se conserva entre ellas.
+Más skins: cada skin es una carpeta con un `skin.json` (variable de ventanas `"windows": "tiling"` o `"traditional"`, aspecto, colores y requisitos). Ejecuta `bwm skin-new ./mi-skin --name "Mi Skin"` y sigue la [wiki para crear tu skin](docs/CREAR_SKIN.md), la [referencia de campos](config/hypr/skins/README.md) y [docs/SKINS.md](docs/SKINS.md) para ver qué se conserva entre skins.
 
 ## 👋 Bienvenida y comando `bwm`
 
@@ -76,7 +76,7 @@ bwm version         # revisión instalada de BWM
 ```
 
 Busca **BWMenu** en el lanzador de aplicaciones de cualquier skin. También puedes
-mantener `+` y pulsar `-` (o al revés, también en el teclado numérico). La galería
+pulsar `Ctrl + Super (Win) + Alt` a la vez (en cualquier orden). La galería
 de skins sigue sus colores, fuentes y temas en vivo, con versiones y
 compatibilidad de dependencias, aplicación de skins y recuperación de barra y paneles.
 Conserva una consola de rescate sin Quickshell. Si cae toda la sesión gráfica, entra con Ctrl+Alt+F3 y ejecuta
@@ -148,7 +148,7 @@ La lista completa, con los paquetes de cada distribución, está en [docs/REQUIR
 | **Núcleo** (todas las skins) | Hyprland ≥ 0.55 (configuración en Lua), Quickshell (probado con 0.3.1), Qt ≥ 6.10 con 5Compat y SVG, Python ≥ 3.11 con Pillow, jq, swww (o awww), wl-clipboard, cliphist, kitty, grim, slurp, libnotify, GLib, fontconfig, PipeWire/WirePlumber, adw-gtk3. Las fuentes (Material Symbols, Google Sans Flex, JetBrainsMono Nerd Font) las instala BWM |
 | **default (end-4)** | matugen, rofi (Wayland), hyprpolkitagent |
 | **Retro** | ImageMagick 7 (`magick`). Polkit, notificaciones y OSD los dibuja Quickshell |
-| **Breeze (Kde plasma)** | Noto Sans, Hack, polkit-kde-agent, KRunner/Milou, KSvg, libplasma, Kirigami, plasma-workspace (Clock), plasma-nm, plasma-pa, iconos Breeze y el plugin breezebars de BWM **compilado para tu versión de Hyprland** (el instalador lo compila si tienes las cabeceras de Hyprland, `make` y un compilador de C++) |
+| **Plasm** | Noto Sans, Hack, polkit-kde-agent, KRunner/Milou, KSvg, libplasma, Kirigami, plasma-workspace (Clock), plasma-nm, plasma-pa, iconos Breeze y el plugin breezebars de BWM **compilado para tu versión de Hyprland** (el instalador lo compila si tienes las cabeceras de Hyprland, `make` y un compilador de C++) |
 
 Opcional: portales de escritorio (hyprland, gtk), NetworkManager, BlueZ, qt6ct, socat, git, Nautilus, Firefox, Flatpak (Vesktop, Spotify, Stremio), btop, fastfetch, Papirus, hyprsunset, SDDM y Plymouth.
 

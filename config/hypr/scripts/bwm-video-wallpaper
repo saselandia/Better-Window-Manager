@@ -5,7 +5,7 @@
 #   · Retro: OWE (omacom/owe), el motor de Omarchy. `owed` vigila
 #     ~/.local/state/omarchy/current/background (lo apunta set-wallpaper.sh) y suspende el fondo
 #     del shell mientras suena el vídeo. Se compila con skins/retro/scripts/install-owe.sh.
-#   · default (end-4) y Breeze (Kde plasma): mpvpaper con las opciones de switchwall.sh de end-4,
+#   · default (end-4) y Plasm: mpvpaper con las opciones de switchwall.sh de end-4,
 #     uno por monitor, en la capa de fondo; el fondo del shell (end-4) o swww (Breeze) muestran
 #     encima o debajo el primer fotograma.
 # swww, las paletas y el bloqueo usan siempre una imagen fija: el primer fotograma (`poster`).

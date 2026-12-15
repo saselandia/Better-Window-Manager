@@ -24,7 +24,7 @@ ManagerModule::ManagerModule(QObject *parent, const KPluginMetaData &data, const
     setButtons(Apply);
     auto *layout = new QVBoxLayout(widget());
     auto *notice = new QLabel(data.value(QStringLiteral("X-BWM-Category")) == QStringLiteral("effects")
-        ? i18nd("bwm", "Desktop effects supported by Breeze. Changes apply only when you press Apply.")
+        ? i18nd("bwm", "Desktop effects supported by Plasm. Changes apply only when you press Apply.")
         : i18nd("bwm", "Shared BWM settings. Changes apply only when you press Apply."), widget());
     notice->setWordWrap(true);
     layout->addWidget(notice);

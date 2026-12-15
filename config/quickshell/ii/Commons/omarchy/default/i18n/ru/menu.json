@@ -1,0 +1,513 @@
+{
+  "root": {
+    "label": "Перейти"
+  },
+  "apps": {
+    "label": "Приложения"
+  },
+  "learn": {
+    "label": "Обучение"
+  },
+  "trigger": {
+    "label": "Действия"
+  },
+  "appearance": {
+    "label": "Стиль"
+  },
+  "setup": {
+    "label": "Настройки"
+  },
+  "update": {
+    "label": "Обновление"
+  },
+  "about": {
+    "label": "О системе"
+  },
+  "system": {
+    "label": "Система"
+  },
+  "learn.keybindings": {
+    "label": "Горячие клавиши"
+  },
+  "learn.bwm": {
+    "label": "BWM"
+  },
+  "learn.omarchy": {
+    "label": "Omarchy"
+  },
+  "learn.hyprland": {
+    "label": "Hyprland"
+  },
+  "learn.quickshell": {
+    "label": "Quickshell"
+  },
+  "learn.gentoo": {
+    "label": "Gentoo"
+  },
+  "learn.arch": {
+    "label": "Arch"
+  },
+  "learn.neovim": {
+    "label": "Neovim"
+  },
+  "learn.bash": {
+    "label": "Bash"
+  },
+  "trigger.calculator": {
+    "label": "Калькулятор"
+  },
+  "trigger.reminder": {
+    "label": "Напоминание"
+  },
+  "trigger.reminder.set": {
+    "label": "Создать"
+  },
+  "trigger.reminder.show": {
+    "label": "Показать все"
+  },
+  "trigger.reminder.clear": {
+    "label": "Очистить все"
+  },
+  "trigger.capture": {
+    "label": "Захват"
+  },
+  "trigger.capture.screenshot": {
+    "label": "Снимок экрана"
+  },
+  "trigger.capture.screenrecord.stop": {
+    "label": "Остановить запись"
+  },
+  "trigger.capture.screenrecord": {
+    "label": "Запись экрана"
+  },
+  "trigger.capture.text": {
+    "label": "Текст (OCR)"
+  },
+  "trigger.capture.qr": {
+    "label": "QR-код"
+  },
+  "trigger.capture.color": {
+    "label": "Цвет"
+  },
+  "trigger.capture.screenrecord.no-audio": {
+    "label": "Без звука"
+  },
+  "trigger.capture.screenrecord.desktop-audio": {
+    "label": "Со звуком системы"
+  },
+  "trigger.capture.screenrecord.microphone": {
+    "label": "Система + микрофон"
+  },
+  "trigger.capture.screenrecord.webcam": {
+    "label": "Система + микрофон + веб-камера"
+  },
+  "trigger.clipboard-history": {
+    "label": "История буфера обмена"
+  },
+  "trigger.emoji-picker": {
+    "label": "Выбор эмодзи"
+  },
+  "trigger.toggle": {
+    "label": "Переключатели"
+  },
+  "trigger.toggle.dnd": {
+    "label": "Не беспокоить"
+  },
+  "trigger.toggle.stay-awake": {
+    "label": "Не засыпать"
+  },
+  "trigger.toggle.nightlight": {
+    "label": "Ночной свет"
+  },
+  "trigger.tests": {
+    "label": "Тесты"
+  },
+  "trigger.tests.network": {
+    "label": "Скорость сети"
+  },
+  "trigger.tests.disk": {
+    "label": "Скорость диска"
+  },
+  "trigger.share-wifi": {
+    "label": "Поделиться Wi-Fi (QR)"
+  },
+  "trigger.console": {
+    "label": "Выпадающая консоль"
+  },
+  "trigger.transcode": {
+    "label": "Транскодирование"
+  },
+  "trigger.share": {
+    "label": "Поделиться"
+  },
+  "trigger.share.clipboard": {
+    "label": "Буфер обмена"
+  },
+  "trigger.share.file": {
+    "label": "Файл"
+  },
+  "trigger.share.folder": {
+    "label": "Папка"
+  },
+  "trigger.share.receive": {
+    "label": "Получить"
+  },
+  "appearance.theme": {
+    "label": "Стиль"
+  },
+  "appearance.theme.retro": {
+    "label": "Retro"
+  },
+  "appearance.theme.default": {
+    "label": "default (end-4)"
+  },
+  "appearance.theme.plasma": {
+    "label": "Plasm"
+  },
+  "appearance.retro-palette": {
+    "label": "Темы"
+  },
+  "appearance.retro-palette.gallery": {
+    "label": "Выбрать тему"
+  },
+  "appearance.background": {
+    "label": "Фон"
+  },
+  "appearance.background-intros": {
+    "label": "Заставки фона"
+  },
+  "appearance.font": {
+    "label": "Шрифт"
+  },
+  "appearance.top-bar": {
+    "label": "Панель"
+  },
+  "appearance.top-bar.hide": {
+    "label": "Скрыть панель"
+  },
+  "appearance.top-bar.show": {
+    "label": "Показать панель"
+  },
+  "appearance.top-bar.position": {
+    "label": "Расположение"
+  },
+  "appearance.top-bar.position.top": {
+    "label": "Панель сверху"
+  },
+  "appearance.top-bar.position.bottom": {
+    "label": "Панель снизу"
+  },
+  "appearance.top-bar.position.left": {
+    "label": "Панель слева"
+  },
+  "appearance.top-bar.position.right": {
+    "label": "Панель справа"
+  },
+  "appearance.top-bar.background": {
+    "label": "Фон"
+  },
+  "appearance.top-bar.background.opaque": {
+    "label": "Непрозрачная панель"
+  },
+  "appearance.top-bar.background.glassy": {
+    "label": "Стеклянная панель"
+  },
+  "appearance.top-bar.background.clear": {
+    "label": "Прозрачная панель"
+  },
+  "appearance.top-bar.indicators": {
+    "label": "Индикаторы"
+  },
+  "appearance.top-bar.indicators.battery-percentage-on": {
+    "label": "Показать % заряда"
+  },
+  "appearance.top-bar.indicators.battery-percentage-off": {
+    "label": "Скрыть % заряда"
+  },
+  "appearance.top-bar.indicators.clock": {
+    "label": "Часы"
+  },
+  "appearance.top-bar.indicators.clock.sunday-24h": {
+    "label": "Воскресенье 14:30"
+  },
+  "appearance.top-bar.indicators.clock.sunday-12h": {
+    "label": "Воскресенье 2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-24h": {
+    "label": "Воскресенье 14:30:05"
+  },
+  "appearance.top-bar.indicators.clock.sunday-seconds-12h": {
+    "label": "Воскресенье 2:30:05 PM"
+  },
+  "appearance.top-bar.indicators.clock.time-24h": {
+    "label": "14:30"
+  },
+  "appearance.top-bar.indicators.clock.time-12h": {
+    "label": "2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.date-24h": {
+    "label": "Вс 3 мая 14:30"
+  },
+  "appearance.top-bar.indicators.clock.date-12h": {
+    "label": "Вс 3 мая 2:30 PM"
+  },
+  "appearance.top-bar.indicators.clock.week": {
+    "label": "3 мая Н18 2026"
+  },
+  "appearance.top-bar.indicators.clock.iso": {
+    "label": "2026-05-03 14:30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-24h": {
+    "label": "14 — 30"
+  },
+  "appearance.top-bar.indicators.clock.stacked-12h": {
+    "label": "2 — 30 PM"
+  },
+  "appearance.top-bar.indicators.clock.stacked-date": {
+    "label": "03 мая Н18 '26"
+  },
+  "appearance.top-bar.indicators.clock.stacked-time": {
+    "label": "14 30"
+  },
+  "appearance.windows": {
+    "label": "Окна"
+  },
+  "appearance.windows.glass": {
+    "label": "Glass"
+  },
+  "appearance.windows.aspect": {
+    "label": "Квадратное одиночное окно"
+  },
+  "appearance.windows.corners": {
+    "label": "Углы"
+  },
+  "appearance.windows.corners.theme": {
+    "label": "Углы темы"
+  },
+  "appearance.windows.corners.sharp": {
+    "label": "Острые углы"
+  },
+  "appearance.windows.corners.rounded": {
+    "label": "Скруглённые углы"
+  },
+  "appearance.windows.gaps": {
+    "label": "Отступы и рамки"
+  },
+  "appearance.branding": {
+    "label": "Оформление бренда"
+  },
+  "appearance.branding.about": {
+    "label": "О системе"
+  },
+  "appearance.branding.screensaver": {
+    "label": "Заставка"
+  },
+  "appearance.branding.about.text": {
+    "label": "Изменить текст"
+  },
+  "appearance.branding.about.image": {
+    "label": "Из изображения"
+  },
+  "appearance.branding.about.default": {
+    "label": "Сбросить по умолчанию"
+  },
+  "appearance.branding.screensaver.text": {
+    "label": "Изменить текст"
+  },
+  "appearance.branding.screensaver.image": {
+    "label": "Из изображения"
+  },
+  "appearance.branding.screensaver.default": {
+    "label": "Сбросить по умолчанию"
+  },
+  "appearance.dock": {
+    "label": "Док"
+  },
+  "appearance.dock.autohide": {
+    "label": "Автоскрытие"
+  },
+  "appearance.dock.always-on": {
+    "label": "Всегда показывать"
+  },
+  "appearance.dock.position": {
+    "label": "Расположение дока"
+  },
+  "appearance.dock.position.top": {
+    "label": "Сверху"
+  },
+  "appearance.dock.position.bottom": {
+    "label": "Снизу"
+  },
+  "appearance.dock.position.left": {
+    "label": "Слева"
+  },
+  "appearance.dock.position.right": {
+    "label": "Справа"
+  },
+  "appearance.workspace-layout": {
+    "label": "Макет рабочих столов"
+  },
+  "appearance.workspace-layout.this": {
+    "label": "Этот рабочий стол"
+  },
+  "appearance.workspace-layout.this.dwindle": {
+    "label": "Плиточный"
+  },
+  "appearance.workspace-layout.this.scrolling": {
+    "label": "Прокрутка"
+  },
+  "appearance.workspace-layout.this.floating": {
+    "label": "Плавающий"
+  },
+  "appearance.workspace-layout.default": {
+    "label": "По умолчанию",
+    "title": "Макет рабочих столов по умолчанию"
+  },
+  "appearance.workspace-layout.default.dwindle": {
+    "label": "Плиточный"
+  },
+  "appearance.workspace-layout.default.scrolling": {
+    "label": "Прокрутка"
+  },
+  "appearance.workspace-layout.default.floating": {
+    "label": "Плавающий"
+  },
+  "appearance.animations": {
+    "label": "Анимации"
+  },
+  "appearance.top-bar.widgets": {
+    "label": "Виджеты"
+  },
+  "appearance.retro-palette.catalog": {
+    "label": "Каталог"
+  },
+  "appearance.dock.enabled": {
+    "label": "Включить"
+  },
+  "setup.audio": {
+    "label": "Звук"
+  },
+  "setup.network": {
+    "label": "Сеть"
+  },
+  "setup.bluetooth": {
+    "label": "Bluetooth"
+  },
+  "setup.monitors": {
+    "label": "Дисплеи"
+  },
+  "setup.power": {
+    "label": "Питание"
+  },
+  "setup.default": {
+    "label": "Приложения по умолчанию"
+  },
+  "setup.keybindings": {
+    "label": "Горячие клавиши"
+  },
+  "setup.autostart": {
+    "label": "Автозапуск"
+  },
+  "setup.language": {
+    "label": "Язык"
+  },
+  "setup.plugin": {
+    "label": "Плагины"
+  },
+  "setup.plugin.catalog": {
+    "label": "Каталог"
+  },
+  "setup.plugin.clone": {
+    "label": "Клонировать плагин"
+  },
+  "setup.plugin.remove": {
+    "label": "Удалить плагин"
+  },
+  "setup.interface": {
+    "label": "Интерфейс"
+  },
+  "setup.cursor": {
+    "label": "Курсор"
+  },
+  "setup.idle": {
+    "label": "Ожидание"
+  },
+  "setup.general": {
+    "label": "Батарея"
+  },
+  "setup.services": {
+    "label": "Службы"
+  },
+  "setup.plugin.manage": {
+    "label": "Установленные"
+  },
+  "setup.config": {
+    "label": "Редактировать конфиг"
+  },
+  "setup.config.hyprland": {
+    "label": "Hyprland"
+  },
+  "setup.config.shell": {
+    "label": "Оболочка"
+  },
+  "setup.config.omarchy": {
+    "label": "Панели"
+  },
+  "setup.config.menu": {
+    "label": "Меню"
+  },
+  "update.system": {
+    "label": "Система (Portage)"
+  },
+  "update.pacman": {
+    "label": "Система (pacman)"
+  },
+  "update.flatpak": {
+    "label": "Flatpak"
+  },
+  "update.bwm": {
+    "label": "BWM"
+  },
+  "update.themes": {
+    "label": "Дополнительные темы"
+  },
+  "update.time": {
+    "label": "Время"
+  },
+  "update.timezone": {
+    "label": "Часовой пояс"
+  },
+  "update.plugins": {
+    "label": "Плагины панели"
+  },
+  "update.process": {
+    "label": "Перезапуск"
+  },
+  "update.process.hyprland": {
+    "label": "Перезагрузить Hyprland"
+  },
+  "update.process.shell": {
+    "label": "Перезапустить панель"
+  },
+  "system.screensaver": {
+    "label": "Заставка"
+  },
+  "system.lock": {
+    "label": "Блокировка"
+  },
+  "system.suspend": {
+    "label": "Сон"
+  },
+  "system.hibernate": {
+    "label": "Гибернация"
+  },
+  "system.logout": {
+    "label": "Выйти"
+  },
+  "system.reboot": {
+    "label": "Перезагрузка"
+  },
+  "system.shutdown": {
+    "label": "Выключение"
+  }
+}

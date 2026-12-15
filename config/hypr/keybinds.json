@@ -1078,7 +1078,7 @@
   {
     "id": "plasma_global_theme_picker",
     "category": "Lanzadores",
-    "description": "Selector de tema global de KDE Plasma (Breeze)",
+    "description": "Selector de tema global de KDE Plasma (Plasm)",
     "mods": [
       "ALT"
     ],
@@ -1393,7 +1393,7 @@
   {
     "id": "custom_1794354569_77",
     "category": "Lanzadores",
-    "description": "Lanzador de aplicaciones (Kickoff de Breeze)",
+    "description": "Lanzador de aplicaciones (Kickoff de Plasm)",
     "mods": [
       "ALT"
     ],
@@ -1533,7 +1533,7 @@
   {
     "id": "plasma_tiles_editor",
     "category": "Ventanas",
-    "description": "Editor de mosaico (Breeze)",
+    "description": "Editor de mosaico (Plasm)",
     "mods": [
       "SUPER"
     ],
@@ -1553,7 +1553,7 @@
   {
     "id": "plasma_krunner",
     "category": "Lanzadores",
-    "description": "KRunner (Breeze)",
+    "description": "KRunner (Plasm)",
     "mods": [
       "ALT"
     ],
@@ -1755,7 +1755,7 @@
   {
     "id": "custom_1795805579_95",
     "category": "Ventanas",
-    "description": "Vista general de Plasma (Breeze)",
+    "description": "Vista general de Plasma (Plasm)",
     "mods": [
       "SUPER"
     ],
@@ -1775,7 +1775,7 @@
   {
     "id": "custom_1795805579_96",
     "category": "Ventanas",
-    "description": "Rejilla de escritorios de Plasma (Breeze)",
+    "description": "Rejilla de escritorios de Plasma (Plasm)",
     "mods": [
       "SUPER"
     ],
@@ -1795,7 +1795,7 @@
   {
     "id": "custom_1795805579_97",
     "category": "Ventanas",
-    "description": "Ventanas expuestas del escritorio actual (Breeze)",
+    "description": "Ventanas expuestas del escritorio actual (Plasm)",
     "mods": [
       "CTRL"
     ],
@@ -1815,7 +1815,7 @@
   {
     "id": "custom_1795805579_98",
     "category": "Ventanas",
-    "description": "Ventanas expuestas de todos los escritorios (Breeze)",
+    "description": "Ventanas expuestas de todos los escritorios (Plasm)",
     "mods": [
       "CTRL"
     ],
