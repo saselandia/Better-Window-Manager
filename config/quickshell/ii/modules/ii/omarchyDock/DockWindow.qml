@@ -504,6 +504,7 @@ PanelWindow {
       source: window.dock && appSlot.modelData ? window.dock.iconFor(appSlot.modelData) : ""
       fillMode: Image.PreserveAspectFit
       asynchronous: true
+      cache: false
       smooth: true
       mipmap: true
       opacity: appSlot.launching ? appSlot.pulse : (appSlot.windowCount > 0 ? 1 : window.idleOpacity)

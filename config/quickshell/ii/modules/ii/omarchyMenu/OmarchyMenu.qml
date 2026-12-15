@@ -46,6 +46,7 @@ Scope {
     }
     function openMenu(payload) {
         root.closeApps();
+        appLibrary.refreshIcons();
         menu.open(payload);
     }
 

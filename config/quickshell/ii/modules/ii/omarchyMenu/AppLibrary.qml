@@ -12,6 +12,7 @@ QtObject {
 
     // The menu re-reads its Apps rows on this (new or removed desktop entries)
     signal appsChanged()
+    property int iconRevision: 0
     readonly property var watchedList: AppSearch.list
     onWatchedListChanged: appsChanged()
 
@@ -29,7 +30,17 @@ QtObject {
         return String(entry?.genericName || entry?.comment || "");
     }
     function iconSource(icon) {
-        return Quickshell.iconPath(AppSearch.guessIcon(String(icon || "")), "image-missing");
+        void root.iconRevision;
+        const raw = String(icon || "").trim();
+        if (!raw)
+            return Quickshell.iconPath("image-missing");
+        if (raw.startsWith("file://") || raw.startsWith("image://"))
+            return raw;
+        if (raw.startsWith("/"))
+            return "file://" + raw;
+        if (Quickshell.iconPath(raw, true).length > 0)
+            return Quickshell.iconPath(raw, "image-missing");
+        return Quickshell.iconPath(AppSearch.guessIcon(raw), "image-missing");
     }
     function launch(appId, label) {
         const entry = root.entryById(appId);
@@ -40,5 +51,7 @@ QtObject {
     function remove(appId, label) {
         Quickshell.execDetached(["notify-send", "-a", "Menu", String(label || appId), "Uninstall it with your package manager (emerge --depclean / flatpak uninstall)."]);
     }
-    function refreshIcons() {}
+    function refreshIcons() {
+        iconRevision += 1;
+    }
 }

@@ -453,6 +453,7 @@ Item {
                 // Loaded with the cell, from Qt's image cache after the first
                 // open, so icons do not pop in after the grid has appeared.
                 asynchronous: false
+                cache: false
                 smooth: true
                 mipmap: true
               }
@@ -538,6 +539,7 @@ Item {
       sourceSize: Qt.size(root.iconSize * 2, root.iconSize * 2)
       source: root.dragEntry && root.appLibrary ? root.appLibrary.iconSource(root.dragEntry.icon) : ""
       fillMode: Image.PreserveAspectFit
+      cache: false
       smooth: true
       mipmap: true
     }
