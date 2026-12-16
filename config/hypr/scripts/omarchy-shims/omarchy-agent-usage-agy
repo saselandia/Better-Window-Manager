@@ -368,6 +368,155 @@ def refused_help(entry):
   return f"Google refused the Antigravity sign-in {name} keeps. Start {name} to sign in again."
 
 
+# BWM: the Antigravity app runs its own language server on loopback and says
+# where in ~/.gemini/antigravity/daemon/hub_<port>.json, with the CSRF token
+# that guards it (the file is the user's own, mode 0600). Its GetUserStatus
+# answer carries the plan and, per model, the share left and when it resets,
+# measured by the app itself with its own sign-in: no token leaves the app,
+# and it needs no keyring. Only a live server of this user's is asked.
+APP_DIR = Path.home() / ".gemini" / "antigravity"
+APP_STATUS = "/exa.language_server_pb.LanguageServerService/GetUserStatus"
+APP_QUOTA = "/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary"
+
+
+def app_post(port, csrf, endpoint):
+  request = urllib.request.Request(
+    f"http://127.0.0.1:{port}{endpoint}", data=b"{}",
+    headers={"Content-Type": "application/json", "Connect-Protocol-Version": "1", "X-Codeium-Csrf-Token": csrf},
+  )
+  return open_json(request, timeout=8)
+
+
+# The app's quota summary is Google's own (groups of 5-hour and weekly
+# buckets), so extract_limits reads it. A group nobody has drawn on yet is
+# left out there; here it is listed at zero, so every window shows.
+def banked_resets(quota):
+  """Google's banked quota resets, the way Codex's free resets are shown:
+  how many are left to claim, and when the soonest of them lapses. An entry
+  proto3 sends without remainingCount still names one reset."""
+  entries = quota.get("bankedResets") if isinstance(quota, dict) else None
+  available, expiries = 0, []
+  for entry in entries if isinstance(entries, list) else []:
+    if not isinstance(entry, dict):
+      continue
+    count = entry.get("remainingCount", 1)
+    if isinstance(count, bool) or not isinstance(count, (int, float, str)) or not str(count).isdigit() or int(count) <= 0:
+      continue
+    expires = parse_time(entry.get("expireTime"))
+    if expires and expires.timestamp() <= time.time():
+      continue
+    available += int(count)
+    if expires:
+      expiries.append(expires)
+  if not available:
+    return None
+  return {"available": available, "nextExpiresAt": min(expiries).isoformat() if expiries else ""}
+
+
+def app_quota(port, csrf):
+  try:
+    answer = app_post(port, csrf, APP_QUOTA)
+  except HttpError:
+    return None
+  quota = answer.get("response") if isinstance(answer, dict) else None
+  limits = extract_limits(quota)
+  if not limits:
+    return None
+  titles = {l["title"] for l in limits}
+  for group in quota.get("groups") or []:
+    name = str(group.get("displayName") or "") if isinstance(group, dict) else ""
+    if not name or "gemini" in name.lower():
+      continue
+    short = "Claude/GPT" if "claude" in name.lower() else name
+    for bucket in group.get("buckets") or []:
+      if not isinstance(bucket, dict) or used(bucket) is None:
+        continue
+      title = f"{short} {'Weekly' if 'week' in str(bucket.get('window') or '').lower() else 'Session'}"
+      if title not in titles:
+        titles.add(title)
+        limits.append({"label": title, "title": title, "percent": used(bucket), "resetsAt": reset_of(bucket)})
+  return {"limits": limits, "resetCredits": banked_resets(quota)}
+
+
+def app_servers():
+  daemon = APP_DIR / "daemon"
+  uid = os.getuid()
+  servers = []
+  for hub in daemon.glob("hub_*.json"):
+    data = read_json(hub)
+    try:
+      pid, port, csrf = int(data.get("pid")), int(data.get("httpPort")), str(data.get("csrfToken") or "")
+      if hub.stat().st_uid != uid or os.stat(f"/proc/{pid}").st_uid != uid or not (0 < port < 65536) or not csrf:
+        continue
+      if Path(os.readlink(f"/proc/{pid}/exe")).name != "language_server":
+        continue
+      servers.append((hub.stat().st_mtime, port, csrf))
+    except (OSError, TypeError, ValueError):
+      continue
+  return [server[1:] for server in sorted(servers, reverse=True)]
+
+
+def app_family(label):
+  text = label.lower()
+  return "Claude/GPT" if any(word in text for word in ("claude", "gpt", "opus", "sonnet")) else "Gemini"
+
+
+def app_status():
+  for port, csrf in app_servers():
+    try:
+      status = app_post(port, csrf, APP_STATUS).get("userStatus")
+    except (HttpError, AttributeError):
+      continue
+    if not isinstance(status, dict):
+      continue
+    plan = status.get("planStatus") if isinstance(status.get("planStatus"), dict) else {}
+    info = plan.get("planInfo") if isinstance(plan.get("planInfo"), dict) else {}
+    configs = (status.get("cascadeModelConfigData") or {}).get("clientModelConfigs") if isinstance(status.get("cascadeModelConfigData"), dict) else None
+    families = {}
+    for config in configs if isinstance(configs, list) else []:
+      if not isinstance(config, dict) or not isinstance(config.get("quotaInfo"), dict):
+        continue
+      bucket = {"remainingFraction": config["quotaInfo"].get("remainingFraction", 0), "resetTime": config["quotaInfo"].get("resetTime")}
+      spent = used(bucket)
+      if spent is None:
+        continue
+      family = app_family(str(config.get("label") or ""))
+      reset = reset_of(bucket)
+      kept = families.get(family)
+      # One allowance is listed once per model that draws on it; the most
+      # spent one, and the soonest reset, describe the family.
+      if kept is None or spent > kept[0] or (spent == kept[0] and reset and (not kept[1] or reset < kept[1])):
+        families[family] = (spent, reset)
+    limits = []
+    for family in sorted(families, key=lambda name: name != "Gemini"):
+      spent, reset = families[family]
+      title = "Session" if family == "Gemini" else f"{family} Session"
+      limits.append({"label": "Session (5-hour)" if family == "Gemini" else title, "title": title, "percent": spent, "resetsAt": reset})
+    tier = normalize_tier_label(str(info.get("planName") or ""), str(info.get("teamsTier") or "").lower().replace("teams_tier_", ""))
+    # The summary adds the weekly windows; the per-model status above stands
+    # in when an older app doesn't serve it.
+    summary = app_quota(port, csrf)
+    credits = None
+    if summary:
+      limits, credits = summary["limits"], summary["resetCredits"]
+    return {"tier": tier, "limits": limits, "resetCredits": credits, "email": str(status.get("email") or "")}
+  return None
+
+
+def app_limits():
+  """Limits the running app reports, or the last ones it reported, stale."""
+  cache = LimitsCache(AGENT_ID, "antigravity-app")
+  answer = app_status()
+  if answer is not None:
+    fetched = cache.save(answer["limits"], tierLabel=answer["tier"], resetCredits=answer["resetCredits"])
+    return {"limits": answer["limits"], "tierLabel": answer["tier"], "resetCredits": answer["resetCredits"], "usageStatusText": "", "authHelpText": "", "live": True, "fetchedAtMs": fetched, "retryAdvised": False}
+  if cache.limits:
+    kept = cache.data.get("resetCredits") if isinstance(cache.data.get("resetCredits"), dict) else None
+    return {"limits": cache.limits, "tierLabel": str(cache.data.get("tierLabel") or ""), "resetCredits": kept, "usageStatusText": "",
+            "authHelpText": "Antigravity is closed — showing the last limits it reported.", "live": False, "fetchedAtMs": cache.fetched_at, "retryAdvised": False}
+  return None
+
+
 # The plan and limits, asked of Google with one sign-in after another until
 # one answers. Each account keeps its own last good answer, which stands in,
 # marked stale, when its check fails.
@@ -664,6 +813,19 @@ def harness_rows(problems):
 def local_stats(root, problems=None):
   problems = [] if problems is None else problems
   stats = Stats()
+  # BWM: the Antigravity app keeps the same history files under
+  # ~/.gemini/antigravity that the CLI keeps under antigravity-cli.
+  for one in [root] + ([APP_DIR] if APP_DIR != root and APP_DIR.is_dir() else []):
+    local_root_stats(stats, one, problems)
+
+  for row in harness_rows(problems):
+    stats.add_row(row, model_key(row.model) or "unknown")
+
+  snapshot = stats.snapshot()
+  return {"hasLocalStats": snapshot["totalPrompts"] > 0 or bool(stats.sessions) or bool(snapshot["modelUsage"]), **snapshot}
+
+
+def local_root_stats(stats, root, problems):
 
   # A subagent's conversation is part of the one that spawned it, so it
   # counts toward that conversation rather than as a session of its own.
@@ -713,12 +875,6 @@ def local_stats(root, problems=None):
       # Tokens with no prompt, and maybe no date.
       stats.add(local_day(step.get("created_at") or step.get("timestamp")) or None, None, current or "unknown", *tokens, prompts=0)
 
-  for row in harness_rows(problems):
-    stats.add_row(row, model_key(row.model) or "unknown")
-
-  snapshot = stats.snapshot()
-  return {"hasLocalStats": snapshot["totalPrompts"] > 0 or bool(stats.sessions) or bool(snapshot["modelUsage"]), **snapshot}
-
 
 # A scan is reused for max_age seconds, and only on the day it was made: one
 # from before midnight would count yesterday's prompts as today's. One that
@@ -729,7 +885,7 @@ def cached_local_stats(root, max_age):
     stats = local_stats(root, problems)
     return stats, not problems
 
-  return cached_scan(AGENT_ID, [root, opencode_db(), *session_roots()], max_age, scan)
+  return cached_scan(AGENT_ID, [root, APP_DIR, opencode_db(), *session_roots()], max_age, scan)
 
 
 def main():
@@ -743,10 +899,20 @@ def main():
   # Nobody signed in to Antigravity here and no local history: no limits and
   # no plan, and the panel skips the record.
   entries = logins()
-  ready = bool(entries) or bool(stats.get("hasLocalStats"))
-  limits = collect_limits(entries, args.force) if ready else {
-    "limits": [], "tierLabel": "", "usageStatusText": "", "authHelpText": "", "live": False, "fetchedAtMs": 0, "retryAdvised": False,
-  }
+  # BWM: the running app's own report comes first; a sign-in kept for agy or
+  # another harness is asked only when the app can't answer live.
+  app = app_limits()
+  ready = bool(entries) or bool(stats.get("hasLocalStats")) or app is not None
+  if app is not None and app["live"]:
+    limits = app
+  elif ready and entries:
+    limits = collect_limits(entries, args.force)
+    if app is not None and not limits["live"]:
+      limits = app
+  elif app is not None:
+    limits = app
+  else:
+    limits = {"limits": [], "tierLabel": "", "usageStatusText": "", "authHelpText": "", "live": False, "fetchedAtMs": 0, "retryAdvised": False}
   tier = limits["tierLabel"]
   agy = next((e for e in entries if e["source"] == "agy"), None)
   if not tier and agy and agy["authMethod"] == "enterprise":
@@ -767,6 +933,9 @@ def main():
     limitsFetchedAt=limits["fetchedAtMs"],
     retryAdvised=limits["retryAdvised"],
   )
+  # BWM: banked quota resets, shown like Codex's free resets.
+  if limits.get("resetCredits"):
+    record["resetCredits"] = limits["resetCredits"]
   record.update(stats)
   emit(record)
 

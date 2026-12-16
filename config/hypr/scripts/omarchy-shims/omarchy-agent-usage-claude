@@ -361,12 +361,90 @@ def merge_stats(base: dict[str, Any], extra: dict[str, Any]) -> dict[str, Any]:
 # ------------------------------------------------------------------- limits
 
 
+# BWM: the newest Claude Code session Claude Desktop runs, owned by this user
+# and launched from the app's own runtime under ~/.config/Claude/claude-code,
+# carries the app's live OAuth token in CLAUDE_CODE_OAUTH_TOKEN. Only a token
+# meant for Anthropic itself (no other ANTHROPIC_BASE_URL) is taken; it goes
+# nowhere but the usage probe below. Its expiry is the app's business.
+def desktop_login() -> tuple[str, int, int, str] | None:
+  runtime = (Path.home() / ".config" / "Claude" / "claude-code").resolve()
+  uid = os.getuid()
+  best: tuple[float, tuple[str, int, int, str]] | None = None
+  try:
+    pids = [entry for entry in os.listdir("/proc") if entry.isdigit()]
+  except OSError:
+    return None
+  for pid in pids:
+    try:
+      if os.stat(f"/proc/{pid}").st_uid != uid:
+        continue
+      exe = Path(os.readlink(f"/proc/{pid}/exe")).resolve()
+      if runtime not in exe.parents:
+        continue
+      raw = Path(f"/proc/{pid}/environ").read_bytes()
+      started = os.stat(f"/proc/{pid}").st_mtime
+    except OSError:
+      continue
+    env = dict(item.split("=", 1) for item in raw.decode(errors="ignore").split("\0") if "=" in item)
+    token = env.get("CLAUDE_CODE_OAUTH_TOKEN", "")
+    base = env.get("ANTHROPIC_BASE_URL", "").rstrip("/")
+    if not token.startswith("sk-ant-oat") or base not in ("", "https://api.anthropic.com"):
+      continue
+    plan = plan_label(env.get("CLAUDE_CODE_RATE_LIMIT_TIER", ""), env.get("CLAUDE_CODE_SUBSCRIPTION_TYPE", ""))
+    if best is None or started > best[0]:
+      best = (started, (token, 0, 0, plan))
+  return best[1] if best else None
+
+
+# BWM: Claude Desktop samples its own plan usage every fifteen minutes while it
+# runs (~/.config/Claude/plan-usage-history.json: "fh" five-hour and "sd"
+# seven-day percent), signed in or not to any Claude Code session. With no live
+# token to probe, its newest sample stands in: current if it is younger than
+# DESKTOP_SAMPLE_SECONDS, otherwise shown as kept. Reset times are not in it;
+# a kept window's still-future reset is carried over, never invented.
+DESKTOP_SAMPLE_SECONDS = 1800
+
+
+def desktop_history_limits(fallback: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int] | None:
+  samples = read_json(Path.home() / ".config" / "Claude" / "plan-usage-history.json").get("samples")
+  if not isinstance(samples, list):
+    return None
+  usable = [s for s in samples if isinstance(s, dict) and isinstance(s.get("u"), dict) and number(s.get("t")) > 0]
+  if not usable:
+    return None
+  newest = max(usable, key=lambda s: number(s.get("t")))
+  now_ms = time.time() * 1000
+  kept = {str(item.get("label")): item for item in fallback if isinstance(item, dict)}
+  limits = []
+  for key, label in (("fh", "Session (5-hour)"), ("sd", "Weekly (7-day)")):
+    value = newest["u"].get(key)
+    if not isinstance(value, (int, float)):
+      continue
+    entry: dict[str, Any] = {"label": label, "percent": max(0.0, min(1.0, float(value) / 100))}
+    reset = str(kept.get(label, {}).get("resetsAt") or "")
+    try:
+      if reset and dt.datetime.fromisoformat(reset.replace("Z", "+00:00")).timestamp() * 1000 > now_ms:
+        entry["resetsAt"] = reset
+    except ValueError:
+      pass
+    limits.append(entry)
+  return (limits, int(number(newest.get("t")))) if limits else None
+
+
 # The access token, its expiry, and the display-safe plan label from the
 # CLI's login. Nothing else leaves the credential store: the token goes
 # nowhere but the Authorization header of the limits probe, and only the
 # plan label may travel into the printed record.
 def oauth_login(claude_dir: Path) -> tuple[str, int, int, str]:
   login = read_json(claude_dir / ".credentials.json").get("claudeAiOauth")
+  # BWM: Claude Desktop signs in on its own and never refreshes the CLI's
+  # file, which then lapses for good on a machine that only uses the app.
+  # The token the app hands its running Claude Code sessions stands in.
+  lapsed = not isinstance(login, dict) or (0 < number(login.get("expiresAt")) <= time.time() * 1000)
+  if lapsed and claude_dir == expand_path("~/.claude"):
+    desktop = desktop_login()
+    if desktop:
+      return desktop
   if not isinstance(login, dict):
     return "", 0, 0, ""
   # The profile's tier is asked first, but only one that names a multiplier
@@ -592,7 +670,7 @@ def probe_limits(access_token: str) -> dict[str, Any]:
   return {"ok": True, "limits": limits}
 
 
-def collect_limits(access_token: str, expires_at_ms: int, refresh_expires_at_ms: int, force: bool, cache_name: str = "claude-limits.json") -> dict[str, Any]:
+def collect_limits(access_token: str, expires_at_ms: int, refresh_expires_at_ms: int, force: bool, cache_name: str = "claude-limits.json", desktop: bool = False) -> dict[str, Any]:
   # `live` says the numbers came from Anthropic just now (or within the reuse
   # window) rather than from a cache kept past a failed or impossible probe.
   # `fetchedAtMs` says when they were measured, so a stale account can say
@@ -608,6 +686,17 @@ def collect_limits(access_token: str, expires_at_ms: int, refresh_expires_at_ms:
   # single-account claude-limits.json.
   cache = LimitsCache.at(cache_root() / cache_name)
   fallback, result["fetchedAtMs"] = cache.kept()
+
+  # BWM: no usable token (Claude Desktop without a Claude Code session running,
+  # the CLI's own sign-in long lapsed): the app's own samples answer instead.
+  lapsed = access_token == "" or (expires_at_ms > 0 and expires_at_ms <= time.time() * 1000)
+  if lapsed and desktop:
+    sampled = desktop_history_limits(fallback)
+    if sampled:
+      result["limits"], result["fetchedAtMs"] = sampled
+      result["live"] = time.time() * 1000 - sampled[1] < DESKTOP_SAMPLE_SECONDS * 1000
+      result["authHelpText"] = "" if result["live"] else "Open Claude to refresh its usage — showing the last numbers it reported."
+      return result
 
   # Probing needs a live token and only the Claude Code CLI can mint one: it
   # refreshes the credential file when it runs, so a machine left alone long
@@ -701,7 +790,7 @@ def account_limits(account: dict[str, Any], force: bool) -> dict[str, Any]:
     cache_name = "claude-limits.json"
   else:
     cache_name = f"claude-limits-{key}.json"
-  limits = collect_limits(access_token, expires_at_ms, refresh_expires_at_ms, force, cache_name)
+  limits = collect_limits(access_token, expires_at_ms, refresh_expires_at_ms, force, cache_name, desktop=home == expand_path("~/.claude"))
   return account_entry(account, limits, plan)
 
 
@@ -735,7 +824,7 @@ def main() -> int:
     # and registering the home later keeps its cache.
     identity = re.sub(r"[^A-Za-z0-9_-]", "", current_account_id(claude_dir))
     cache_name = f"claude-limits-{identity}.json" if identity else "claude-limits.json"
-    limits = collect_limits(access_token, expires_at_ms, refresh_expires_at_ms, args.force, cache_name)
+    limits = collect_limits(access_token, expires_at_ms, refresh_expires_at_ms, args.force, cache_name, desktop=claude_dir == expand_path("~/.claude"))
     stale, fetched_at = not limits["live"] and bool(limits["limits"]), limits["fetchedAtMs"]
     # Asking for a sign-in only makes sense where Claude Code is in use: its
     # config home or profile exists, or there is local usage. A machine that

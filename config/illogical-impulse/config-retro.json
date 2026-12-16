@@ -51,7 +51,7 @@
       }
     },
     "retroThemeMode": "static",
-    "retroThemeName": "tokyo-night"
+    "retroThemeName": "kanagawa"
   },
   "apps": {
     "bluetooth": "blueman-manager",
@@ -81,8 +81,8 @@
       "widgetsFactor": 1.2,
       "workspaceZoom": 1.07
     },
-    "thumbnailPath": "/mnt/HDD1TB/Projects/hyprland-de/config/hypr/omarchy/themes/lumon/backgrounds/02-opinions-equally.webp",
-    "wallpaperPath": "/mnt/HDD1TB/Projects/hyprland-de/config/hypr/omarchy/themes/lumon/backgrounds/02-opinions-equally.webp",
+    "thumbnailPath": "/mnt/HDD1TB/Projects/hyprland-de/config/hypr/omarchy/themes/kanagawa/backgrounds/1-kanagawa.jpg",
+    "wallpaperPath": "/mnt/HDD1TB/Projects/hyprland-de/config/hypr/omarchy/themes/kanagawa/backgrounds/1-kanagawa.jpg",
     "widgets": {
       "clock": {
         "cookie": {
@@ -319,7 +319,7 @@
       "sourceLanguage": "auto",
       "targetLanguage": "auto"
     },
-    "ui": "auto"
+    "ui": "es_ES"
   },
   "launcher": {
     "pinnedApps": [

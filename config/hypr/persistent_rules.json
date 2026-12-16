@@ -162,14 +162,6 @@
         "match": {
             "class": "^firefox\\-bin$"
         },
-        "float": true
-    },
-    "antigravity": {
-        "name": "persist_antigravity",
-        "description": "antigravity",
-        "match": {
-            "class": "^antigravity$"
-        },
-        "float": true
+        "float": false
     }
 }

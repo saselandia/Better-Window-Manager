@@ -49,6 +49,11 @@
         "neutral": false,
         "termFgBoost": 0.35
       }
+    },
+    "windowOpacity": {
+      "active": 0.94,
+      "enable": false,
+      "inactive": 0.85
     }
   },
   "apps": {
@@ -79,8 +84,8 @@
       "widgetsFactor": 1.2,
       "workspaceZoom": 1.07
     },
-    "thumbnailPath": "/home/sasel/Pictures/Wallpapers/cyberpunk.jpg",
-    "wallpaperPath": "/home/sasel/Pictures/Wallpapers/cyberpunk.jpg",
+    "thumbnailPath": "/home/sasel/Pictures/Wallpapers/wallhaven-5y67m3.jpg",
+    "wallpaperPath": "/home/sasel/Pictures/Wallpapers/wallhaven-5y67m3.jpg",
     "widgets": {
       "clock": {
         "cookie": {
@@ -151,12 +156,62 @@
       }
     },
     "plasma": {
+      "alignment": "center",
       "centerTasks": false,
+      "clock": {},
       "color": "#24292e",
+      "edge": "",
       "floating": false,
       "floatingGap": 8,
+      "kickoff": {
+        "alphaSort": false,
+        "appNameFormat": 2,
+        "applicationsDisplay": 1,
+        "compactMode": false,
+        "favorites": [
+          "preferred://browser",
+          "org.gnome.Nautilus.desktop",
+          "kitty.desktop",
+          "systemsettings.desktop"
+        ],
+        "favoritesDisplay": 0,
+        "favoritesPortedToKAstats": false,
+        "highlightNewlyInstalledApps": true,
+        "icon": "start-here-kde-symbolic",
+        "menuLabel": "",
+        "paneSwap": false,
+        "pin": false,
+        "primaryActions": 0,
+        "showActionButtonCaptions": true,
+        "switchCategoryOnHover": false,
+        "systemApplications": [
+          "systemsettings.desktop"
+        ],
+        "systemFavorites": [
+          "suspend",
+          "hibernate",
+          "reboot",
+          "shutdown"
+        ]
+      },
+      "length": 1,
       "opacity": 0.91,
-      "style": "translucent"
+      "showDate": true,
+      "showSeconds": false,
+      "style": "translucent",
+      "systemTray": {},
+      "taskManager": {},
+      "taskOrder": [],
+      "thickness": 44,
+      "trayItems": {},
+      "visibility": "always",
+      "widgets": [
+        "kickoff",
+        "tasks",
+        "tray",
+        "clock",
+        "desktop"
+      ]
     },
     "resources": {
       "alwaysShowCpu": true,
@@ -268,7 +323,7 @@
       "sourceLanguage": "auto",
       "targetLanguage": "auto"
     },
-    "ui": "auto"
+    "ui": "es_ES"
   },
   "launcher": {
     "pinnedApps": [

@@ -134,6 +134,10 @@ fi
     fi
 ) &
 
+# Llavero (Secret Service) para todas las skins antes de abrir apps: sin él, Claude
+# Desktop y otras apps Electron no conservan su sesión (bwm-secrets.py).
+python3 "$HOME/.config/hypr/scripts/bwm-secrets.py" setup >/dev/null 2>&1 || true
+
 # Registrar BWMenu también en instalaciones existentes, antes de cargar los lanzadores.
 bash "$HOME/.config/hypr/scripts/install-bwmenu-launcher.sh" \
     || echo "BWM: no se pudo registrar BWMenu en el lanzador de aplicaciones" >&2

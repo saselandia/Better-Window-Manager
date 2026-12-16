@@ -5,7 +5,7 @@ configuration {
 * {
     font: "JetBrainsMono Nerd Font 10";
     background-color: transparent;
-    text-color: #fcfcfc;
+    text-color: #dcd7ba;
 }
 
 window {
@@ -14,8 +14,8 @@ window {
     transparency: "real";
     border-radius: 16px;
     border: 2px solid;
-    border-color: #3daee9;
-    background-color: #202326F2;
+    border-color: #dcd7ba;
+    background-color: #1f1f28F2;
     padding: 24px;
 }
 
@@ -26,20 +26,20 @@ mainbox {
 
 inputbar {
     children: [ prompt, entry ];
-    background-color: #202326;
+    background-color: #1f1f28;
     border-radius: 12px;
     padding: 12px 16px;
 }
 
 prompt {
-    text-color: #3daee9;
+    text-color: #dcd7ba;
     margin: 0px 8px 0px 0px;
 }
 
 entry {
     placeholder: "Buscar wallpaper...";
-    placeholder-color: #626466;
-    text-color: #fcfcfc;
+    placeholder-color: #54546D;
+    text-color: #dcd7ba;
 }
 
 listview {
@@ -59,9 +59,9 @@ element {
 }
 
 element selected {
-    background-color: #2a546a;
+    background-color: #363646;
     border: 1px solid;
-    border-color: #3daee9;
+    border-color: #dcd7ba;
 }
 
 element-icon {
@@ -71,10 +71,10 @@ element-icon {
 
 element-text {
     horizontal-align: 0.5;
-    text-color: #fcfcfc;
+    text-color: #dcd7ba;
 }
 
 element-text selected {
-    text-color: #fcfcfc;
+    text-color: #dcd7ba;
     font: "JetBrainsMono Nerd Font Bold 10";
 }

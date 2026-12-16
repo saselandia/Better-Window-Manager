@@ -10229,10 +10229,29 @@ git status; git log --oneline -5; git push origin main
   guardado en caché y mostrado como antiguo cuando la app está cerrada; y suma las estadísticas locales de
   `~/.gemini/antigravity` (58 sesiones, tokens por modelo). Pasa a mostrarse en el panel.
 * **Resets:** el panel ya pinta la cuenta atrás de cada ventana; ahora la reciben Claude, Codex y
-  Antigravity. Cursor sólo tiene carpetas sobrantes, sin app ni sesión.
+  Antigravity. Antigravity añade después la ventana semanal: `GetUserStatus` sólo trae la de 5 h, y
+  `RetrieveUserQuotaSummary` del mismo servidor local da los buckets de 5 h y semanal (formato de Cloud Code,
+  leído con `extract_limits`). Panel comprobado: sesión y semana con reset en los tres proveedores. Un grupo
+  sin usar (Claude/GPT en Antigravity) no tiene reset hasta el primer uso. Cursor sólo tiene carpetas sobrantes, sin app ni sesión.
 * **Comprobado:** Secret Service activado por D-Bus, `secret-tool` guarda y recupera tras reiniciar
   `ksecretd` sin pedir contraseña; colectores en vivo; panel abierto por IPC con los tres proveedores y
   sus resets (captura borrada). `tests/test_agent_sessions.py` 6/6, skins y catálogo del menú Retro OK.
 * **Pendiente:** cerrar y abrir Claude Desktop una vez para que arranque con `--password-store` (esta
   sesión corre dentro de la app y no se reinició); puede pedir iniciar sesión esa última vez. Comprobar
   después en `~/.config/Claude/logs/main.log` que ya no aparece `backend=basic_text`.
+* **Resets regalados (2026-12-15, a petición):** además del reset de cada ventana, el panel ya mostraba
+  los reinicios gratuitos de Codex (`resetCredits`: cuántos y cuándo caduca el siguiente) sólo si hay
+  alguno disponible; ahora Codex tiene 0 (`availableCount: 0`), por eso no salía. Antigravity tiene el
+  equivalente en `RetrieveUserQuotaSummary.bankedResets` (resetId, displayLabel, remainingCount,
+  expireTime, claimable; campos leídos del descriptor protobuf de su `language_server`): el colector `agy`
+  los suma, descarta los caducados y los publica como `resetCredits`, con caché. Ahora la cuenta tiene 0.
+  Claude no tiene equivalente (su endpoint de uso sólo trae créditos de pago extra, desactivados).
+  Comprobado en el panel real con datos de prueba temporales: «2 reinicios gratuitos · el siguiente vence
+  en 9d 3h» bajo Antigravity y «1 reinicio gratuito · … 20d 3h» bajo Codex; datos reales restaurados.
+* **Sin sesión de Claude Code (2026-12-16):** el widget volvió a pedir iniciar sesión tras reiniciar: el
+  token sólo existe mientras la app tiene una sesión de Claude Code abierta. Si no hay token útil,
+  `omarchy-agent-usage-claude` usa ahora `~/.config/Claude/plan-usage-history.json`, que Claude Desktop
+  rellena cada 15 min (`fh` 5 h, `sd` semanal) aunque no haya sesión de Code: actual si tiene <30 min,
+  si no se muestra como antiguo. Conserva el reset guardado sólo si sigue en el futuro. Con token, sigue
+  la consulta directa. Pruebas 10/10. Claude Desktop ya arranca con `--password-store` y sin avisos de
+  `safeStorage` desde las 02:30.

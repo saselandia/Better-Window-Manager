@@ -1,4 +1,4 @@
-xxxxxxANTES DE LA 1.0:
+hxxxxxxANTES DE LA 1.0:
 
 --hacer un selector de wallpaper, tema y skin en breeze
 
@@ -72,3 +72,6 @@ AFTER 1.0:
 skin win11, xfce4, gnome y win7
 
 integrar alguna shell mas de qt facilita de poner para una skin mas
+
+
+Haz que claude no se cierre sesion cada vez que lo abro, de hecho en retro el widget de la barra de tareas de agentes requiere que inicie sesion en claude cada vez que reinicio, ya que estas añadele tambien el uso que tengo de antigravity alli y resets de todas las aplicaciones de ia que hay ahora mismo

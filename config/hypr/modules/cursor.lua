@@ -1,7 +1,7 @@
 -----------------------------------------
 ---- HYPRCURSOR & XCURSOR ENVIRONMENT ----
 -----------------------------------------
--- Archivo gestionado automáticamente por Quickshell Cursor Settings
+-- Archivo gestionado automáticamente por BWM Cursor Settings
 -- Theme: miku-cursor-linux | Size: 48
 
 hl.env("HYPRCURSOR_THEME", "miku-cursor-linux")

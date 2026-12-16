@@ -3,15 +3,6 @@
 -- Archivo gestionado automáticamente por toggle-float-persistent.py
 -- =============================================================================
 
--- antigravity
-hl.window_rule({
-    name  = "persist_antigravity",
-    match = {
-        class = "^antigravity$",
-    },
-    float = true,
-})
-
 -- antigravity-ide
 hl.window_rule({
     name  = "persist_antigravity_ide",
@@ -36,7 +27,7 @@ hl.window_rule({
     match = {
         class = "^firefox\\-bin$",
     },
-    float = true,
+    float = false,
 })
 
 -- kitty
