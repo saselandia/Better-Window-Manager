@@ -18,17 +18,17 @@
     "tool": "functions"
   },
   "appearance": {
-    "bwmTheme": "retro",
+    "bwmTheme": "plasma",
     "extraBackgroundTint": true,
     "fakeScreenRounding": 0,
     "fonts": {
-      "expressive": "JetBrains Mono NF",
+      "expressive": "Noto Sans",
       "iconNerd": "JetBrains Mono NF",
-      "main": "JetBrains Mono NF",
-      "monospace": "JetBrains Mono NF",
-      "numbers": "JetBrains Mono NF",
-      "reading": "JetBrains Mono NF",
-      "title": "JetBrains Mono NF"
+      "main": "Noto Sans",
+      "monospace": "Hack",
+      "numbers": "Noto Sans",
+      "reading": "Noto Sans",
+      "title": "Noto Sans"
     },
     "palette": {
       "accentColor": "",
@@ -49,9 +49,7 @@
         "neutral": false,
         "termFgBoost": 0.35
       }
-    },
-    "retroThemeMode": "static",
-    "retroThemeName": "tokyo-night"
+    }
   },
   "apps": {
     "bluetooth": "blueman-manager",
@@ -81,8 +79,8 @@
       "widgetsFactor": 1.2,
       "workspaceZoom": 1.07
     },
-    "thumbnailPath": "/mnt/HDD1TB/Projects/hyprland-de/config/hypr/omarchy/themes/kanagawa/backgrounds/1-kanagawa.jpg",
-    "wallpaperPath": "/mnt/HDD1TB/Projects/hyprland-de/config/hypr/omarchy/themes/kanagawa/backgrounds/1-kanagawa.jpg",
+    "thumbnailPath": "/home/sasel/Pictures/Wallpapers/1417841.jpg",
+    "wallpaperPath": "/home/sasel/Pictures/Wallpapers/1417841.jpg",
     "widgets": {
       "clock": {
         "cookie": {
@@ -143,10 +141,10 @@
       }
     },
     "borderless": false,
-    "bottom": false,
+    "bottom": true,
     "cornerStyle": 2,
     "floatStyleShadow": true,
-    "height": 24,
+    "height": 44,
     "indicators": {
       "notifications": {
         "showUnreadCount": false
@@ -155,7 +153,16 @@
     "plasma": {
       "alignment": "center",
       "centerTasks": false,
-      "color": "#24292e",
+      "clock": {
+        "displayTimezoneFormat": 1,
+        "lastSelectedTimezone": "Local",
+        "selectedTimeZones": [
+          "Local",
+          "Asia/Tokyo",
+          "America/New_York"
+        ]
+      },
+      "color": "#000000",
       "edge": "",
       "floating": false,
       "floatingGap": 8,
@@ -194,9 +201,24 @@
       "opacity": 0.91,
       "showDate": true,
       "showSeconds": false,
-      "style": "translucent",
-      "taskOrder": [],
+      "style": "opaque",
+      "systemTray": {},
+      "taskManager": {},
+      "taskOrder": [
+        "org.gnome.nautilus",
+        "org.kde.dolphin",
+        "signal",
+        "steam",
+        "chatgpt",
+        "antigravity",
+        "virt-manager",
+        "com.anthropic.claude",
+        "firefox-bin",
+        "spotify",
+        "dev.vencord.vesktop"
+      ],
       "thickness": 44,
+      "trayItems": {},
       "visibility": "always",
       "widgets": [
         "kickoff",
@@ -244,7 +266,7 @@
         "1",
         "2"
       ],
-      "showAppIcons": false,
+      "showAppIcons": true,
       "showNumberDelay": 300,
       "shown": 10,
       "useNerdFont": false
@@ -285,10 +307,10 @@
     "hoverToReveal": true,
     "ignoredAppRegexes": [],
     "monochromeIcons": true,
-    "omarchy": true,
+    "omarchy": false,
     "pinnedApps": [
-      "org.kde.dolphin",
-      "kitty"
+      "org.gnome.Nautilus",
+      "org.kde.dolphin"
     ],
     "pinnedOnStartup": false
   },

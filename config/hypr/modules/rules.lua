@@ -159,7 +159,7 @@ hl.window_rule({
 hl.window_rule({
     name = "electron-render-unfocused",
     match = {
-        class = "^(vesktop|dev\\.vencord\\.Vesktop|discord|armcord|webcord|google-chrome.*|chromium.*|brave-browser|zen.*|firefox.*|code|Code|code-oss|vscodium|cursor|antigravity-ide|obsidian|spotify|claude|claude-desktop|com.anthropic.Claude|codex|codex-desktop|chatgpt|ChatGPT)$",
+        class = "^(vesktop|dev\\.vencord\\.Vesktop|discord|armcord|webcord|google-chrome.*|chromium.*|brave-browser|zen.*|firefox.*|code|Code|code-oss|vscodium|cursor|antigravity|antigravity-ide|obsidian|spotify|claude|claude-desktop|com.anthropic.Claude|codex|codex-desktop|chatgpt|ChatGPT)$",
     },
     render_unfocused = true,
 })

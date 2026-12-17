@@ -51,7 +51,7 @@
       }
     },
     "retroThemeMode": "static",
-    "retroThemeName": "kanagawa"
+    "retroThemeName": "tokyo-night"
   },
   "apps": {
     "bluetooth": "blueman-manager",
@@ -319,7 +319,7 @@
       "sourceLanguage": "auto",
       "targetLanguage": "auto"
     },
-    "ui": "es_ES"
+    "ui": "en_US"
   },
   "launcher": {
     "pinnedApps": [

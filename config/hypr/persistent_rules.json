@@ -163,5 +163,22 @@
             "class": "^firefox\\-bin$"
         },
         "float": false
+    },
+    "antigravity": {
+        "name": "persist_antigravity",
+        "description": "antigravity",
+        "match": {
+            "class": "^antigravity$"
+        },
+        "float": false
+    },
+    "noclass_misoff_alivio_selectivo_de_misofon_a": {
+        "name": "persist_noclass_misoff_alivio_selectivo_de_misofon_a",
+        "description": "Misoff — Alivio Selectivo de Misofonía",
+        "match": {
+            "class": "^$",
+            "initial_title": "^Misoff\\ —\\ Alivio\\ Selectivo\\ de\\ Misofonía$"
+        },
+        "float": true
     }
 }

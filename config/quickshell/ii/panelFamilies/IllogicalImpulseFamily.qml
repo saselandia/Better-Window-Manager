@@ -43,11 +43,14 @@ Scope {
     // disabled (bar.plasma.nativeHost=false), Breeze falls back to BWM's common Bar and NotificationPopup.
     property bool _nativeHostReady: false
     readonly property bool nativePlasmaHost: Appearance.isPlasma && (_nativeHostReady || Notifications.nativePlasmaHostActive) && (Config.options?.bar?.plasma?.nativeHost ?? true)
+    readonly property bool _plasmaHostConfigured: Appearance.isPlasma && (Config.options?.bar?.plasma?.nativeHost ?? true)
+    readonly property bool _suppressPlasmaFallback: _plasmaHostConfigured && (nativePlasmaHost || !nativeHostProbe.probed)
     readonly property string _nativeHostHelper: FileUtils.trimFileProtocol(Quickshell.shellPath("../..")) + "/hypr/skins/plasma/scripts/plasma-host.py"
     Process {
         id: nativeHostProbe
         command: ["python3", familyRoot._nativeHostHelper, "ready"]
         property bool receivedResult: false
+        property bool probed: false
         function check() {
             if (running) return;
             // FailedToStart may only emit runningChanged(false), without ever
@@ -57,6 +60,7 @@ Scope {
         }
         onExited: exitCode => {
             receivedResult = true;
+            probed = true;
             const ready = (exitCode === 0);
             familyRoot._nativeHostReady = ready;
             Notifications.updateNativeHostReady(ready);
@@ -64,6 +68,7 @@ Scope {
         onRunningChanged: {
             if (running) receivedResult = false;
             else if (!receivedResult) {
+                probed = true;
                 familyRoot._nativeHostReady = false;
                 Notifications.updateNativeHostReady(false);
             }
@@ -79,18 +84,18 @@ Scope {
 
     // Retro: Omarchy's own bar, inside omarchy-shell's host (omarchyShell/), with its panels and plugins.
     // Breeze uses bwm-plasma-host natively and falls back to BWM's common Bar if the host is not ready.
-    PanelLoader { extraCondition: !Config.options.bar.vertical && !Appearance.isRetro && (!Appearance.isPlasma || !familyRoot.nativePlasmaHost); component: Bar {} }
+    PanelLoader { extraCondition: Config.ready && !Config.options.bar.vertical && !Appearance.isRetro && (!Appearance.isPlasma || !familyRoot._suppressPlasmaFallback); component: Bar {} }
     PanelLoader { extraCondition: Appearance.isRetro; component: OmarchyShell {} }
     // Fondo pintado por el shell, como en el original: el de end-4 en default (end-4) y el de
     // Omarchy (con su transición) en Retro; Breeze sigue con swww salvo background.enable
-    PanelLoader { extraCondition: (!Appearance.isRetro && !Appearance.isPlasma) || (Appearance.isPlasma && !familyRoot.nativePlasmaHost && Boolean(Config.options.background?.enable)); component: Background {} }
+    PanelLoader { extraCondition: Config.ready && ((!Appearance.isRetro && !Appearance.isPlasma) || (Appearance.isPlasma && !familyRoot._suppressPlasmaFallback && Boolean(Config.options.background?.enable))); component: Background {} }
     PanelLoader { extraCondition: Appearance.isRetro; component: OmarchyBackground {} }
     PanelLoader { extraCondition: !Appearance.isRetro; component: Cheatsheet {} }
     // BWM's dock; Retro has Omarchy's instead (dock.omarchy), never both
     PanelLoader { extraCondition: Config.options.dock.enable && !Appearance.isRetro; component: Dock {} }
     PanelLoader { component: Lock {} }
     PanelLoader { component: MediaControls {} }
-    PanelLoader { extraCondition: !Appearance.isRetro && (!Appearance.isPlasma || !familyRoot.nativePlasmaHost); component: NotificationPopup {} }
+    PanelLoader { extraCondition: Config.ready && !Appearance.isRetro && (!Appearance.isPlasma || !familyRoot._suppressPlasmaFallback); component: NotificationPopup {} }
     PanelLoader { component: OnScreenDisplay {} }
     PanelLoader { component: OnScreenKeyboard {} }
     PanelLoader { component: Overlay {} }
@@ -111,7 +116,7 @@ Scope {
     PanelLoader { extraCondition: Appearance.isPlasma; source: extraCondition ? Qt.resolvedUrl("../modules/plasma/session/SessionScreen.qml") : "" }
     PanelLoader { component: SidebarLeft {} }
     PanelLoader { component: SidebarRight {} }
-    PanelLoader { extraCondition: Config.options.bar.vertical && !Appearance.isRetro && !Appearance.isPlasma; component: VerticalBar {} }
+    PanelLoader { extraCondition: Config.ready && Config.options.bar.vertical && !Appearance.isRetro && !Appearance.isPlasma; component: VerticalBar {} }
     PanelLoader { component: WallpaperSelector {} }
     PanelLoader { extraCondition: !Appearance.isRetro && !Appearance.isPlasma; component: SkinSelector {} }
     PanelLoader { component: AltTab {} }

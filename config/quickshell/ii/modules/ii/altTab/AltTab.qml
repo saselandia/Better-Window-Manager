@@ -101,7 +101,9 @@ Scope {
         var visible = [];
         for (var i = 0; i < clients.length; i++) {
             var c = clients[i];
-            if (!c || !c.class || c.class.length === 0) continue;
+            const hasClass = !!(c && c.class && c.class.length > 0);
+            const hasTitle = !!(c && ((c.title && c.title.length > 0) || (c.initialTitle && c.initialTitle.length > 0)));
+            if (!c || (!hasClass && !hasTitle)) continue;
             if (c.mapped === false || c.hidden === true) continue;
             // Minimized windows wait on special:minimized (toggle-minimize.py; 99 in older versions)
             const minimizedClient = c.workspace?.name === "special:minimized" || c.workspace?.id === 99;
@@ -113,7 +115,7 @@ Scope {
             visible.push({
                 address: c.address,
                 pid: c.pid,
-                title: c.title || "",
+                title: c.title || c.initialTitle || "",
                 class: c.class || "",
                 workspace: c.workspace,
                 focusHistoryID: (c.focusHistoryID !== undefined) ? c.focusHistoryID : 999,

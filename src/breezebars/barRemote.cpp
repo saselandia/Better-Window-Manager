@@ -519,8 +519,19 @@ void CHyprBar::renderShadow(PHLMONITOR pMonitor, float a) {
     if (!frame || !m_remote.shadowTexture)
         return;
     const double W = s.width, H = s.height;
+    const double scale = pMonitor->m_scale;
+    const double baseX = frame->x - s.padding.left - pMonitor->m_position.x;
+    const double baseY = frame->y - s.padding.top - pMonitor->m_position.y;
+    // Share rounded endpoints between adjacent nine-patch shadow tiles at fractional scales
+    // (1.25x, 1.5x), matching KdeShadow.cpp and KWin's ShadowItem snapping.
+    const double originX = std::round((frame->x - pMonitor->m_position.x) * scale) + std::round(-s.padding.left * scale);
+    const double originY = std::round((frame->y - pMonitor->m_position.y) * scale) + std::round(-s.padding.top * scale);
     for (const auto& q : shadowQuads(SRectD{frame->x, frame->y, frame->w, frame->h}, s)) {
-        CBox box = monitorLocal(CBox{q.dst.x, q.dst.y, q.dst.w, q.dst.h}, pMonitor);
+        const double x1 = originX + std::round((q.dst.x - pMonitor->m_position.x - baseX) * scale);
+        const double y1 = originY + std::round((q.dst.y - pMonitor->m_position.y - baseY) * scale);
+        const double x2 = originX + std::round((q.dst.x + q.dst.w - pMonitor->m_position.x - baseX) * scale);
+        const double y2 = originY + std::round((q.dst.y + q.dst.h - pMonitor->m_position.y - baseY) * scale);
+        CBox         box{x1, y1, x2 - x1, y2 - y1};
         if (box.w < 1 || box.h < 1)
             continue;
         CHyprOpenGLImpl::STextureRenderData data;
@@ -1043,15 +1054,33 @@ std::optional<CBox> CBreezeShadow::outerBox() {
 void CBreezeShadow::draw(PHLMONITOR, float const& a) {
     auto bar = m_bar;
     auto PW  = m_window.lock();
-    if (!bar || !Desktop::View::validMapped(PW) || !bar->shadowReady())
+    auto clearStale = [&] {
+        if (m_lastDamageBox) {
+            g_pHyprRenderer->damageBox(m_lastDamageBox->copy().expand(2));
+            m_lastDamageBox.reset();
+        }
+    };
+    if (!bar || !Desktop::View::validMapped(PW) || !bar->shadowReady()) {
+        clearStale();
         return;
-    if (!PW->m_ruleApplicator->decorate().valueOrDefault() || PW->m_ruleApplicator->noShadow().valueOrDefault())
+    }
+    if (!PW->m_ruleApplicator->decorate().valueOrDefault() || PW->m_ruleApplicator->noShadow().valueOrDefault()) {
+        clearStale();
         return;
+    }
     // Window::wantsShadowToBeRendered in KWin: one-axis maximization keeps
     // the theme shadow; full maximization and fullscreen suppress it.
     constexpr auto max = MaximizedHorizontally | MaximizedVertically;
-    if (Fullscreen::controller()->isFullscreen(PW) || (bar->currentRemoteState().flags & max) == max)
+    if (Fullscreen::controller()->isFullscreen(PW) || (bar->currentRemoteState().flags & max) == max) {
+        clearStale();
         return;
+    }
+    if (auto cur = outerBox(); cur && (!m_lastDamageBox || *m_lastDamageBox != *cur)) {
+        if (m_lastDamageBox)
+            g_pHyprRenderer->damageBox(m_lastDamageBox->copy().expand(2));
+        m_lastDamageBox = cur;
+        g_pHyprRenderer->damageBox(m_lastDamageBox->copy().expand(2));
+    }
     g_pHyprRenderer->m_renderPass.add(makeUnique<CBreezeShadowPassElement>(this, a));
 }
 
@@ -1070,10 +1099,10 @@ void CBreezeShadow::updateWindow(PHLWINDOW) {
 
 void CBreezeShadow::damageEntire() {
     if (m_lastDamageBox)
-        g_pHyprRenderer->damageBox(*m_lastDamageBox);
+        g_pHyprRenderer->damageBox(m_lastDamageBox->copy().expand(2));
     m_lastDamageBox = outerBox();
     if (m_lastDamageBox)
-        g_pHyprRenderer->damageBox(*m_lastDamageBox);
+        g_pHyprRenderer->damageBox(m_lastDamageBox->copy().expand(2));
 }
 
 eDecorationLayer CBreezeShadow::getDecorationLayer() {
@@ -1097,7 +1126,7 @@ std::optional<CBox> CBreezeShadowPassElement::boundingBox() {
     auto box = m_deco->outerBox();
     if (!box)
         return std::nullopt;
-    return box->translate(-g_pHyprRenderer->m_renderData.pMonitor->m_position);
+    return box->translate(-g_pHyprRenderer->m_renderData.pMonitor->m_position).expand(2);
 }
 
 // ───────────────────────────────────────────────────────── tooltip

@@ -6,6 +6,7 @@ una regla de ventana persistente en ~/.config/hypr/modules/persistent_rules.lua
 para que se respete en futuras aperturas (ej: lista de amigos de Steam).
 """
 
+import hashlib
 import json
 import os
 import re
@@ -27,7 +28,7 @@ def get_active_window():
             check=True,
         )
         data = json.loads(res.stdout)
-        if not data or not data.get("class"):
+        if not data or not data.get("address"):
             return None
         return data
     except Exception:
@@ -36,7 +37,11 @@ def get_active_window():
 
 def slugify(text):
     clean = re.sub(r"[^a-zA-Z0-9]+", "_", text).strip("_").lower()
-    return clean or "window"
+    if clean:
+        return clean
+    if text:
+        return hashlib.sha1(text.encode("utf-8")).hexdigest()[:8]
+    return "window"
 
 
 def classify_window(data):
@@ -44,6 +49,34 @@ def classify_window(data):
     title = (data.get("title") or "").strip()
     init_cls = (data.get("initialClass") or "").strip()
     init_title = (data.get("initialTitle") or "").strip()
+
+    # 0. Ventanas sin class (ej. Wayland apps sin app_id como eframe/egui)
+    if not cls:
+        if init_cls:
+            return (
+                f"initclass_{slugify(init_cls)}",
+                init_cls,
+                {"initial_class": f"^{re.escape(init_cls)}$"},
+            )
+        if init_title:
+            return (
+                f"noclass_{slugify(init_title)}",
+                init_title,
+                {
+                    "class": "^$",
+                    "initial_title": f"^{re.escape(init_title)}$",
+                },
+            )
+        if title:
+            return (
+                f"noclass_{slugify(title)}",
+                title,
+                {
+                    "class": "^$",
+                    "title": f"^{re.escape(title)}$",
+                },
+            )
+        return None
 
     # 1. Caso especial: Steam (subventanas de amigos/chat vs ventana principal)
     if cls == "steam" or init_cls == "steam":
@@ -159,8 +192,13 @@ def generate_lua(rules):
         lines.append(f'    name  = "{name}",')
         lines.append("    match = {")
         for k, v in match.items():
-            # Escapar barras invertidas y comillas dobles para literales de cadena en Lua
-            safe_v = v.replace("\\", "\\\\").replace('"', '\\"')
+            # Escapar barras invertidas, comillas dobles y saltos de línea para Lua
+            safe_v = (
+                v.replace("\\", "\\\\")
+                .replace('"', '\\"')
+                .replace("\r", "\\r")
+                .replace("\n", "\\n")
+            )
             lines.append(f'        {k} = "{safe_v}",')
         lines.append("    },")
         lines.append(f"    float = {'true' if is_float else 'false'},")
@@ -181,24 +219,51 @@ def generate_lua(rules):
 
 
 
-def main():
-    window = get_active_window()
-    if not window:
-        return
+def set_window_floating(window, target_floating):
+    """Aplica el estado flotante explícito a la ventana verificando address y pid."""
+    action = "enable" if target_floating else "disable"
+    addr = str(window.get("address") or "")
+    try:
+        pid = int(window.get("pid") or 0)
+    except (TypeError, ValueError):
+        pid = 0
 
-    # 1. Alternar inmediatamente el estado en pantalla (cero latencia)
+    if addr:
+        lua_code = (
+            f"do local win = hl.get_window({json.dumps(f'address:{addr}')}); "
+            f"if win and ({pid} == 0 or win.pid == {pid}) then "
+            f"hl.dispatch(hl.dsp.window.float({{ action = '{action}', window = win }})) "
+            f"else "
+            f"hl.dispatch(hl.dsp.window.float({{ action = '{action}' }})) "
+            f"end end"
+        )
+    else:
+        lua_code = f"hl.dispatch(hl.dsp.window.float({{ action = '{action}' }}))"
+
     subprocess.run(
-        ["hyprctl", "dispatch", "hl.dsp.window.float({ action = 'toggle' })"],
+        ["hyprctl", "eval", lua_code],
         check=False,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
 
-    currently_floating = window.get("floating", False)
+
+def main():
+    window = get_active_window()
+    if not window:
+        return
+
+    currently_floating = bool(window.get("floating", False))
     target_floating = not currently_floating
 
+    # 1. Alternar inmediatamente el estado en pantalla de forma explícita
+    set_window_floating(window, target_floating)
+
     # 2. Clasificar la ventana
-    key, desc, match = classify_window(window)
+    classified = classify_window(window)
+    if classified is None:
+        return
+    key, desc, match = classified
     rules = load_rules()
 
     if target_floating:

@@ -5,6 +5,7 @@
 // client-chosen committed geometry, and the COMPLETE surface (including its shadow).
 #include "ClientFrame.hpp"
 #include "CSDDetect.hpp"
+#include "barDeco.hpp"
 #include "globals.hpp"
 #include <hyprland/src/protocols/XDGShell.hpp>
 #include <hyprland/src/protocols/core/Compositor.hpp>
@@ -52,6 +53,9 @@ std::map<CXDGToplevelResource*,ChangedState> changed;
 // TILED_* states: on a normal-state configure they switch to their own square-cornered
 // shadow, which BWM cannot round. Tiled they keep the inset that BWM rounds and shadows.
 std::map<CXDGToplevelResource*,WP<CXDGToplevelResource>> insetOnly;
+// Guard one-shot TILED_* recovery probes for windows already caught in Chromium's
+// asymmetric shadow mode so an unrelated client can never loop on configure.
+std::map<CXDGToplevelResource*,WP<CXDGToplevelResource>> tiledProbed;
 uint64_t adopted=0, rendered=0;
 
 bool enabled() {
@@ -104,7 +108,15 @@ class ClientFrameDecoration : public IHyprWindowDecoration {
         return out;
     }
     void onPositioningReply(const SDecorationPositioningReply&) override {}
-    void draw(PHLMONITOR,float const&) override {} // native surface paints the pixels
+    void draw(PHLMONITOR,float const&) override {
+        if (input) return;
+        auto cur=clientFrameBox(window.lock());
+        if (cur!=previous) {
+            if (previous) g_pHyprRenderer->damageBox(previous->copy().expand(2));
+            previous=cur;
+            if (previous) g_pHyprRenderer->damageBox(previous->copy().expand(2));
+        }
+    }
     eDecorationType getDecorationType() override { return DECORATION_CUSTOM; }
     void updateWindow(PHLWINDOW w) override {
         auto box=input?clientInputBox(w):clientFrameBox(w);
@@ -114,9 +126,9 @@ class ClientFrameDecoration : public IHyprWindowDecoration {
         if (!input)damageEntire();
     }
     void damageEntire() override {
-        if (previous) g_pHyprRenderer->damageBox(*previous);
+        if (previous) g_pHyprRenderer->damageBox(previous->copy().expand(2));
         previous=clientFrameBox(window.lock());
-        if (previous) g_pHyprRenderer->damageBox(*previous);
+        if (previous) g_pHyprRenderer->damageBox(previous->copy().expand(2));
     }
     eDecorationLayer getDecorationLayer() override { return DECORATION_LAYER_BOTTOM; }
     uint64_t getDecorationFlags() override { return DECORATION_NON_SOLID|(input?DECORATION_ALLOWS_MOUSE_INPUT:0); }
@@ -128,8 +140,17 @@ bool normalize(CXDGToplevelResource* top) {
     const auto previous=top->m_pendingApply.states;
     std::erase_if(changed,[](const auto& entry){return entry.second.top.expired();});
     std::erase_if(insetOnly,[](const auto& entry){return entry.second.expired();});
+    std::erase_if(tiledProbed,[](const auto& entry){return entry.second.expired();});
     if (clientWindow(w) && floating(w) && !constrained(w)) {
-        if (bufferMode(w)==BwmCsd::ClientBufferMode::ResizeInsetOnly) insetOnly[top]=top->m_self;
+        BwmCsd::ClientBufferMetrics cm{};
+        const auto rawMode=bufferMode(w,false,&cm);
+        if (rawMode==BwmCsd::ClientBufferMode::ResizeInsetOnly) {
+            insetOnly[top]=top->m_self;
+        } else if (!insetOnly.contains(top) && !tiledProbed.contains(top) &&
+                   BwmCsd::isChromiumAsymmetricShadow(cm)) {
+            tiledProbed[top]=top->m_self;
+            insetOnly[top]=top->m_self;
+        }
         const bool knownInset=insetOnly.contains(top);
         // Do not strip TILED_* before the window is mapped and its first buffer can be
         // classified; refreshClientFrame() reconciles immediately on map/commit.
@@ -176,6 +197,7 @@ Vector2D maximum(CXDGToplevelResource* top) {
 
 void commit(Desktop::View::CWindow* raw) {
     auto weak=raw->m_self;
+    const auto prevMode=bufferMode(weak.lock(),false);
     reinterpret_cast<void(*)(Desktop::View::CWindow*)>(commitHook->m_original)(raw);
     auto w=weak.lock();
     // Surface commits can change only the resize input margin or the shadow.
@@ -183,9 +205,31 @@ void commit(Desktop::View::CWindow* raw) {
     if (clientWindow(w) && w->m_isMapped && !w->isHidden())
         for (auto& deco:w->m_windowDecorations)
             if (auto* frame=dynamic_cast<ClientFrameDecoration*>(deco.get()))frame->updateWindow(w);
-    if (clientWindow(w) && w->m_isMapped && floating(w) && !constrained(w) && w->m_xdgSurface->m_toplevel &&
-        bufferMode(w)==BwmCsd::ClientBufferMode::ResizeInsetOnly)
-        if (auto top=w->m_xdgSurface->m_toplevel.lock()) insetOnly[top.get()]=top;
+    // Remember ResizeInsetOnly unconditionally (including when opened tiled, in another
+    // skin, maximized, or before m_isMapped) so later skin/state transitions keep TILED_*.
+    if (w && !w->m_isX11 && w->m_xdgSurface && w->m_xdgSurface->m_toplevel) {
+        BwmCsd::ClientBufferMetrics cm{};
+        const auto rawMode=bufferMode(w,false,&cm);
+        if (auto top=w->m_xdgSurface->m_toplevel.lock()) {
+            std::erase_if(insetOnly,[](const auto& entry){return entry.second.expired();});
+            std::erase_if(tiledProbed,[](const auto& entry){return entry.second.expired();});
+            if (rawMode==BwmCsd::ClientBufferMode::ResizeInsetOnly) {
+                insetOnly[top.get()]=top;
+            } else if (clientWindow(w) && w->m_isMapped && floating(w) && !constrained(w) &&
+                       !insetOnly.contains(top.get()) && !tiledProbed.contains(top.get()) &&
+                       BwmCsd::isChromiumAsymmetricShadow(cm)) {
+                tiledProbed[top.get()]=top;
+                insetOnly[top.get()]=top;
+                if (normalize(top.get())) top->setSize(top->m_pendingApply.size);
+            }
+        }
+        if (rawMode!=prevMode && g_pGlobalState) {
+            for (auto& b:g_pGlobalState->bars)
+                if (auto* bar=b.get(); bar && bar->getOwner()==w)
+                    bar->updateRules();
+            g_pHyprRenderer->damageWindow(w,true);
+        }
+    }
     if (!clientWindow(w) || !w->m_isMapped || !floating(w) || constrained(w) || w->isHidden() ||
         !w->m_pendingSizeAcks.empty() || g_layoutManager->dragController()->target()==w->layoutTarget())
         return;
@@ -314,6 +358,7 @@ void restore() {
     // a window that is maximized/minimized during `hyprctl reload` cannot be re-detected
     // as ResizeInsetOnly until it is restored, at which point it would otherwise lose TILED_*.
     std::erase_if(insetOnly,[](const auto& entry){return entry.second.expired();});
+    std::erase_if(tiledProbed,[](const auto& entry){return entry.second.expired();});
     for (auto& [_,record]:records)if(auto top=record.top.lock(); top && top->m_owner && top->m_window && top->m_window->m_isMapped) {
         for(auto state:record.removed)
             if(std::ranges::find(top->m_pendingApply.states,state)==top->m_pendingApply.states.end())top->m_pendingApply.states.push_back(state);
@@ -357,10 +402,18 @@ CRegion opaqueRegion(CSurfacePassElement* element) {
             opaque.scale(box.size()/size);
         }
         opaque.translate(box.pos());
+        // Conservative integer bounds: never mark a fractional-scale seam or translucent
+        // shadow edge as opaque, which would cause CRenderPass occlusion to flicker/drop it.
+        const double ix1=std::ceil(box.x), iy1=std::ceil(box.y);
+        const double ix2=std::floor(box.x+box.w), iy2=std::floor(box.y+box.h);
+        if (ix2>ix1 && iy2>iy1)
+            opaque.intersect(CBox{ix1,iy1,ix2-ix1,iy2-iy1});
+        else
+            opaque.clear();
         if (mode==BwmCsd::ClientBufferMode::ResizeInsetOnly && !d.dontRound && d.rounding>0) {
             const double scale=d.pMonitor && d.pMonitor->m_scale>0 ? d.pMonitor->m_scale : 1.0;
-            const double r=std::ceil(d.rounding/scale);
-            opaque.intersect(CBox{box.x,box.y+r,box.w,std::max(0.0,box.h-2.0*r)});
+            const double r=std::ceil(d.rounding/scale)+1.0;
+            opaque.intersect(CBox{ix1,iy1+r,std::max(0.0,ix2-ix1),std::max(0.0,iy2-iy1-2.0*r)});
         }
         return opaque;
     }
@@ -576,13 +629,13 @@ void initClientFrames() {
                 windows+=std::format(R"({{"address":"0x{:x}","pid":{},"mode":"{}","insetOnly":{},"window":[{},{}],"surface":[{},{}],"geometry":[{},{},{},{}],"input":[{},{},{},{}],"opaqueCorners":{},"reported":[{},{}]}})",
                     reinterpret_cast<uintptr_t>(w.get()),w->getPID(),modeStr,isInsetOnly,size.x,size.y,m.surfW,m.surfH,g.x,g.y,g.w,g.h,m.inX,m.inY,m.inW,m.inH,m.opaqueCoversCorners,reported.x,reported.y);
             }
-            return std::format("{{\"version\":1,\"surfaceRegionsVersion\":1,\"resizeInsetVersion\":4,\"supported\":{},\"enabled\":{},\"adopted\":{},\"rendered\":{},\"windows\":[{}]}}",supported,requested,adopted,rendered,windows);
+            return std::format("{{\"version\":1,\"surfaceRegionsVersion\":1,\"resizeInsetVersion\":5,\"supported\":{},\"enabled\":{},\"adopted\":{},\"rendered\":{},\"windows\":[{}]}}",supported,requested,adopted,rendered,windows);
         }});
 }
 void finishClientFrames() {
     // At compositor teardown some xdg resources have already lost their owner.
     // Reload/explicit disable restore the live protocol; exit only releases state.
-    requested=false;changed.clear();insetOnly.clear();preReload.reset();
+    requested=false;changed.clear();insetOnly.clear();tiledProbed.clear();preReload.reset();
     supported=false;
     if (stateHook) HyprlandAPI::removeFunctionHook(PHANDLE,stateHook);
     if (commitHook) HyprlandAPI::removeFunctionHook(PHANDLE,commitHook);

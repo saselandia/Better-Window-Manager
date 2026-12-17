@@ -131,6 +131,23 @@ int main() {
     // Fractional scale (1.25x) 1px rounding slack between viewport size and integer wl_region input.
     ClientBufferMetrics electronFractional{1554.4,1047.2, 10,10,1534,1027, 0,0,1553,1046, true,true};
     assert(classifyClientBuffer(electronFractional)==ClientBufferMode::ResizeInsetOnly);
+    assert(!isChromiumAsymmetricShadow(electronFractional));
+
+    // Chromium/Electron fallen into non-tiled asymmetric shadow (16/10/16/32, inY=0, square corners):
+    // must be distinguished from GTK3/GTK4/Firefox CSD shadows so TILED_* recovery can fire once.
+    ClientBufferMetrics chromiumFallen{1248,1210, 16,10,1216,1168, 6,0,1236,1188, true,false};
+    assert(classifyClientBuffer(chromiumFallen)==ClientBufferMode::VisualShadow);
+    assert(isChromiumAsymmetricShadow(chromiumFallen));
+    ClientBufferMetrics claudeFallen{1546,829, 16,10,1514,787, 6,0,1534,807, true,false};
+    assert(isChromiumAsymmetricShadow(claudeFallen));
+    // GTK3 Breeze, GTK4 Libadwaita, small/shaped/no-inset clients must NEVER match Chromium recovery.
+    assert(!isChromiumAsymmetricShadow(gtkBreeze));
+    assert(!isChromiumAsymmetricShadow(gtk4Adw));
+    assert(!isChromiumAsymmetricShadow(smallShadow));
+    assert(!isChromiumAsymmetricShadow(shapedClient));
+    assert(!isChromiumAsymmetricShadow(largeInset));
+    assert(!isChromiumAsymmetricShadow(noInset));
+    assert(!isChromiumAsymmetricShadow(electronResize));
 
     std::cout<<"ok policy, X11 properties, ack/commit, legacy toggles, serial wrap, client buffer\n";
 }

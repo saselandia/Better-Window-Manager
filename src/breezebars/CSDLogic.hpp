@@ -86,6 +86,21 @@ inline ClientBufferMode classifyClientBuffer(const ClientBufferMetrics& m) {
         return ClientBufferMode::VisualShadow;
     return ClientBufferMode::ResizeInsetOnly;
 }
+// Chromium/Electron Ozone in non-tiled CSD mode paints an asymmetric drop shadow with no
+// visual halo above the top resize border (inY <= 2, gy <= 16) and a deeper bottom halo
+// (bottomMargin > gy + 8, inY + inH < surfH - 2), leaving square content corners and
+// client-side shadow flicker on NVIDIA. Genuine GTK3/GTK4/Libadwaita/Firefox CSD shadows
+// always extend a visual halo above the top input edge (inY >= 10).
+inline bool isChromiumAsymmetricShadow(const ClientBufferMetrics& m) {
+    if (classifyClientBuffer(m) != ClientBufferMode::VisualShadow)
+        return false;
+    const double bottomMargin = std::max(0.0, m.surfH - (m.gy + m.gh));
+    const double rightMargin = std::max(0.0, m.surfW - (m.gx + m.gw));
+    const bool noTopHalo = m.inY <= 2.0 && m.gy <= 16.0;
+    const bool deeperBottomHalo = (m.inY + m.inH) < (m.surfH - 2.0) && bottomMargin > m.gy + 8.0;
+    const bool symmetricSides = std::abs(m.gx - rightMargin) <= 2.0 && m.gx <= 24.0;
+    return noTopHalo && deeperBottomHalo && symmetricSides;
+}
 struct LegacyModeState {
     uint32_t applied=Server,pending=Server;bool waiting=false;
     void configure(uint32_t mode){pending=mode;waiting=true;}

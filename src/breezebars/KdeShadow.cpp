@@ -108,7 +108,7 @@ std::shared_ptr<Tile> copyTile(WP<IHLBuffer> buffer) {
     return tile;
 }
 void damage(const std::shared_ptr<Node> &node) {
-    if(node->lastBox && g_pHyprRenderer)g_pHyprRenderer->damageBox(*node->lastBox);
+    if(node->lastBox && g_pHyprRenderer)g_pHyprRenderer->damageBox(node->lastBox->copy().expand(2));
 }
 bool packAtlas(Image &image) {
     // NinePatchOpenGL::create, KWin 6.7.5 scene/opengl/ninepatch.cpp.
@@ -249,7 +249,7 @@ public:
         :image(std::move(image)),quads(std::move(quads)),monitor(monitor),alpha(alpha),box(box),target(target),surfaceBox(surfaceBox){}
     bool needsLiveBlur()override{return false;}bool needsPrecomputeBlur()override{return false;}
     const char *passName()override{return PASS;}ePassElementType type()override{return EK_CUSTOM;}
-    std::optional<CBox> boundingBox()override{return box;}
+    std::optional<CBox> boundingBox()override{return box.copy().expand(2);}
     std::vector<UP<IPassElement>> draw()override{
         auto m=monitor.lock();if(!m)return {};
         auto tile=image->atlas;if(!tile)return {};

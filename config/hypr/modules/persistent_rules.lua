@@ -3,6 +3,15 @@
 -- Archivo gestionado automáticamente por toggle-float-persistent.py
 -- =============================================================================
 
+-- antigravity
+hl.window_rule({
+    name  = "persist_antigravity",
+    match = {
+        class = "^antigravity$",
+    },
+    float = false,
+})
+
 -- antigravity-ide
 hl.window_rule({
     name  = "persist_antigravity_ide",
@@ -53,6 +62,16 @@ hl.window_rule({
     name  = "persist_minecraft_26_2",
     match = {
         class = "^Minecraft\\*\\ 26\\.2$",
+    },
+    float = true,
+})
+
+-- Misoff — Alivio Selectivo de Misofonía
+hl.window_rule({
+    name  = "persist_noclass_misoff_alivio_selectivo_de_misofon_a",
+    match = {
+        class = "^$",
+        initial_title = "^Misoff\\ —\\ Alivio\\ Selectivo\\ de\\ Misofonía$",
     },
     float = true,
 })
