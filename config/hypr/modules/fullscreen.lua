@@ -9,3 +9,6 @@ hl.window_rule({
     border_size = 0,
     rounding    = 0,
 })
+
+-- Ventanas y avisos ajenos no tapan, sacan ni minimizan la pantalla completa
+require("windowing.fullscreen").setup()

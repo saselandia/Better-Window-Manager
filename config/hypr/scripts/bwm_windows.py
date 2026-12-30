@@ -61,6 +61,8 @@ def focus_body_lua() -> str:
         hl.dispatch(hl.dsp.focus({ window = w }))
         hl.dispatch(hl.dsp.window.bring_to_top({ window = w }))
         hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = w }))
+        local guard = package.loaded["windowing.fullscreen"]
+        if guard then guard.front(w) end
     '''
 
 
@@ -75,6 +77,25 @@ def focus_window(client: dict):
             {focus_body_lua()}
             if cursor then hl.dispatch(hl.dsp.cursor.move({{ x = cursor.x, y = cursor.y }})) end
         end'''])
+
+
+GAME_CLASS = re.compile(r"^(steam_app_[0-9]+|steam_proton|gamescope|.*\.exe)$", re.IGNORECASE)
+GAME_ENV = ("SteamAppId", "SteamGameId", "LUTRIS_GAME_UUID", "HEROIC_APP_NAME")
+
+
+def is_game(client: dict) -> bool:
+    """Same criterion as windowing/fullscreen.lua: window class, content type or launcher environment."""
+    if GAME_CLASS.match(client.get("class") or "") or client.get("contentType") == "game":
+        return True
+    pid = client.get("pid")
+    if not isinstance(pid, int) or pid <= 1:
+        return False
+    try:
+        with open(f"/proc/{pid}/environ", "rb") as stream:
+            names = {entry.split(b"=", 1)[0].decode("utf-8", "replace") for entry in stream.read().split(b"\0")}
+    except OSError:
+        return False
+    return not names.isdisjoint(GAME_ENV)
 
 
 def monitor_box(mon: dict, *, round_to_nearest: bool = False) -> tuple:
