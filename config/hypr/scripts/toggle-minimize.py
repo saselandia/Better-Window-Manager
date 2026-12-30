@@ -2,7 +2,8 @@
 """
 Native-like Window Minimize & Restore Controller for Hyprland (KDE Plasma Style).
 Supports:
-  toggle-minimize.py min [address]
+  toggle-minimize.py min [address]     (with an address: request of the window itself, ignored
+                                        when fullscreen or from a game that just lost the focus)
   toggle-minimize.py restore [address]
   toggle-minimize.py toggle [address]
   toggle-minimize.py toggle-app <appId>
@@ -140,6 +141,15 @@ def minimize_win(client: dict):
         return hl.dsp.no_op()
     end)()"""
     run_lua(lua_code)
+
+def ignore_client_minimize(client: dict, active_addr: str) -> bool:
+    """`min <address>` is the window's own request (breezebars forwards it). Wine, Proton and SDL games
+    ask for it whenever they lose the focus: obeying made them vanish because of another window or a
+    click on the second monitor. Hyprland and Omarchy ignore these requests; BWM only keeps the ones
+    that come from a button of the app (a window that is not fullscreen and, in games, has the focus)."""
+    if client.get("fullscreen", 0) >= 2:
+        return True
+    return client.get("address") != active_addr and bwm_windows.is_game(client)
 
 def restore_win(client: dict, on_current_workspace: bool = False, focus: bool = True):
     addr = client.get("address")
@@ -336,6 +346,8 @@ def main():
         target = None
         if arg:
             target = next((c for c in clients if c.get("address") == arg), None)
+            if target and ignore_client_minimize(target, active_addr):
+                return
         if not arg and active_addr:
             target = active
         if target:

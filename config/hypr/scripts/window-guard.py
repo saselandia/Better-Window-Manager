@@ -109,7 +109,10 @@ def check_window(addr):
             dispatch(f"hl.dsp.window.fullscreen({{ mode = 0, action = 'set', window = {target} }})")
             return
 
-        # Fuera de todas las pantallas -> al monitor de su workspace
+        # Fuera de todas las pantallas -> al monitor de su workspace. Con otra ventana a pantalla
+        # completa no: Steam y Wine dejan fuera avisos y ventanas auxiliares, y salían en medio del juego
+        if any(c.get("fullscreen", 0) >= 2 and c["workspace"]["id"] == win["workspace"]["id"] for c in clients):
+            return
         if not any(overlaps(win, m) for m in mons):
             mx, my, mw, mh = logical(home)
             nx = mx + max(0, (mw - w) / 2)

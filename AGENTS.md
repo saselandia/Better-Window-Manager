@@ -194,6 +194,7 @@ siendo el nombre del escritorio original que imita Breeze.
 | Un comando `omarchy-*` que falta | `config/hypr/scripts/omarchy-shims/` (+ enlace en `~/.local/bin`, `bwm-plugin.sh catalog`) |
 | Modo de cada workspace en Retro (mosaico, desplazamiento, flotante con barras) | `skins/retro/hypr/workspace-modes.lua` (port de Omarchy; modos en `~/.local/state/omarchy/workspace-layouts/`), shims `omarchy-hyprland-workspace-layout-*` y `bwm-workspace-layout-set`; barras con el plugin de Omarchy (`src/omarchy-titlebars`, sólo parche BWM de §377), nada del de Breeze |
 | Tamaños iniciales y adaptación entre monitores (WM tradicional) | `config/hypr/windowing/traditional.lua` (común), `skins/plasma/hypr/placement.lua` (Smart/kwinrc), metadatos nativos en `src/breezebars/main.cpp`; `docs/TRADITIONAL_WINDOWS.md` y `tests/check_traditional_nested.py` |
+| Qué se abre, roba el foco o minimiza con algo a pantalla completa | `config/hypr/windowing/fullscreen.lua` (todas las skins), `ignore_client_minimize` en `scripts/toggle-minimize.py`; `tests/test_fullscreen_guard.py` |
 | Reglas de ventana / juegos | `hypr/modules/rules.lua`, reglas por app de Omarchy (`Commons/omarchy/default/hypr/apps/`, cargadas por `modules/app_rules.lua`), `scripts/window-guard.py` |
 | Atajos | `keybinds.json` vía `keybinds-manager.py` |
 | Bloqueo / pantalla de inicio de cada skin | `modules/ii/lock/Lock.qml` elige: `lock/LockSurface.qml` (end-4, el desenfoque lo pinta `background/Background.qml` y necesita `session_lock_xray` de `skins/default/hypr/lock.lua`), `omarchyLock/` (Omarchy 4, Retro), `modules/plasma/lock` (KScreenLocker/Breeze, con LockContext común); SDDM común entra solo (`install-boot-theme.sh`) |
@@ -312,6 +313,7 @@ siendo el nombre del escritorio original que imita Breeze.
   `Desktop::windowState()`, `CViewHitTester`, `Fullscreen::controller()`, `Animation::mgr()`), portéalo con el
   diff del hyprbars oficial entre los commits que fija `hyprpm.toml` de hyprwm/hyprland-plugins.
 - **Pantalla completa**: `modules/fullscreen.lua` (cargado el último de las reglas) la deja sin bordes ni sombra, sin quitar la transparencia; un CSS nuevo para una app debe anular sus bordes/contornos en `:fullscreen` (Discord re-declara variables en `.theme-dark`: hay que ponerlas también ahí).
+- **Ventanas sobre la pantalla completa (§3.471)**: la política (qué puede ponerse delante, robo de foco, minimizarse al perderlo) está sólo en `config/hypr/windowing/fullscreen.lua`, común a las skins; `is_game()` de `bwm_windows.py` usa el mismo criterio. Una ventana de BWM que deba salir sobre un juego lleva clase `org.bwm.*` o la etiqueta `bwm-over-fullscreen`. `on_focus_under_fullscreen` se queda en 2 (el módulo lo pone a 0 sólo mientras se abre una ventana ajena).
 - **Animaciones Breeze (R7):** Hyprland 0.56.2 inicializa `m_dimPercent` con `dim_strength` al
   mapear una ventana enfocada incluso con `dim_inactive=false`. Breeze desactiva `fadeDim` para
   evitar ese flash oscuro: no confundir una diferencia de brillo con alfa desincronizado al medir
